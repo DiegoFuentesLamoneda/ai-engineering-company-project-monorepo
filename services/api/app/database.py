@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from fastapi import Request
-from sqlmodel import Session, create_engine
+from sqlmodel import Session, SQLModel, create_engine, text
 
 # SQLAlchemy 2.1 elige el driver `psycopg` (versión 3) para `postgresql://`.
 # Usamos `psycopg2-binary`, el que pide el enunciado, así que se indica en la
@@ -54,6 +54,28 @@ def build_engine(database_url: str):
         pool_size=5,
         max_overflow=5,
     )
+
+
+def close_data_api(engine) -> None:
+    """Activa RLS en cada tabla de SQLModel: Supabase deja de publicarlas.
+
+    Supabase expone por defecto las tablas del esquema `public` en su API web
+    (la «Data API»), a la que cualquiera con la clave pública del proyecto
+    puede llamar. Nuestras tablas solo se usan desde esta API, que entra con
+    la conexión directa y tiene sus propias reglas (token, stock).
+
+    RLS (*Row Level Security*) sin ninguna regla deja la Data API sin acceso a
+    ninguna fila. Nuestra conexión no se ve afectada: entra como `postgres`,
+    dueño de las tablas, y RLS no se aplica al dueño.
+
+    Repetirlo no cambia nada. Solo en Postgres: SQLite, en las pruebas, no
+    tiene RLS ni Data API.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as connection:
+        for table in SQLModel.metadata.sorted_tables:
+            connection.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
 
 
 def get_db(request: Request) -> Iterator[Session]:

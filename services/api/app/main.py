@@ -13,14 +13,19 @@ from contextlib import ExitStack, asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import SQLModel
 
 from .config import Settings, load_settings
-from .database import build_engine
+from .database import build_engine, close_data_api
 from .domains.auth.router import router as auth_router
 from .domains.incidents.database import IncidentRepository
 from .domains.incidents.router import manager as incident_manager_router
 from .domains.incidents.router import router as incidents_router
 from .domains.incidents.service import ResultsStore
+
+# Importar los modelos los registra en `SQLModel.metadata`: sin esta línea,
+# `create_all` no sabría que existen las tablas del inventario.
+from .domains.inventory import models as inventory_models  # noqa: F401
 from .domains.password_resets.database import PasswordResetRepository
 from .domains.password_resets.router import router as password_resets_router
 from .domains.profiles.database import ProfileRepository
@@ -87,6 +92,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # conexiones abiertas al parar, para no dejarlas colgadas en el pooler.
         app.state.db_engine = build_engine(database_url.get_secret_value())
         stack.callback(app.state.db_engine.dispose)
+        # Crea en Supabase las tablas que falten (asset, asset_entry,
+        # asset_exit). Las que ya existen no las toca: no borra datos, pero
+        # tampoco añade una columna nueva a una tabla existente.
+        SQLModel.metadata.create_all(app.state.db_engine)
+        # Y que la API web de Supabase no las publique (ver database.py).
+        close_data_api(app.state.db_engine)
         yield
 
 
