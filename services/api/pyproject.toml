@@ -43,6 +43,9 @@ dependencies = [
 seed = "app.seed:main"
 # `uv run create-admin` crea el primer admin o asciende una cuenta (app/create_admin.py).
 create-admin = "app.create_admin:main"
+# `uv run --env-file .env seed-inventory <email>` carga en Supabase los activos y
+# las órdenes del ticket NXV-0201 (app/seed_inventory.py).
+seed-inventory = "app.seed_inventory:main"
 
 [tool.uv.sources]
 # Paquete del propio monorepo. editable: la API ve los cambios sin reinstalar.
