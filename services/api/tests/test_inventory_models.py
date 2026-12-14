@@ -11,24 +11,10 @@ from __future__ import annotations
 import unittest
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, SQLModel, StaticPool, create_engine, text
+from sqlmodel import Session, SQLModel
 
 from app.domains.inventory.models import Asset, AssetEntry, AssetExit
-
-
-def sqlite_engine():
-    """Base de datos en memoria con las tablas del inventario creadas.
-
-    StaticPool: una sola conexión para toda la prueba. Con SQLite en memoria,
-    cada conexión nueva sería una base de datos vacía distinta.
-    """
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    with engine.connect() as connection:
-        # SQLite no comprueba las claves foráneas si no se le pide. Postgres, siempre.
-        connection.execute(text("PRAGMA foreign_keys=ON"))
-        connection.commit()
-    SQLModel.metadata.create_all(engine)
-    return engine
+from sql_db import sqlite_engine
 
 
 def laptop() -> Asset:

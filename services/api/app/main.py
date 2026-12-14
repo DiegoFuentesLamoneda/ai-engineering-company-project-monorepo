@@ -26,6 +26,7 @@ from .domains.incidents.service import ResultsStore
 # Importar los modelos los registra en `SQLModel.metadata`: sin esta línea,
 # `create_all` no sabría que existen las tablas del inventario.
 from .domains.inventory import models as inventory_models  # noqa: F401
+from .domains.inventory.router import router as inventory_router
 from .domains.password_resets.database import PasswordResetRepository
 from .domains.password_resets.router import router as password_resets_router
 from .domains.profiles.database import ProfileRepository
@@ -142,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(incidents_router)
     app.include_router(incident_manager_router)
     app.include_router(suppliers_router)
+    app.include_router(inventory_router)
     return app
 
 
