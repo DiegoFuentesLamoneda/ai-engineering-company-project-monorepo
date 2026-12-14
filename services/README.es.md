@@ -11,4 +11,4 @@ Cada subcarpeta dentro de `services/` debe corresponder a **un servicio concreto
 
 | Servicio | Qué es | Tecnología |
 | --- | --- | --- |
-| [`api/`](./api/) | Backend de Nexova: monolito modular por dominios. Hoy, el analizador de incidencias de soporte | Python, FastAPI |
+| [`api/`](./api/) | Backend de Nexova: monolito modular por dominios. Autenticación, incidencias, proveedores e inventario. Usa dos bases de datos a la vez: TinyDB y Postgres en Supabase | Python, FastAPI, TinyDB, SQLModel |

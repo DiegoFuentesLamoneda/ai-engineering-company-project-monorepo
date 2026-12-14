@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 20 de noviembre de 2026 (auditoría de gestión de errores)._
+_Última actualización: 14 de diciembre de 2026 (API de inventario, hito 5b)._
 
 ## Entregado
 
@@ -17,6 +17,7 @@ _Última actualización: 20 de noviembre de 2026 (auditoría de gestión de erro
 | Analizador de incidencias | Paquete de análisis, script por consola, `POST /api/incidents/analyze` con su exportación y página de análisis (hoy en `/incidents/analyze`) | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) · [`scripts/analyze.py`](../scripts/analyze.py) · [`services/api/`](../services/api/) | `feature/incidents-analyzer` | #6 · fusionada el 18/11/2026 |
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
+| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | #13 · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -59,11 +60,19 @@ Documento técnico, no código: [`docs/ARCHITECTURE_PROPOSAL.md`](../docs/ARCHIT
 - **El motor de scoring se porta a Python.** Ver la deuda técnica más abajo.
 - **CORS con lista explícita de orígenes** —`localhost` y `127.0.0.1` incluidos desde el primer commit— y ninguna credencial en variables `NEXT_PUBLIC_`.
 
-### 5b — API de inventario (siguiente)
+### 5b — API de inventario — en revisión (#13)
 
-Implementación del ticket **NXV-0201**: `Asset`, `AssetEntry`, `AssetExit`, stock calculado como entradas menos salidas y todas las rutas bajo `/inventory`. Especificación literal en [`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md). Es el hito en el que [`services/`](../services/) deja de estar vacío.
+Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Gestión de Inventario con ORM y Doble Base de Datos», ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md)). El enunciado lo pegó Diego el 14/12/2026. La autenticación se queda en TinyDB y el inventario va a Postgres en Supabase, con SQLModel. Decisiones en [`techContext.md`](./techContext.md), «Inventario: Postgres en Supabase con SQLModel, junto a TinyDB».
 
-**Estado a 04/11/2026:** la PR #5 (propuesta de arquitectura) está fusionada en `main`. La API de inventario **no está empezada**: se pospone para hacer antes el analizador de incidencias, y entrará como otro dominio del mismo servicio `services/api/`.
+| Fase | Estado |
+| --- | --- |
+| 1 — Rama, `sqlmodel` y `psycopg2-binary`, `NEXOVA_API_DATABASE_URL` como secreto, [`app/database.py`](../services/api/app/database.py) con el motor y `get_db` (una sesión por petición). Proyecto de Supabase `nexova-inventory` creado por Diego (Fráncfort, plan gratuito) y conexión probada | ✅ |
+| 2 — [`models.py`](../services/api/app/domains/inventory/models.py): `Asset`, `AssetEntry` y `AssetExit` con FK, `CHECK` y SKU único, sin columna de stock. `create_all` al arrancar y RLS en las tablas | ✅ |
+| 3 — Schemas separados de las tablas, stock en una consulta (sin N+1), `400` sin stock con el mensaje del ticket y bloqueo `FOR UPDATE`, `400` si la orden no es de la oficina del activo (opción A, decidida por Diego), `user_uuid` del token y las 6 rutas bajo `/inventory`, todas con token. Prueba de humo contra Supabase | ✅ |
+| 4 — `uv run seed-inventory <email>`: los 6 activos, 5 entradas y 3 salidas del ticket en una transacción, repetible. Comprobado por HTTP contra la API real: `401`, el stock de la semilla, `400` y `422` | ✅ |
+| 5 — Cierre: capturas de `/docs` en [`docs/screenshots/`](../docs/screenshots/) (`inventory-*`, con el bloque curl oculto porque lleva el token), README de la API, banco de memoria, ficha en la biblioteca y PR hacia `main`: [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13), abierta el 14/12/2026 para la evaluación del campus | ✅ |
+
+419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
 
 ## Analizador de incidencias — entregado (#6)
 
@@ -111,7 +120,7 @@ Rama `feature/auth-api`, **apilada sobre `feature/supplier-directory`** (PR #7 a
 | 7 — Verificación: 194 pruebas en verde; recorrido en `/docs` con una cuenta de prueba (`401` sin token, alta `201`, *Authorize*, `/auth/me`, `200` con token, `403` en `GET /users`), con 5 capturas para la PR; y un script contra el servidor real, 29/29. Pasos en la sección "Verificación manual en `/docs`" del [README de la API](../services/api/README.md) | ✅ |
 | 8 — Cierre: banco de memoria ([`techContext.md`](./techContext.md): decisión de autenticación y dos correcciones; [`projectbrief.md`](./projectbrief.md): vocabulario de cuentas), ficha en la biblioteca y PR hacia `main`: [#8](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/8), abierta el 13/11/2026 para la evaluación del campus, con las 8 rutas protegidas y cómo se verificaron, y fusionada el 18/11/2026 | ✅ |
 
-## Autenticación en el backoffice (AUTH-02) — en revisión (#9)
+## Autenticación en el backoffice (AUTH-02) — entregado (#9)
 
 Rama `feature/auth-frontend`, salida de `main` después de fusionar #6, #7 y #8. Proyecto «Conectando el Candado: Flujos de Autenticación en el Frontend», ticket **AUTH-02**: login, registro y perfil dentro del backoffice, guardia de sesión en el cliente y token en `localStorage`. Cierra la rotura temporal de AUTH-01: las pantallas de incidencias y proveedores vuelven a funcionar, ahora con sesión. El enunciado no está en `docs/contexts/`: lo pegó Diego el 18/11/2026.
 
@@ -123,11 +132,11 @@ Rama `feature/auth-frontend`, salida de `main` después de fusionar #6, #7 y #8.
 | 4 — [`AuthGuard`](../uis/backoffice/components/AuthGuard.tsx) y [`GuestGuard`](../uis/backoffice/components/GuestGuard.tsx): sin sesión, `/login?next=…`; con sesión, fuera de `/login`; cerrar sesión; aviso cuando la sesión se cierra por un `401`, por caducidad o desde otra pestaña; `next` validado contra redirecciones abiertas. 29 comprobaciones | ✅ |
 | 5 — [`/account/profile`](../uis/backoffice/components/ProfileForm.tsx): datos de `GET /auth/me`, edición con `PUT /profiles/me` enviando solo lo que cambia, y el menú de sesión se actualiza sin recargar. 25 comprobaciones | ✅ |
 | 6 — Verificación de extremo a extremo contra la API real: las 9 vistas protegidas con y sin sesión, registro, perfil, cerrar sesión, login fallido y `401`; `uis/website/` sin cambios frente a `main` y funcionando. 55/55 | ✅ |
-| 7 — Cierre: banco de memoria, READMEs, ficha en la biblioteca y PR hacia `main`: [#9](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/9), abierta el 18/11/2026 para la evaluación del campus, con las 9 vistas protegidas y la web pública sin cambios | ✅ |
+| 7 — Cierre: banco de memoria, READMEs, ficha en la biblioteca y PR hacia `main`: [#9](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/9), abierta el 18/11/2026 para la evaluación del campus, con las 9 vistas protegidas y la web pública sin cambios. Fusionada en `main` el 02/12/2026 | ✅ |
 
 **Solo se protege el backoffice.** Es la única aplicación Next.js del monorepo y la única que llama a la API propia. `uis/website/` es pública por enunciado, y `uis/talent-lab/` es un banco de pruebas estático de `talent-core`: no llama a ninguna API ni muestra datos de personas.
 
-## Recuperación y cambio de contraseña (AUTH-03) — en revisión (#10)
+## Recuperación y cambio de contraseña (AUTH-03) — entregado (#10)
 
 Rama `feature/password-reset`, **apilada sobre `feature/auth-frontend`** (PR #9 abierta): necesita el `/login` del backoffice. Proyecto «La Pieza Que Faltaba: Flujo de Restablecimiento de Contraseña», ticket **AUTH-03**: `POST /auth/forgot-password`, `/auth/reset-password` y `/auth/change-password`, y sus tres pantallas en el backoffice. El enunciado no está en `docs/contexts/`: lo pegó Diego el 18/11/2026.
 
@@ -143,9 +152,9 @@ Rama `feature/password-reset`, **apilada sobre `feature/auth-frontend`** (PR #9 
 | 6 — Pantallas sin sesión en el [backoffice](../uis/backoffice/): enlace «¿Olvidaste tu contraseña?» en `/login`; `/forgot-password` con el mensaje fijo del ticket y el formulario desactivado tras enviar (solo un fallo de red o de la API sale como error); `/reset-password?token=` con confirmación local, `no-referrer`, éxito a `/login?reason=password-reset` con `replace`, y con enlace no válido el error de la API y «Pedir un enlace nuevo». Ambas estáticas y detrás de `GuestGuard`. Prueba en el navegador con Playwright contra la API real: 26/26 comprobaciones | ✅ |
 | 7 — `/account/change-password` en el backoffice, enlazada desde Mi perfil (el menú sigue marcando «Mi perfil»). Confirmación, longitud y «distinta de la actual» se comprueban antes de llamar a la API. Con la actual incorrecta, el mensaje de la API bajo el campo y la sesión intacta. Si sale bien, `lib/api.ts` guarda el token nuevo y se sigue dentro; las demás sesiones acaban en `/login` con «Tu sesión se ha cerrado». Prueba en el navegador con Playwright contra la API real, con una segunda sesión como «otro equipo»: 20/20 comprobaciones | ✅ |
 | 8 — Verificación de extremo a extremo con un email real (18/11/2026). Clave de Resend propia del entorno local (`nexova-api-local`), solo *Sending access*: envía, y listar dominios da `401 restricted_api_key`; la de acceso completo que crea el alta de Resend, borrada. Diego hizo el recorrido en el navegador con la API real y bases temporales: alta, «¿Olvidaste tu contraseña?», el email llegó a la bandeja de entrada (no a spam), contraseña nueva, `/login` con la nueva; el mismo enlace otra vez da el error de enlace no válido. La auditoría lo anotó todo, incluido un primer intento con una errata en el email (`unknown_account`, sin envío). Ni la clave ni nada con forma de clave en el historial (gitleaks), los archivos versionados, el log ni el build del backoffice | ✅ |
-| 9 — Cierre (19/11/2026): los logs `nexova.*` salen en la consola desde `INFO`, para ver también cuándo un email sale bien; captura del email con el token tapado en [`docs/screenshots/`](../docs/screenshots/); «avisar del enlace gastado al abrirlo» anotado como posible mejora en el [README del backoffice](../uis/backoffice/README.md); banco de memoria ([`techContext.md`](./techContext.md): decisión de email transaccional); ficha en la biblioteca y PR hacia `main`: [#10](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/10), abierta el 19/11/2026 para la evaluación del campus. Apilada sobre #9: hasta que se fusione, su diff incluye los commits de AUTH-02 | ✅ |
+| 9 — Cierre (19/11/2026): los logs `nexova.*` salen en la consola desde `INFO`, para ver también cuándo un email sale bien; captura del email con el token tapado en [`docs/screenshots/`](../docs/screenshots/); «avisar del enlace gastado al abrirlo» anotado como posible mejora en el [README del backoffice](../uis/backoffice/README.md); banco de memoria ([`techContext.md`](./techContext.md): decisión de email transaccional); ficha en la biblioteca y PR hacia `main`: [#10](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/10), abierta el 19/11/2026 para la evaluación del campus. Apilada sobre #9: hasta que se fusione, su diff incluye los commits de AUTH-02. Fusionada en `main` el 02/12/2026 | ✅ |
 
-## Gestor de incidencias centralizado — en revisión (#11)
+## Gestor de incidencias centralizado — entregado (#11)
 
 Rama `feature/incident-manager`, **apilada sobre `feature/password-reset`** (PR #10 abierta): las rutas nuevas llevan el candado de AUTH-01 y las pantallas necesitan la sesión de AUTH-02. Especificación: [`centralized-incident-manager.es.md`](../docs/contexts/proyectos/centralized-incident-manager.es.md). Un solo sitio para las incidencias que hoy llegan por email, Slack o de viva voz. Lo piden Sergio Molina (CTO), Roberto Díaz (Customer Support Lead) y Laura Mendoza (CEO).
 
@@ -160,9 +169,9 @@ Rama `feature/incident-manager`, **apilada sobre `feature/password-reset`** (PR 
 | 5 — Alta en `/incidents/new` ([`IncidentForm`](../uis/backoffice/components/IncidentForm.tsx)): errores bajo cada campo, escritos a partir del `code` de la API, y ayuda literal del briefing en categoría y origen | ✅ |
 | 6 — Lista en `/incidents` ([`IncidentManagerList`](../uis/backoffice/components/IncidentManagerList.tsx)): filtros en la URL, botón «Solo incumplimientos de SLA», estados de carga, error con «Reintentar» y vacío, y cambio de estado optimista que vuelve atrás si la API lo rechaza. El analizador se mueve a `/incidents/analyze` | ✅ |
 | 7 — Panel de resumen ([`IncidentSummaryPanel`](../uis/backoffice/components/IncidentSummaryPanel.tsx)): totales por estado, incumplimientos de SLA y reparto por sede, origen y categoría. Carga aparte de la lista: si `/summary` falla, un aviso y la lista sigue. Se vuelve a pedir tras cada cambio de estado confirmado | ✅ |
-| 8 — Verificación y cierre (20/11/2026): Playwright contra la API real, 22/22 comprobaciones (alta desde el formulario, filtros, SLA, `PATCH` real con el resumen al día, `409` simulado que devuelve la fila a «Abierta», `/summary` y la lista caídos con «Reintentar»); capturas en [`docs/screenshots/`](../docs/screenshots/); banco de memoria; ficha en la biblioteca y PR hacia `feature/password-reset`: [#11](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/11), abierta el 20/11/2026 y entregada en 4Geeks esa misma noche, del 19 al 20/11, para la evaluación del campus. Apilada sobre #10: hasta que se fusione, su diff incluye los commits de AUTH-02 y AUTH-03 | ✅ |
+| 8 — Verificación y cierre (20/11/2026): Playwright contra la API real, 22/22 comprobaciones (alta desde el formulario, filtros, SLA, `PATCH` real con el resumen al día, `409` simulado que devuelve la fila a «Abierta», `/summary` y la lista caídos con «Reintentar»); capturas en [`docs/screenshots/`](../docs/screenshots/); banco de memoria; ficha en la biblioteca y PR hacia `feature/password-reset`: [#11](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/11), abierta el 20/11/2026 y entregada en 4Geeks esa misma noche, del 19 al 20/11, para la evaluación del campus. Apilada sobre #10: hasta que se fusione, su diff incluye los commits de AUTH-02 y AUTH-03. Fusionada en `main` el 02/12/2026 | ✅ |
 
-## Auditoría de gestión de errores — entregada
+## Auditoría de gestión de errores — entregada (#12)
 
 Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`** (PR #11 abierta): audita todo lo construido, incluido lo que aún está en revisión. Proyecto «Gestión de Errores»: auditar el repositorio y aplicar una estrategia de errores coherente en frontend, backend y scripts, sin funcionalidades nuevas ni refactorizaciones ajenas. El enunciado lo pegó Diego el 20/11/2026. Informe y estado de cada hallazgo: [`ERROR_HANDLING_AUDIT.md`](../docs/ERROR_HANDLING_AUDIT.md).
 
@@ -173,7 +182,7 @@ Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`*
 | 3 — Scripts: `sync_contexts.py` cuenta los fallos y sale con `1` (S1), `seed` y `create-admin` sin trazas y Ctrl+C limpio (S2, S4), `OSError` en lectura, escritura y base de datos (S3), comprobaciones en `pandas_clean.py` (S6). 375 pruebas | ✅ |
 | 4 — Base del backoffice: `error.tsx`, `global-error.tsx` y `not-found.tsx` en español con «Reintentar» y enlace al panel (F1), JSON ilegible (F3), textos por código sin el número (F6), la configuración que falta solo a la consola de desarrollo (F7), `localStorage` lleno o bloqueado (F12). Typecheck, lint y build en verde | ✅ |
 | 5 — Pantallas del backoffice: «Reintentar» en candidaturas, resumen del proceso, proveedores, notas y perfil (F5); `?.` y valores por defecto en hooks, listas, ficha y paneles de incidencias (F2, F4, F9); mensajes propios en el formulario de candidatura (F8); `finally` en login, registro y nueva contraseña sin perder el bloqueo tras un envío correcto (F10); enlace «Mi cuenta» si `getMe` falla (F11). Typecheck, lint y build en verde | ✅ |
-| 6 — Verificación y cierre (20/11/2026): 375 pruebas, typecheck, lint y build en verde; skill de etiquetas sin hallazgos; Playwright fuera del repo contra una API aislada, 13/13 escenarios de error (red caída, `404`, carga lenta, «Reintentar» que recupera, 404 de ruta), capturas `error-handling-*` en [`docs/screenshots/`](../docs/screenshots/); estrategia por capa en [`techContext.md`](./techContext.md); ficha en la biblioteca y PR hacia `feature/incident-manager`: [#12](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/12), abierta el 20/11/2026. Apilada sobre #11: hasta que se fusione, su diff incluye los commits del gestor de incidencias | ✅ |
+| 6 — Verificación y cierre (20/11/2026): 375 pruebas, typecheck, lint y build en verde; skill de etiquetas sin hallazgos; Playwright fuera del repo contra una API aislada, 13/13 escenarios de error (red caída, `404`, carga lenta, «Reintentar» que recupera, 404 de ruta), capturas `error-handling-*` en [`docs/screenshots/`](../docs/screenshots/); estrategia por capa en [`techContext.md`](./techContext.md); ficha en la biblioteca y PR hacia `feature/incident-manager`: [#12](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/12), abierta el 20/11/2026. Apilada sobre #11: hasta que se fusione, su diff incluye los commits del gestor de incidencias. Fusionada en `main` el 02/12/2026 | ✅ |
 
 ## Próximo
 
@@ -181,7 +190,7 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
-**Rama del siguiente proyecto (20/11/2026):** las PRs #9 (AUTH-02), #10 (AUTH-03, apilada sobre #9) y #11 (gestor de incidencias, apilada sobre #10) siguen abiertas, a la espera de la revisión del campus. Si el siguiente proyecto necesita algo de ellas, su rama sale de `feature/incident-manager`, que ya lo contiene todo, y se apila. Si no lo necesita, sale de `main`. Al fusionar, en orden #9, #10 y #11, con *merge commit*, como el 18/11.
+**Fusión de las PRs #9, #10, #11 y #12 — 02/12/2026:** aprobadas las cuatro en 4Geeks, se fusionaron en `main` en orden y con *merge commit*, como el 18/11. No queda ninguna PR abierta, así que la rama del siguiente proyecto sale de `main`.
 
 ## Deuda técnica y decisiones aplazadas
 
@@ -189,14 +198,15 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 | --- | --- |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
-| **Migraciones con Alembic** | Aplazado. Se adoptan cuando haya datos que no se puedan perder |
+| **Migraciones con Alembic** | Aplazado. Desde el inventario hay Postgres, pero `create_all` solo crea las tablas que faltan: no añade una columna a una tabla existente. Hoy basta con borrar las tablas y volver a sembrar. Alembic entra cuando haya datos que no se puedan perder |
 | **npm workspaces** | Aplazado. Cada proyecto se instala por separado. Se reevalúa cuando dos aplicaciones consuman el mismo paquete a la vez |
 | **`packages/shared/`** | Viene de la plantilla y está prácticamente vacío. Decidir si se usa o se retira cuando haya tipos que compartir de verdad |
 | **Ambigüedad en `CONTEXT.md`** | El responsable de Ventas aparece con dos nombres distintos. Sin resolver — ver [`projectbrief.md`](./projectbrief.md). Bloqueará el dominio de ventas cuando llegue |
 | **Regla de ramas desfasada** | [`AGENTS.md`](../AGENTS.md) §9 y [`.agents/rules/commits-y-entrega.md`](../.agents/rules/commits-y-entrega.md) siguen diciendo que cada rama sale de la del hito anterior. En la práctica, una rama sale de `main` si lo anterior ya está fusionado (AUTH-02) y se apila solo cuando necesita código de una PR abierta (#7 y #8). Pendiente de corregir en esos dos archivos, en un commit propio |
-| **API de inventario (NXV-0201) pendiente** | Pospuesta el 04/11/2026 para hacer antes el analizador de incidencias. A 11/11/2026 **su enunciado todavía no está publicado** en la web del curso, que marca el orden de los proyectos: probablemente se ha movido más adelante. Su contexto está en `docs/contexts/` porque `sync_contexts.py` descarga todos. Se hará cuando salga |
 | **Remitente de pruebas de Resend** | El email sale de `onboarding@resend.dev`, que solo entrega al email con el que se creó la cuenta de Resend. Para que llegue a cualquier persona de Nexova hace falta verificar un dominio propio en Resend (registros DNS) y cambiar `NEXOVA_API_EMAIL_FROM`, con una clave propia de ese entorno. Se hace al desplegar |
 | **"El último análisis" en memoria** | `GET /api/incidents/results/export` exporta el último análisis del proceso: se pierde al reiniciar, es común a todos los usuarios y no funciona con varios workers. Solución prevista: un `analysis_id` en la respuesta del `POST`. Cambia el contrato del enunciado, así que se aplaza hasta que haya más de un usuario |
 | **Pruebas automáticas de las rutas HTTP** | Resuelto con AUTH-01: [`tests/http_client.py`](../services/api/tests/http_client.py) prueba las rutas por ASGI, sin `httpx`. El frontend se prueba con scripts de Playwright fuera del repositorio: no hay pruebas automáticas del backoffice en la CI más allá de typecheck, lint y build |
 | **Antigüedad de las incidencias abiertas** | Laura Mendoza quiere saber «cuánto tiempo llevan sin resolver». La lista muestra cuándo se registró cada una, pero el resumen no calcula antigüedades ni tiempos de resolución, porque el contrato de `/summary` del enunciado no los incluye. Es la siguiente mejora natural del gestor, junto a asignar responsable al pasar a «En curso» |
+| **Inventario sin pantalla en el backoffice** | El ticket NXV-0201 pide la API, y se usa desde `/docs`. La página del backoffice (lista con stock y alta de órdenes) es la siguiente mejora natural, con las etiquetas de dominio que fije un enunciado |
+| **Supabase en plan gratuito** | El proyecto se pausa tras una semana sin uso y la API no arranca hasta reactivarlo desde el panel (*Restore*). Antes de una demo o una evaluación, comprobar que está activo. En producción, plan de pago o Postgres propio |
 | **Dependencia de una API mock compartida** | Los datos los escriben también otros alumnos. Ninguna funcionalidad puede asumir que un registro concreto sigue existiendo. El backend propio **no la envuelve**: convivirán |

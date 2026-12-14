@@ -16,7 +16,7 @@
 | [`scripts/analyze.py`](../scripts/analyze.py) | Analizador de tickets por consola, con exportación a `results.csv` | Python 3, usa `incident-analysis` | Analizador de incidencias |
 | [`scripts/seed_incidents.py`](../scripts/seed_incidents.py) | Carga en el gestor de incidencias las filas válidas del CSV del analizador, sin duplicar | Python 3, usa `incident-analysis` y la API | Gestor de incidencias |
 | [`scripts/sync_contexts.py`](../scripts/sync_contexts.py) | Descarga los contextos del syllabus y los coloca en `docs/contexts/` | Python 3, solo stdlib | — |
-| [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT) y `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría). Todo menos el registro, el login y la recuperación de contraseña pide token. Envía email con Resend | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias |
+| [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría) e `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`). Todo menos el registro, el login y la recuperación de contraseña pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
 
 Las carpetas `data/`, `agents/`, `mcps/`, `workflows/`, `infra/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
 
@@ -35,6 +35,9 @@ Las carpetas `data/`, `agents/`, `mcps/`, `workflows/`, `infra/` e `internal/` e
 | TinyDB | 4.9.0 | `services/api` |
 | python-jose[cryptography] | 3.5.0 | `services/api` (firma de los JWT) |
 | libpass[bcrypt] | 1.9.4 | `services/api` (hash de contraseñas) |
+| SQLModel | 0.0.50 (trae SQLAlchemy 2.1) | `services/api` (ORM del inventario) |
+| psycopg2-binary | 2.9.13 | `services/api` (driver de Postgres) |
+| Postgres (Supabase) | 17, plan gratuito, región `eu-central-1` (Fráncfort) | inventario |
 | uv | 0.13 o superior | gestor del entorno de `services/api` |
 
 ## API de datos
@@ -149,6 +152,22 @@ Decidido el 11/11/2026, con el directorio de proveedores. El enunciado pide alma
 - **Códigos de error del dominio:** `404` si no existe y `409` al borrar un suspendido. El BRIEFING dice que los suspendidos se quedan en el directorio por el historial, y la API lo hace cumplir aunque alguien la llame sin pasar por el backoffice. Amplía la tabla de errores de arriba: `409` para una operación que no se permite en el estado actual del recurso.
 - **El backoffice no deja escribir la moneda.** La deduce del país (España → EUR, EE. UU. → USD, según el BRIEFING), y la API rechaza una combinación que no cuadre.
 
+### Inventario: Postgres en Supabase con SQLModel, junto a TinyDB
+
+Decidido el 14/12/2026, con el hito 5 (ticket NXV-0201). El enunciado fija la arquitectura: la autenticación se queda en TinyDB y los datos del inventario van a Supabase. Lo que añadimos y por qué:
+
+- **Dos bases de datos a la vez, cada una para lo suyo.** El `lifespan` abre los ficheros de TinyDB y crea el motor SQL ([`app/database.py`](../services/api/app/database.py)). Las órdenes guardan el `user_uuid` del token como texto, **sin clave foránea**: Postgres no puede comprobar una tabla de otra base de datos, y replicar usuarios daría dos copias de la misma cuenta.
+- **Una sesión por petición con `Depends(get_db)`**, sacada del motor de `app.state`, como los repositorios de TinyDB. Las pruebas ponen ahí un motor SQLite en memoria (`tests/sql_db.py`): no tocan Supabase.
+- **El stock nunca se guarda.** Se suma en Postgres con una sola consulta para todos los activos: cada tabla de órdenes se agrega por separado y luego se une a los activos con `LEFT JOIN`. Un `JOIN` directo multiplicaría filas. Las órdenes se listan con `JOIN` al activo. Una prueba vigila que el número de consultas no crezca con los datos (sin N+1).
+- **Una salida bloquea la fila del activo (`FOR UPDATE`)** antes de comprobar el stock, para que dos salidas simultáneas no lo dejen en negativo.
+- **Una orden se registra en la oficina de su activo** (decisión de Diego, opción A). Cada activo del ticket ya es de una oficina (`NXV-IT-001` Valencia, `NXV-IT-002` Miami). Una orden en otra oficina es un `400`. Así el stock por activo es también el stock por oficina.
+- **Las reglas se repiten en Postgres:** FK con `ON DELETE RESTRICT`, `CHECK` de valores del ticket, cantidades positivas y `assigned_to` según `exit_type`, y SKU único. Son la red de seguridad si alguien escribe sin pasar por la API.
+- **RLS activado en las tablas del inventario**, sin reglas. Supabase publica `public` en su Data API con la clave pública del proyecto; con RLS no ve ninguna fila. La API entra como `postgres`, dueña de las tablas, y no le afecta.
+- **Transaction pooler (puerto 6543) y `psycopg2`.** SQLAlchemy 2.1 elige `psycopg` 3 por defecto, así que `database.py` fija `postgresql+psycopg2://`. Pool pequeño con `pool_pre_ping`.
+- **`create_all` al arrancar, sin migraciones.** Crea las tablas que faltan, pero no modifica las existentes. Alembic entra cuando haya datos que conservar y el esquema cambie.
+- **Códigos del dominio:** `400` sin stock (mensaje literal del ticket, en inglés) u oficina distinta; `404` activo inexistente; `409` SKU repetido; `422` forma, incluida una `allocation` sin `assigned_to`.
+- **Estructura:** el enunciado pone los archivos en `services/` (`models.py`, `schemas.py`, `routers/inventory.py`); aquí viven en `app/domains/inventory/`, como fijó la propuesta de arquitectura. La correspondencia está en el README de la API.
+
 ### Autenticación: JWT sin estado y candado por router
 
 Decidido el 12–13/11/2026, con AUTH-01. Lo fija el enunciado: `python-jose` para el token, `libpass[bcrypt]` para las contraseñas, JWT sin estado, sin cookies.
@@ -237,14 +256,15 @@ No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
 | `packages/talent-core/` | `npm run typecheck` · `npm test` · `npm run demo` · `npm run build` |
 | `packages/shared/incident-analysis/` | `python -m unittest discover -s tests -t tests` |
 | `scripts/` | `python analyze.py incidents-nexova.csv` |
-| `services/api/` | `uv sync` · `uv run seed` · `uv run python ../../scripts/seed_incidents.py` · `uv run create-admin` · `uv run --env-file .env uvicorn app.main:app --reload --port 8000` · `uv run python -m unittest discover -s tests` |
+| `services/api/` | `uv sync` · `uv run seed` · `uv run python ../../scripts/seed_incidents.py` · `uv run create-admin` · `uv run --env-file .env seed-inventory <email>` · `uv run --env-file .env uvicorn app.main:app --reload --port 8000` · `uv run python -m unittest discover -s tests` |
 
 ## Restricciones técnicas
 
 - **Entorno de desarrollo: Windows + PowerShell.** Los comandos de la documentación llevan su equivalente cuando difieren (`cp` → `Copy-Item`).
 - **`localhost` y `127.0.0.1` son orígenes distintos para el navegador**, aunque apunten a la misma máquina: la política del mismo origen compara el texto del host, no la IP. Next bloquea por defecto sus recursos de desarrollo desde un origen ajeno, así que entrando por `127.0.0.1` la página **no se hidrata y los componentes se quedan colgados en su estado de carga, sin ningún error visible** —la petición a la API ni siquiera llega a hacerse—. `uis/backoffice/next.config.ts` declara `allowedDevOrigins` para que ambas direcciones funcionen.
 - **Artefactos generados que no se editan a mano:** `uis/website/styles.css`, `uis/talent-lab/styles.css` y `dist/`, `packages/talent-core/dist/`, `.next/`.
-- **`.env*` no se versiona** (salvo `.env.example`). Está en el `.gitignore`.
+- **`.env*` no se versiona** (salvo `.env.example`). Está en el `.gitignore`. En `services/api/.env` viven los tres secretos: el del JWT, la API key de Resend y la URL de Supabase con su contraseña.
+- **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel (*Restore*) sin perder datos. Pausado, la API no arranca.
 - **`uis/backoffice/AGENTS.md`** contiene un bloque entre marcadores `BEGIN/END:nextjs-agent-rules` que **regenera `next dev`**. Borrarlo solo lo hace reaparecer sucio en el diff; se commitea tal cual.
 - **`CONTEXT.md`, `CONTEXT.es.md` y `docs/contexts/`** se sincronizan desde el syllabus con `scripts/sync_contexts.py`. No se editan a mano salvo el apéndice del hito en curso.
 - **`docs/contexts-archive/`** contiene los contextos de las otras tres empresas del track (155 archivos). Está en el [`.ignore`](../.ignore) de la raíz y **no se incluye en búsquedas**: taparía cualquier resultado sobre Nexova.

@@ -2,12 +2,15 @@
 
 API de Nexova Solutions sobre **FastAPI**. Es un **monolito modular por dominios**: un solo servicio con un paquete por área de negocio. Su razonamiento está en [`docs/ARCHITECTURE_PROPOSAL.md`](../../docs/ARCHITECTURE_PROPOSAL.md) y las decisiones vigentes, en [`memory-bank/techContext.md`](../../memory-bank/techContext.md).
 
-Hoy tiene dos dominios:
+Trabaja con **dos bases de datos a la vez**, cada una para lo suyo: **TinyDB** (ficheros JSON en `storage/`) para las cuentas, la autenticación y los dominios anteriores, y **Postgres en Supabase**, con SQLModel, para el inventario. El reparto está en [`app/database.py`](./app/database.py).
+
+Los dominios de negocio:
 
 | Dominio | Qué hace | Rutas |
 | --- | --- | --- |
 | [`incidents`](./app/domains/incidents/) | Analiza la exportación CSV del helpdesk de soporte (Roberto Díaz). La validación y las métricas son las del paquete [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/), las mismas que usa el script [`scripts/analyze.py`](../../scripts/analyze.py). También es el gestor de incidencias centralizado: alta, consulta con filtros, cambio de estado por el ciclo de vida y resumen | `POST /api/incidents/analyze` · `GET /api/incidents/results/export` · el gestor en `/api/incidents` (ver abajo) |
 | [`suppliers`](./app/domains/suppliers/) | Directorio oficial de proveedores externos (Patricia Solís). Persistido en TinyDB, con las reglas del [BRIEFING](../../docs/contexts/proyectos/supplier-directory.es.md) | `/suppliers` (ver abajo) |
+| [`inventory`](./app/domains/inventory/) | Inventario de equipos y materiales de las oficinas de Valencia y Miami (ticket NXV-0201, Sergio Molina). Persistido en Supabase con SQLModel. El stock se calcula siempre a partir de las órdenes de entrada y salida; nunca se guarda | `/inventory` (ver abajo) |
 
 ## Puesta en marcha
 
@@ -19,20 +22,32 @@ Copy-Item .env.example .env                     # solo la primera vez: rellena e
 uv run --env-file .env uvicorn app.main:app --reload --port 8000
 ```
 
-`uv run` ejecuta el comando dentro de `.venv` sin tener que activarlo, y `--env-file .env` carga antes las variables del `.env`. Sin `NEXOVA_API_JWT_SECRET_KEY` la API **no arranca**: no tendría con qué firmar los tokens. La documentación interactiva queda en http://localhost:8000/docs. Desde ahí se pueden probar todas las rutas sin el backoffice.
+`uv run` ejecuta el comando dentro de `.venv` sin tener que activarlo, y `--env-file .env` carga antes las variables del `.env`. Sin `NEXOVA_API_JWT_SECRET_KEY` la API **no arranca**: no tendría con qué firmar los tokens. Sin `NEXOVA_API_DATABASE_URL` tampoco: el inventario no tendría dónde guardar. Al arrancar crea en Supabase las tablas del inventario que falten. La documentación interactiva queda en http://localhost:8000/docs. Desde ahí se pueden probar todas las rutas sin el backoffice.
 
 ```powershell
 uv run python -m unittest discover -s tests     # pruebas
 uv run seed                                     # carga los proveedores del BRIEFING
 uv run create-admin                             # crea el primer admin (o asciende una cuenta)
 uv run python ../../scripts/seed_incidents.py   # carga en el gestor el histórico del CSV (96 incidencias)
+uv run --env-file .env seed-inventory <email>   # carga en Supabase los activos y órdenes del ticket NXV-0201
 ```
 
 `uv run seed` ([`app/seed.py`](./app/seed.py)) mete en la base de datos de TinyDB los 15 proveedores del [BRIEFING del directorio](../../docs/contexts/proyectos/supplier-directory.es.md). Se puede repetir sin miedo: salta los que ya están (por nombre) y dice cuántos ha insertado, cuántos ha saltado y cuántos hay en total. La base de datos es un fichero JSON en `storage/suppliers.json`. No se versiona: cada entorno crea la suya.
 
 `uv run create-admin` ([`app/create_admin.py`](./app/create_admin.py)) pide un email. Si es nuevo, pide la contraseña dos veces sin mostrarla y crea una cuenta `admin` con su perfil vacío. Si el email ya tiene cuenta, la asciende a `admin` sin tocar su contraseña. Hace falta porque `POST /users` crea siempre cuentas `user` y solo un admin puede cambiar roles: sin el comando, el primer admin no podría existir. Aplica las mismas reglas que el alta por la API (email válido, contraseña de 8 caracteres a 72 bytes).
 
-Los dos comandos terminan igual cuando algo falla: un mensaje en `stderr` y código de salida `1`, sin traza. Cubren la configuración no válida (dicen qué variable, nunca su valor), la base de datos corrupta o sin permisos y, en `create-admin`, Ctrl+C o la entrada cerrada mientras pide el email o la contraseña («Cancelado. No se ha creado nada.»). Las pruebas están en [`tests/test_cli_errors.py`](./tests/test_cli_errors.py).
+`uv run --env-file .env seed-inventory <email>` ([`app/seed_inventory.py`](./app/seed_inventory.py)) carga en Supabase los 6 activos, 5 entradas y 3 salidas de los [datos semilla del ticket](./app/domains/inventory/seed_data.py). `<email>` es una cuenta que ya existe en TinyDB (la de `create-admin`, por ejemplo): su `id` queda como `user_uuid` de las órdenes. Crea las tablas si faltan y se puede repetir: un activo cuyo SKU ya existe se salta **con sus órdenes**, para no volver a sumar las mismas entradas. Todo entra en una transacción. Al terminar imprime el stock de cada activo, que es lo que devuelve `GET /inventory/products`:
+
+| SKU | Oficina | Stock |
+| --- | --- | --- |
+| NXV-IT-001 | Valencia | 13 (10 + 5 entradas − 2 asignados) |
+| NXV-IT-002 | Miami | 6 |
+| NXV-PER-001 | Valencia | 0 |
+| NXV-PER-002 | Miami | 9 (12 − 3) |
+| NXV-OFF-001 | Valencia | 25 (40 − 15 consumidos) |
+| NXV-TRN-001 | Valencia | 0 |
+
+Los comandos terminan igual cuando algo falla: un mensaje en `stderr` y código de salida `1`, sin traza. Cubren la configuración no válida (dicen qué variable, nunca su valor), la base de datos corrupta o sin permisos y, en `create-admin`, Ctrl+C o la entrada cerrada mientras pide el email o la contraseña («Cancelado. No se ha creado nada.»). Las pruebas están en [`tests/test_cli_errors.py`](./tests/test_cli_errors.py).
 
 ### Dependencias
 
@@ -60,14 +75,17 @@ Se lee del entorno **una sola vez, al arrancar** ([`app/config.py`](./app/config
 | `NEXOVA_API_RESET_TOKEN_EXPIRE_MINUTES` | `30` | Minutos de validez del enlace de restablecimiento, de 15 a 60 |
 | `NEXOVA_API_RESET_REQUESTS_PER_HOUR` | `3` | Enlaces de restablecimiento por cuenta y hora, de 1 a 20. Las solicitudes de más reciben el mismo `200`, pero no envían email |
 | `NEXOVA_API_PASSWORD_RESETS_DB_PATH` | `storage/password_resets.json` (dentro de esta carpeta) | Fichero de TinyDB de los tokens de restablecimiento y su registro de auditoría |
+| `NEXOVA_API_DATABASE_URL` | — (obligatoria para arrancar) | **Secreta**: lleva la contraseña. Postgres de Supabase para el inventario: el `DATABASE_URL` del enunciado. Se copia del panel de Supabase en *Connect → Direct → Transaction pooler*, tipo URI, cambiando `[YOUR-PASSWORD]` por la contraseña **sin los corchetes**. Va en `.env`, nunca en el código |
 
-Los dos secretos (el del JWT y la API key de Resend) van en `.env`, que no se versiona. [`.env.example`](./.env.example) es la plantilla: lleva las variables, sin el valor, y el comando para generar uno. El seeder no necesita el secreto, porque no firma tokens. Las demás variables no son secretas y se pueden cambiar para una sesión con `$env:NEXOVA_API_MAX_UPLOAD_MB = "5"`.
+Los tres secretos (el del JWT, la API key de Resend y la URL de Supabase) van en `.env`, que no se versiona. [`.env.example`](./.env.example) es la plantilla: lleva las variables, sin el valor, y el comando para generar uno. El seeder no necesita el secreto, porque no firma tokens. Las demás variables no son secretas y se pueden cambiar para una sesión con `$env:NEXOVA_API_MAX_UPLOAD_MB = "5"`.
 
 ## Estructura
 
 ```
 app/
-├─ main.py              compone la app: configuración, CORS y routers. Nada más
+├─ main.py              compone la app: configuración, CORS, routers y las dos bases de datos al arrancar
+├─ database.py          la conexión SQL: motor de Supabase, `get_db` (una sesión por petición) y RLS en las tablas
+├─ seed_inventory.py    `uv run seed-inventory <email>`: los datos semilla del inventario
 ├─ errors.py            el 500 genérico, el 422 sin `input` y el 503 de almacenamiento: mensaje para quien llama, el detalle al log
 ├─ json_storage.py      el almacenamiento de TinyDB: un fichero ilegible es `StorageUnavailableError`
 ├─ config.py            configuración tipada, validada al arrancar
@@ -114,16 +132,35 @@ app/
    │  ├─ database.py    TinyDB. Email único: se comprueba dentro del cerrojo de la escritura
    │  ├─ exceptions.py
    │  └─ dependencies.py
-   └─ profiles/         nombre y contacto, uno por usuario (user_id)
-      ├─ router.py      HTTP: /profiles/me. El perfil sale del token, nunca de la URL
-      ├─ service.py     editar solo los campos enviados; null borra
-      ├─ schemas.py
-      ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
-      ├─ exceptions.py
-      └─ dependencies.py
+   ├─ profiles/         nombre y contacto, uno por usuario (user_id)
+   │  ├─ router.py      HTTP: /profiles/me. El perfil sale del token, nunca de la URL
+   │  ├─ service.py     editar solo los campos enviados; null borra
+   │  ├─ schemas.py
+   │  ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
+   │  ├─ exceptions.py
+   │  └─ dependencies.py
+   └─ inventory/        inventario (NXV-0201), en Supabase
+      ├─ router.py      HTTP: APIRouter(prefix="/inventory"), las 6 rutas. Traduce los errores a 400, 404 y 409
+      ├─ service.py     el stock (una consulta para todos los activos) y las reglas del ticket. Devuelve schemas, nunca filas
+      ├─ models.py      tablas SQLModel: Asset, AssetEntry, AssetExit, con sus FK y CHECK. Sin columna de stock
+      ├─ schemas.py     Pydantic, separados de las tablas: AssetCreate/AssetRead, órdenes de entrada y de salida
+      ├─ exceptions.py  errores del dominio, sin HTTP. El de stock lleva el mensaje literal del ticket
+      ├─ seed.py        la semilla en una transacción; las órdenes solo entran con su activo
+      └─ seed_data.py   los activos y las órdenes del ticket
 storage/                base de datos de TinyDB (no se versiona)
 tests/                  pruebas de los services, los modelos, la base de datos, los tokens, las rutas y la configuración
-└─ http_client.py       cliente HTTP mínimo por ASGI para probar las rutas (hace de TestClient sin httpx)
+├─ http_client.py       cliente HTTP mínimo por ASGI para probar las rutas (hace de TestClient sin httpx)
+└─ sql_db.py            SQLite en memoria con las tablas del inventario: las pruebas no tocan Supabase
+```
+
+El enunciado del inventario sitúa los archivos en `services/` (`database.py`, `models.py`, `schemas.py`, `routers/inventory.py`). Aquí cada uno tiene su equivalente, como fijó la [propuesta de arquitectura](../../docs/ARCHITECTURE_PROPOSAL.md):
+
+| Enunciado | Aquí | Por qué |
+| --- | --- | --- |
+| `services/database.py` | [`app/database.py`](./app/database.py) (SQL) y el `database.py` de cada dominio (TinyDB) | Cada dominio de TinyDB tiene su fichero y su cerrojo; el motor SQL es común |
+| `services/models.py` | [`app/domains/inventory/models.py`](./app/domains/inventory/models.py) | Un `models.py` global mezclaría el inventario con los demás dominios |
+| `services/schemas.py` | [`app/domains/inventory/schemas.py`](./app/domains/inventory/schemas.py) | Lo mismo |
+| `services/routers/inventory.py` | [`app/domains/inventory/router.py`](./app/domains/inventory/router.py) | El router se guarda junto a lo que enruta |
 ```
 
 ## Rutas de `auth`
@@ -250,6 +287,31 @@ Las rutas son las del enunciado, sin el prefijo `/api` de `incidents`. Antes de 
 
 Los `404` y `409` llevan `{"detail": "mensaje en español"}`. Los `422` son los de FastAPI: `detail` es una lista de errores por campo (`loc`, `msg`).
 
+## Rutas de `inventory`
+
+Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/contexts/05-backend-development.es.md)). Todo bajo `/inventory`, con los nombres de entidad y de campo del ticket. Antes de probarlas, `uv run --env-file .env seed-inventory <email>`.
+
+**Todas piden token, también las de lectura.** El ticket no lo fija, y en esta API solo son públicos el registro, el login y la recuperación de contraseña.
+
+| Método y ruta | Qué hace | Respuestas |
+| --- | --- | --- |
+| `GET /inventory/products?office=` | Los activos con su `current_stock`. `office` (Valencia o Miami) es opcional | `200` · `422` si `office` no es una de las dos |
+| `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office`. Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
+| `GET /inventory/products/{id}` | Un activo con su stock actual | `200` · `404` |
+| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office`. El autor sale del token | `201` con la entrada y los datos del activo · `400` oficina distinta a la del activo · `404` · `422` |
+| `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
+| `GET /inventory/orders?office=` | Todas las órdenes con los datos del activo, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
+
+**El stock nunca se escribe.** `current_stock = SUMA(entradas) − SUMA(salidas)` se calcula en cada lectura. No hay columna, ni `PUT` o `PATCH` sobre un activo: la única forma de cambiarlo es registrar una orden, y cada orden guarda el `user_uuid` de quien la registró (el `id` de su cuenta en TinyDB).
+
+**Una salida que supera el stock se rechaza antes de escribir**, con `400` y el mensaje literal del ticket: `Insufficient stock for asset 'Portátil 14" Business'. Available: 13, requested: 99.`
+
+**Una orden se registra en la oficina de su activo** (decisión de Diego, 14/12/2026). Cada activo del ticket ya pertenece a una oficina: el portátil de Valencia es `NXV-IT-001` y el de Miami, `NXV-IT-002`. Una entrada en Miami del de Valencia mezclaría los dos almacenes, así que es un `400`. Por eso el stock se calcula por activo, que es lo mismo que por activo y oficina.
+
+| Rutas | Petición con el stock de la semilla | Salida de 99 portátiles | `allocation` sin `assigned_to` |
+| --- | --- | --- | --- |
+| ![Rutas de /inventory](../../docs/screenshots/inventory-docs-routes.png) | ![GET /inventory/products](../../docs/screenshots/inventory-products-seeded.png) | ![400 sin stock](../../docs/screenshots/inventory-outbound-400.png) | ![422 sin assigned_to](../../docs/screenshots/inventory-outbound-422.png) |
+
 ## Verificación manual en `/docs`
 
 Con el servidor arrancado (el `uvicorn` de [Puesta en marcha](#puesta-en-marcha)), en <http://localhost:8000/docs>, con una cuenta de prueba (`user`, nunca un email real):
@@ -331,6 +393,17 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
   - **La IP va completa.** Es lo que sirve para ver un ataque desde una misma dirección.
   - **Las entradas se borran a los 90 días**, cada vez que se escribe una nueva.
 
+### Inventario
+
+- **Dos bases de datos, cada una para lo suyo.** Las cuentas siguen en TinyDB y el inventario va a Supabase, como pide el ticket. Las órdenes guardan el `user_uuid` como texto, **sin clave foránea**: Postgres no puede comprobar una tabla que está en otra base de datos, y no se replica la tabla de usuarios. El `user_uuid` sale siempre del token; si llega en el cuerpo, es un `422`.
+- **SQLModel, no SQLAlchemy directamente.** Los modelos y las consultas son de SQLModel. De SQLAlchemy, por debajo, solo se importa la excepción `IntegrityError` (SQLModel no tiene excepciones propias), y en las pruebas, el contador de consultas.
+- **El stock se suma en Postgres, una consulta para todos los activos.** Cada tabla de órdenes se suma por separado, agrupando por activo, y luego se pega a los activos con `LEFT JOIN`. Un `JOIN` directo de las tres tablas multiplicaría filas: con 2 entradas y 3 salidas, las entradas se contarían tres veces. Una prueba comprueba que la lista cuesta 1 consulta con 1 activo o con 10, y la de órdenes, 2 (sin N+1).
+- **Una salida bloquea la fila del activo** (`SELECT … FOR UPDATE`) antes de mirar el stock. Dos salidas simultáneas del mismo activo se ponen en cola, y la segunda ve el stock ya descontado: sin el bloqueo, las dos podrían sacar las últimas 5 unidades y dejarlo en −5.
+- **Las reglas se repiten en Postgres.** Claves foráneas con `ON DELETE RESTRICT` (no se borra un activo con historial), `CHECK` de cantidades positivas, de valores del ticket y de `assigned_to` según `exit_type`, y SKU único. Si alguien escribe en la tabla sin pasar por la API, los datos siguen siendo coherentes.
+- **RLS activado en las tres tablas.** Supabase publica por defecto el esquema `public` en su Data API, a la que se llama con la clave pública del proyecto. Con RLS y sin reglas, esa puerta no ve ninguna fila. La API entra como `postgres`, dueña de las tablas, y no le afecta.
+- **Transaction pooler y driver `psycopg2`.** La URL es la del *transaction pooler* (puerto 6543), pensado para muchas conexiones cortas. El pool del motor es pequeño (5 + 5) y comprueba cada conexión antes de usarla (`pool_pre_ping`), porque Supabase cierra las que pasan un rato paradas. SQLAlchemy 2.1 usa por defecto el driver `psycopg` 3, así que `database.py` fija `postgresql+psycopg2://` en la URL.
+- **Las pruebas no tocan Supabase.** Corren sobre SQLite en memoria ([`tests/sql_db.py`](./tests/sql_db.py)) con las mismas tablas: no necesitan red ni contraseña. SQLite no hace `FOR UPDATE`; eso se comprobó contra Supabase.
+
 ## Limitaciones conocidas
 
 - **"El último análisis" vive en la memoria del proceso.** El contrato de `GET /results/export` no dice qué análisis exportar, así que el servidor tiene que recordarlo. Eso implica tres cosas:
@@ -346,4 +419,7 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 - **Cambiar la contraseña con `PUT /users/{id}` no queda en la auditoría.** Solo se auditan las tres rutas de AUTH-03. `PUT /users/{id}` es la gestión de cuentas de AUTH-01 (la propia persona o un admin) y queda fuera del ticket.
 - **La purga de 90 días solo ocurre al escribir.** Si nadie usa las tres rutas en meses, las entradas viejas siguen en el fichero hasta la siguiente solicitud.
 - **`/docs` sigue anunciando un `422` en las rutas del gestor, que nunca sale.** FastAPI lo añade a toda ruta con parámetros, y la clase de ruta lo convierte en `400` antes de responder. Quitarlo del OpenAPI obliga a reescribir el esquema generado; no compensa para una línea de documentación.
+- **`create_all` crea tablas, no las modifica.** Si mañana se añade una columna a `Asset`, la tabla de Supabase no la recibe al arrancar. Con datos que conservar, hacen falta migraciones (Alembic). Hoy basta con borrar las tablas y volver a sembrar.
+- **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel con *Restore*, sin perder datos. Hasta entonces, la API no arranca.
+- **El inventario no tiene pantalla en el backoffice.** El ticket pide la API; se usa desde `/docs`.
 - **Todas las cuentas tienen los mismos permisos sobre proveedores e incidencias.** El candado pide estar identificado, no un rol. Dar o quitar permisos por rol (que solo un `manager` cambie tarifas, por ejemplo) es una decisión de negocio que el enunciado no fija.
