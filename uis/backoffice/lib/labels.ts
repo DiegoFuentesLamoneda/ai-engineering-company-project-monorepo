@@ -12,6 +12,8 @@ import type {
   IncidentOrigin,
 } from "@/types/incident-manager";
 import type { Category, Country, SupplierStatus } from "@/types/supplier";
+import type { AssetCategory, ExitType, Office } from "@/types/inventory";
+import type { StockLevel } from "@/lib/inventory";
 
 /**
  * Etiquetas visibles en la interfaz.
@@ -252,3 +254,62 @@ export const MANAGER_STATUS_TRANSITIONS: Record<IncidentManagerStatus, IncidentM
 
 /** La categoría crítica del briefing: tiene filtro directo y se marca en la lista. */
 export const SLA_BREACH_CATEGORY: IncidentManagerCategory = "sla_breach";
+
+// --- Inventario (docs/contexts/05-backend-development.es.md, ticket NXV-0201) ---
+// "Activo", "entrada de activos", "salida de activos", "asignación" y
+// "consumo" son las palabras del propio ticket. Las categorías solo vienen en
+// inglés: estas etiquetas las aprobó Diego el 14/12/2026.
+
+export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
+  hardware: "Hardware",
+  peripherals: "Periféricos",
+  office_supplies: "Material de oficina",
+  training_materials: "Material de formación",
+};
+
+export const OFFICE_LABELS: Record<Office, string> = {
+  Valencia: "Valencia",
+  Miami: "Miami",
+};
+
+export const EXIT_TYPE_LABELS: Record<ExitType, string> = {
+  allocation: "Asignación a un empleado",
+  consumption: "Consumo",
+};
+
+/** Qué es cada tipo, para la ayuda del formulario de salida. */
+export const EXIT_TYPE_DESCRIPTIONS: Record<ExitType, string> = {
+  allocation: "El activo pasa a un empleado (un portátil, un ratón).",
+  consumption: "El material se gasta y no vuelve (papel, cuadernos).",
+};
+
+/** Orden en desplegables: el del ticket. */
+export const ASSET_CATEGORY_VALUES: AssetCategory[] = [
+  "hardware",
+  "peripherals",
+  "office_supplies",
+  "training_materials",
+];
+
+export const EXIT_TYPE_VALUES: ExitType[] = ["allocation", "consumption"];
+
+/** Los umbrales de cada nivel están en lib/inventory.ts (stockLevel). */
+export const STOCK_LEVEL_LABELS: Record<StockLevel, string> = {
+  out: "Sin stock",
+  low: "Stock bajo",
+  ok: "Disponible",
+};
+
+export const STOCK_LEVEL_BADGE_STYLES: Record<StockLevel, string> = {
+  out: "bg-red-900 text-red-100",
+  low: "bg-amber-700 text-amber-50",
+  ok: "bg-emerald-700 text-emerald-50",
+};
+
+/** Entradas y salidas en el historial: el color repite el de la acción. */
+export const ORDER_KIND_LABELS = { entry: "Entrada", exit: "Salida" } as const;
+
+export const ORDER_KIND_BADGE_STYLES = {
+  entry: "bg-emerald-800 text-emerald-50",
+  exit: "bg-orange-800 text-orange-50",
+} as const;
