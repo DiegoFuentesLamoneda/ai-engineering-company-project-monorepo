@@ -17,7 +17,7 @@ _Última actualización: 14 de diciembre de 2026 (API de inventario, hito 5b)._
 | Analizador de incidencias | Paquete de análisis, script por consola, `POST /api/incidents/analyze` con su exportación y página de análisis (hoy en `/incidents/analyze`) | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) · [`scripts/analyze.py`](../scripts/analyze.py) · [`services/api/`](../services/api/) | `feature/incidents-analyzer` | #6 · fusionada el 18/11/2026 |
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
-| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | En revisión |
+| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | #13 · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -60,7 +60,7 @@ Documento técnico, no código: [`docs/ARCHITECTURE_PROPOSAL.md`](../docs/ARCHIT
 - **El motor de scoring se porta a Python.** Ver la deuda técnica más abajo.
 - **CORS con lista explícita de orígenes** —`localhost` y `127.0.0.1` incluidos desde el primer commit— y ninguna credencial en variables `NEXT_PUBLIC_`.
 
-### 5b — API de inventario — en revisión
+### 5b — API de inventario — en revisión (#13)
 
 Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Gestión de Inventario con ORM y Doble Base de Datos», ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md)). El enunciado lo pegó Diego el 14/12/2026. La autenticación se queda en TinyDB y el inventario va a Postgres en Supabase, con SQLModel. Decisiones en [`techContext.md`](./techContext.md), «Inventario: Postgres en Supabase con SQLModel, junto a TinyDB».
 
@@ -70,7 +70,7 @@ Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Ges
 | 2 — [`models.py`](../services/api/app/domains/inventory/models.py): `Asset`, `AssetEntry` y `AssetExit` con FK, `CHECK` y SKU único, sin columna de stock. `create_all` al arrancar y RLS en las tablas | ✅ |
 | 3 — Schemas separados de las tablas, stock en una consulta (sin N+1), `400` sin stock con el mensaje del ticket y bloqueo `FOR UPDATE`, `400` si la orden no es de la oficina del activo (opción A, decidida por Diego), `user_uuid` del token y las 6 rutas bajo `/inventory`, todas con token. Prueba de humo contra Supabase | ✅ |
 | 4 — `uv run seed-inventory <email>`: los 6 activos, 5 entradas y 3 salidas del ticket en una transacción, repetible. Comprobado por HTTP contra la API real: `401`, el stock de la semilla, `400` y `422` | ✅ |
-| 5 — Cierre: capturas de `/docs` en [`docs/screenshots/`](../docs/screenshots/) (`inventory-*`, con el bloque curl oculto porque lleva el token), README de la API, banco de memoria, ficha en la biblioteca y PR hacia `main` | ✅ |
+| 5 — Cierre: capturas de `/docs` en [`docs/screenshots/`](../docs/screenshots/) (`inventory-*`, con el bloque curl oculto porque lleva el token), README de la API, banco de memoria, ficha en la biblioteca y PR hacia `main`: [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13), abierta el 14/12/2026 para la evaluación del campus | ✅ |
 
 419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
 
