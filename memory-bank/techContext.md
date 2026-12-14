@@ -10,7 +10,7 @@
 | [`uis/website/`](../uis/website/) | Web pública de Nexova: landing + formulario de registro de talento | HTML5, Tailwind 4 (CLI), JS sin dependencias | 1 |
 | [`packages/talent-core/`](../packages/talent-core/) | Motor de scoring de candidatos y matching de vacantes | TypeScript 5, `node:test`, `tsx` | 2 |
 | [`uis/talent-lab/`](../uis/talent-lab/) | Banco de pruebas manual de `talent-core`: dispara sus 18 funciones desde botones | HTML + Tailwind 4 + el `dist/` de `talent-core` | 2 |
-| [`uis/backoffice/`](../uis/backoffice/) | Aplicación interna: panel de operaciones, seguimiento de candidaturas, gestor de incidencias centralizado con su análisis del CSV del helpdesk y directorio de proveedores, con login, registro, perfil y recuperación y cambio de contraseña | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind 4 | 3 · 4 · Analizador de incidencias · Directorio de proveedores · AUTH-02 · AUTH-03 · Gestor de incidencias |
+| [`uis/backoffice/`](../uis/backoffice/) | Aplicación interna: panel de operaciones, seguimiento de candidaturas, gestor de incidencias centralizado con su análisis del CSV del helpdesk y directorio de proveedores e inventario de equipos y materiales (activos con su stock, entradas, salidas e historial), con login, registro, perfil y recuperación y cambio de contraseña | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind 4 | 3 · 4 · Analizador de incidencias · Directorio de proveedores · AUTH-02 · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
 | [`packages/shared/`](../packages/shared/) | `@repo/shared-types` — viene de la plantilla, prácticamente vacío | TypeScript | — |
 | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) | Validación y métricas de los CSV de tickets de soporte, y el vocabulario del gestor de incidencias con su ciclo de vida. Lógica única que comparten los scripts y la API | Python 3.11+, solo stdlib, `unittest` | Analizador de incidencias · Gestor de incidencias |
 | [`scripts/analyze.py`](../scripts/analyze.py) | Analizador de tickets por consola, con exportación a `results.csv` | Python 3, usa `incident-analysis` | Analizador de incidencias |
@@ -167,6 +167,17 @@ Decidido el 14/12/2026, con el hito 5 (ticket NXV-0201). El enunciado fija la ar
 - **`create_all` al arrancar, sin migraciones.** Crea las tablas que faltan, pero no modifica las existentes. Alembic entra cuando haya datos que conservar y el esquema cambie.
 - **Códigos del dominio:** `400` sin stock (mensaje literal del ticket, en inglés) u oficina distinta; `404` activo inexistente; `409` SKU repetido; `422` forma, incluida una `allocation` sin `assigned_to`.
 - **Estructura:** el enunciado pone los archivos en `services/` (`models.py`, `schemas.py`, `routers/inventory.py`); aquí viven en `app/domains/inventory/`, como fijó la propuesta de arquitectura. La correspondencia está en el README de la API.
+
+### Backoffice del inventario: un módulo de dominio sobre la puerta única
+
+Decidido el 14/12/2026, con «Hito 5 — Backoffice: Interfaz de Gestión de Inventario».
+
+- **`lib/inventory.ts` reúne las llamadas a `/inventory`, pero el `fetch` sigue solo en `lib/api.ts`.** El enunciado pide un módulo propio para el inventario; `lib/api.ts` exporta `nexovaRequest()` y el módulo lo usa. Así no se duplican el token, la traducción de errores ni el cierre de sesión ante un `401`, que es justo lo que la decisión «Una sola puerta a la API por aplicación» quería evitar.
+- **Sin `NEXT_PUBLIC_INVENTORY_API_URL`.** El enunciado la propone, pero el inventario está en la misma API que todo lo demás: se usa `NEXT_PUBLIC_NEXOVA_API_URL`. Dos variables con el mismo valor se acaban desincronizando (decisión de Diego).
+- **Rutas sin `/backoffice/` delante** (`/inventory/products`, `/inventory/orders/…`): el backoffice es su propia aplicación y sus rutas empiezan en `/`.
+- **Umbrales de stock en `lib/inventory.ts`**: 0 sin stock, 1 a 5 bajo, 6 o más disponible. Uno para todas las categorías, para que operaciones lo entienda de un vistazo (decisión de Diego). El color siempre va con texto.
+- **El stock de una salida se pide a la API al elegir el activo** (`GET /inventory/products/{id}`), no se toma de la lista, que puede estar desfasada. El aviso de cantidad no bloquea el envío: quien decide es la API, y su `400` sale junto al campo de cantidad.
+- **La oficina de una orden no se pregunta: es la del activo**, por la decisión A del backend.
 
 ### Autenticación: JWT sin estado y candado por router
 
