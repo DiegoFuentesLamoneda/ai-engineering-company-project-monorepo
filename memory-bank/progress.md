@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 20 de noviembre de 2026 (auditoría de gestión de errores)._
+_Última actualización: 14 de diciembre de 2026 (API de inventario, hito 5b)._
 
 ## Entregado
 
@@ -17,6 +17,7 @@ _Última actualización: 20 de noviembre de 2026 (auditoría de gestión de erro
 | Analizador de incidencias | Paquete de análisis, script por consola, `POST /api/incidents/analyze` con su exportación y página de análisis (hoy en `/incidents/analyze`) | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) · [`scripts/analyze.py`](../scripts/analyze.py) · [`services/api/`](../services/api/) | `feature/incidents-analyzer` | #6 · fusionada el 18/11/2026 |
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
+| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | En revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -59,11 +60,19 @@ Documento técnico, no código: [`docs/ARCHITECTURE_PROPOSAL.md`](../docs/ARCHIT
 - **El motor de scoring se porta a Python.** Ver la deuda técnica más abajo.
 - **CORS con lista explícita de orígenes** —`localhost` y `127.0.0.1` incluidos desde el primer commit— y ninguna credencial en variables `NEXT_PUBLIC_`.
 
-### 5b — API de inventario (siguiente)
+### 5b — API de inventario — en revisión
 
-Implementación del ticket **NXV-0201**: `Asset`, `AssetEntry`, `AssetExit`, stock calculado como entradas menos salidas y todas las rutas bajo `/inventory`. Especificación literal en [`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md). Es el hito en el que [`services/`](../services/) deja de estar vacío.
+Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Gestión de Inventario con ORM y Doble Base de Datos», ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md)). El enunciado lo pegó Diego el 14/12/2026. La autenticación se queda en TinyDB y el inventario va a Postgres en Supabase, con SQLModel. Decisiones en [`techContext.md`](./techContext.md), «Inventario: Postgres en Supabase con SQLModel, junto a TinyDB».
 
-**Estado a 04/11/2026:** la PR #5 (propuesta de arquitectura) está fusionada en `main`. La API de inventario **no está empezada**: se pospone para hacer antes el analizador de incidencias, y entrará como otro dominio del mismo servicio `services/api/`.
+| Fase | Estado |
+| --- | --- |
+| 1 — Rama, `sqlmodel` y `psycopg2-binary`, `NEXOVA_API_DATABASE_URL` como secreto, [`app/database.py`](../services/api/app/database.py) con el motor y `get_db` (una sesión por petición). Proyecto de Supabase `nexova-inventory` creado por Diego (Fráncfort, plan gratuito) y conexión probada | ✅ |
+| 2 — [`models.py`](../services/api/app/domains/inventory/models.py): `Asset`, `AssetEntry` y `AssetExit` con FK, `CHECK` y SKU único, sin columna de stock. `create_all` al arrancar y RLS en las tablas | ✅ |
+| 3 — Schemas separados de las tablas, stock en una consulta (sin N+1), `400` sin stock con el mensaje del ticket y bloqueo `FOR UPDATE`, `400` si la orden no es de la oficina del activo (opción A, decidida por Diego), `user_uuid` del token y las 6 rutas bajo `/inventory`, todas con token. Prueba de humo contra Supabase | ✅ |
+| 4 — `uv run seed-inventory <email>`: los 6 activos, 5 entradas y 3 salidas del ticket en una transacción, repetible. Comprobado por HTTP contra la API real: `401`, el stock de la semilla, `400` y `422` | ✅ |
+| 5 — Cierre: capturas de `/docs` en [`docs/screenshots/`](../docs/screenshots/) (`inventory-*`, con el bloque curl oculto porque lleva el token), README de la API, banco de memoria, ficha en la biblioteca y PR hacia `main` | ✅ |
+
+419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
 
 ## Analizador de incidencias — entregado (#6)
 
@@ -189,14 +198,15 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 | --- | --- |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
-| **Migraciones con Alembic** | Aplazado. Se adoptan cuando haya datos que no se puedan perder |
+| **Migraciones con Alembic** | Aplazado. Desde el inventario hay Postgres, pero `create_all` solo crea las tablas que faltan: no añade una columna a una tabla existente. Hoy basta con borrar las tablas y volver a sembrar. Alembic entra cuando haya datos que no se puedan perder |
 | **npm workspaces** | Aplazado. Cada proyecto se instala por separado. Se reevalúa cuando dos aplicaciones consuman el mismo paquete a la vez |
 | **`packages/shared/`** | Viene de la plantilla y está prácticamente vacío. Decidir si se usa o se retira cuando haya tipos que compartir de verdad |
 | **Ambigüedad en `CONTEXT.md`** | El responsable de Ventas aparece con dos nombres distintos. Sin resolver — ver [`projectbrief.md`](./projectbrief.md). Bloqueará el dominio de ventas cuando llegue |
 | **Regla de ramas desfasada** | [`AGENTS.md`](../AGENTS.md) §9 y [`.agents/rules/commits-y-entrega.md`](../.agents/rules/commits-y-entrega.md) siguen diciendo que cada rama sale de la del hito anterior. En la práctica, una rama sale de `main` si lo anterior ya está fusionado (AUTH-02) y se apila solo cuando necesita código de una PR abierta (#7 y #8). Pendiente de corregir en esos dos archivos, en un commit propio |
-| **API de inventario (NXV-0201) pendiente** | Pospuesta el 04/11/2026 para hacer antes el analizador de incidencias. A 11/11/2026 **su enunciado todavía no está publicado** en la web del curso, que marca el orden de los proyectos: probablemente se ha movido más adelante. Su contexto está en `docs/contexts/` porque `sync_contexts.py` descarga todos. Se hará cuando salga |
 | **Remitente de pruebas de Resend** | El email sale de `onboarding@resend.dev`, que solo entrega al email con el que se creó la cuenta de Resend. Para que llegue a cualquier persona de Nexova hace falta verificar un dominio propio en Resend (registros DNS) y cambiar `NEXOVA_API_EMAIL_FROM`, con una clave propia de ese entorno. Se hace al desplegar |
 | **"El último análisis" en memoria** | `GET /api/incidents/results/export` exporta el último análisis del proceso: se pierde al reiniciar, es común a todos los usuarios y no funciona con varios workers. Solución prevista: un `analysis_id` en la respuesta del `POST`. Cambia el contrato del enunciado, así que se aplaza hasta que haya más de un usuario |
 | **Pruebas automáticas de las rutas HTTP** | Resuelto con AUTH-01: [`tests/http_client.py`](../services/api/tests/http_client.py) prueba las rutas por ASGI, sin `httpx`. El frontend se prueba con scripts de Playwright fuera del repositorio: no hay pruebas automáticas del backoffice en la CI más allá de typecheck, lint y build |
 | **Antigüedad de las incidencias abiertas** | Laura Mendoza quiere saber «cuánto tiempo llevan sin resolver». La lista muestra cuándo se registró cada una, pero el resumen no calcula antigüedades ni tiempos de resolución, porque el contrato de `/summary` del enunciado no los incluye. Es la siguiente mejora natural del gestor, junto a asignar responsable al pasar a «En curso» |
+| **Inventario sin pantalla en el backoffice** | El ticket NXV-0201 pide la API, y se usa desde `/docs`. La página del backoffice (lista con stock y alta de órdenes) es la siguiente mejora natural, con las etiquetas de dominio que fije un enunciado |
+| **Supabase en plan gratuito** | El proyecto se pausa tras una semana sin uso y la API no arranca hasta reactivarlo desde el panel (*Restore*). Antes de una demo o una evaluación, comprobar que está activo. En producción, plan de pago o Postgres propio |
 | **Dependencia de una API mock compartida** | Los datos los escriben también otros alumnos. Ninguna funcionalidad puede asumir que un registro concreto sigue existiendo. El backend propio **no la envuelve**: convivirán |

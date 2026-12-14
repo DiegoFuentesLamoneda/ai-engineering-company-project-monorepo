@@ -74,6 +74,8 @@ Lo fija el ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](.
 | **Stock** | Resultado neto de entradas menos salidas. **Se calcula, nunca se almacena ni se establece a mano** | `current_stock` |
 | **Oficina** | `"Valencia"` o `"Miami"`. Ambas conviven en las mismas tablas y se filtran por este campo | `office` |
 
+**Cada activo es de una oficina, y sus órdenes también.** El ticket da `office` al activo y a cada orden, pero no dice qué pasa si no coinciden. Diego lo decidió el 14/12/2026 (opción A): una orden en una oficina distinta a la de su activo se rechaza con `400`. El portátil de Valencia (`NXV-IT-001`) y el de Miami (`NXV-IT-002`) son dos activos, cada uno con su stock.
+
 ### Vocabulario de tickets de soporte — analizador de incidencias
 
 Lo fija el briefing [`incidents-file-analysis.es.md`](../docs/contexts/proyectos/incidents-file-analysis.es.md). Interlocutor: **Roberto Díaz** (Customer Support Lead). Los valores se usan literalmente:
