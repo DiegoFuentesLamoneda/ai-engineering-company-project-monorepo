@@ -29,6 +29,13 @@ dependencies = [
     # Hash de contraseñas con bcrypt. Fork mantenido de passlib: se importa
     # igual (`from passlib.hash import bcrypt`).
     "libpass[bcrypt]==1.9.4",
+    # ORM del inventario: una clase Python es una tabla de Supabase (Postgres).
+    # Une SQLAlchemy (el motor) y Pydantic (los tipos). Decisión D-01 de
+    # docs/ARCHITECTURE_PROPOSAL.md.
+    "sqlmodel==0.0.50",
+    # El driver: la pieza que habla el protocolo de Postgres por debajo de
+    # SQLAlchemy. "binary" trae lo compilado, sin instalar nada más en Windows.
+    "psycopg2-binary==2.9.13",
 ]
 
 [project.scripts]

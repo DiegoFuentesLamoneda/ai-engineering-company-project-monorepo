@@ -1,6 +1,6 @@
 """Punto de entrada de la API de Nexova: compone la app y nada más.
 
-Arranque, desde services/api:
+Arranque, desde services/api (con el .env relleno: secreto del JWT y URL de Supabase):
     uv run --env-file .env uvicorn app.main:app --reload --port 8000
 """
 
@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import Settings, load_settings
+from .database import build_engine
 from .domains.auth.router import router as auth_router
 from .domains.incidents.database import IncidentRepository
 from .domains.incidents.router import manager as incident_manager_router
@@ -57,14 +58,19 @@ def configure_logging() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Comprueba el secreto y abre las bases de datos al arrancar; las cierra al parar.
+    """Comprueba los secretos y abre las bases de datos al arrancar; las cierra al parar.
 
     Se hace aquí y no al importar el módulo: crear la app (en las pruebas,
-    o para leer el OpenAPI) no necesita secreto ni toca el fichero de TinyDB.
-    Arrancar el servidor sí: sin secreto no hay forma de firmar un token.
+    o para leer el OpenAPI) no necesita secretos ni toca ninguna base de
+    datos. Arrancar el servidor sí: sin secreto no hay forma de firmar un
+    token, y sin la URL de Supabase el inventario no tiene dónde guardar.
+
+    Dos bases de datos a la vez (ver `database.py`): los ficheros de TinyDB
+    de cada dominio y el motor SQL de Supabase para el inventario.
     """
     settings: Settings = app.state.settings
     settings.require_jwt_secret()
+    database_url = settings.require_database_url()
     configure_logging()
     # ExitStack: si falla la apertura de una, se cierran las ya abiertas.
     with ExitStack() as stack:
@@ -77,6 +83,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         # Sin API key de Resend avisa en el log y escribe ahí los emails.
         app.state.mailer = build_mailer(settings)
+        # Supabase: el motor y su pool de conexiones. `dispose` cierra las
+        # conexiones abiertas al parar, para no dejarlas colgadas en el pooler.
+        app.state.db_engine = build_engine(database_url.get_secret_value())
+        stack.callback(app.state.db_engine.dispose)
         yield
 
 
