@@ -18,6 +18,7 @@ _Última actualización: 14 de diciembre de 2026 (interfaz de inventario en el b
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | #13 · en revisión |
+| 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · en revisión, apilada sobre #13 |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -74,7 +75,7 @@ Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Ges
 
 419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
 
-### 5c — Interfaz de inventario en el backoffice — en revisión
+### 5c — Interfaz de inventario en el backoffice — en revisión (#14)
 
 Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** porque la API está en la PR #13, todavía abierta. Proyecto «Hito 5 — Backoffice: Interfaz de Gestión de Inventario»; el enunciado lo pegó Diego el 14/12/2026. Decisiones en [`techContext.md`](./techContext.md), «Backoffice del inventario».
 
