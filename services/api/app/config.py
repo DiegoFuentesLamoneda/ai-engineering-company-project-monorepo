@@ -68,6 +68,10 @@ DEFAULT_FRONTEND_URL = "http://localhost:3000"
 # pero solo entrega al email con el que se creó la cuenta de Resend.
 DEFAULT_EMAIL_FROM = "Nexova Solutions <onboarding@resend.dev>"
 
+# Esquemas que acepta la URL de la base de datos del inventario (Supabase).
+# Es la que da el panel de Supabase en Connect → Direct → Transaction pooler.
+POSTGRES_URL_PREFIXES = ("postgresql://", "postgres://", "postgresql+psycopg2://")
+
 
 class Settings(BaseModel):
     # Si un valor no valida, el error dice qué variable falla pero no repite
@@ -100,6 +104,11 @@ class Settings(BaseModel):
     # de la API, para poder desarrollar y probar sin cuenta de Resend.
     resend_api_key: SecretStr | None = None
     email_from: str = Field(default=DEFAULT_EMAIL_FROM, min_length=3)
+    # Postgres de Supabase: activos, entradas y salidas del inventario. Lleva
+    # la contraseña dentro, así que es secreta como el JWT. Opcional aquí por
+    # lo mismo que el secreto: el seeder de proveedores no la usa. La API no
+    # arranca sin ella: ver `require_database_url`.
+    database_url: SecretStr | None = None
 
     @field_validator("frontend_url")
     @classmethod
@@ -109,6 +118,13 @@ class Settings(BaseModel):
         url = url.strip().rstrip("/")
         if not url.startswith(("http://", "https://")):
             raise ValueError("La URL del frontend tiene que empezar por http:// o https://")
+        return url
+
+    @field_validator("database_url")
+    @classmethod
+    def postgres_url(cls, url: SecretStr | None) -> SecretStr | None:
+        if url is not None and not url.get_secret_value().startswith(POSTGRES_URL_PREFIXES):
+            raise ValueError("La URL de la base de datos tiene que empezar por postgresql://")
         return url
 
     @field_validator("jwt_secret_key")
@@ -140,6 +156,19 @@ class Settings(BaseModel):
             )
         return self.jwt_secret_key
 
+    def require_database_url(self) -> SecretStr:
+        """La URL de Supabase. Sin ella, el inventario no tiene dónde guardar."""
+        if self.database_url is None:
+            raise MissingDatabaseUrlError(
+                "Falta NEXOVA_API_DATABASE_URL. Cópiala del panel de Supabase "
+                "(Connect → Direct → Transaction pooler, tipo URI) en el .env."
+            )
+        return self.database_url
+
+
+class MissingDatabaseUrlError(RuntimeError):
+    """El inventario no puede arrancar: no hay base de datos configurada."""
+
 
 class MissingJwtSecretError(RuntimeError):
     """La API no puede firmar tokens: no hay secreto configurado."""
@@ -167,6 +196,9 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     - `NEXOVA_API_RESEND_API_KEY`: API key de Resend. Va en `.env`, nunca en
       el código.
     - `NEXOVA_API_EMAIL_FROM`: remitente de los emails.
+    - `NEXOVA_API_DATABASE_URL`: URL de Postgres en Supabase (el
+      `DATABASE_URL` del enunciado del inventario). Va en `.env`, nunca en el
+      código: lleva la contraseña.
     """
     raw_origins = env.get("NEXOVA_API_CORS_ORIGINS")
     origins = (
@@ -198,4 +230,6 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         # Vacía cuenta como ausente, igual que el secreto del JWT.
         resend_api_key=env.get("NEXOVA_API_RESEND_API_KEY") or None,
         email_from=env.get("NEXOVA_API_EMAIL_FROM") or DEFAULT_EMAIL_FROM,
+        # Vacía cuenta como ausente, igual que los otros secretos.
+        database_url=env.get("NEXOVA_API_DATABASE_URL") or None,
     )

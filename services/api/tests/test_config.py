@@ -14,6 +14,7 @@ from app.config import (
     DEFAULT_MAX_UPLOAD_MB,
     DEFAULT_RESET_REQUESTS_PER_HOUR,
     DEFAULT_RESET_TOKEN_EXPIRE_MINUTES,
+    MissingDatabaseUrlError,
     MissingJwtSecretError,
     load_settings,
 )
@@ -158,6 +159,36 @@ class PasswordResetSettingsTests(unittest.TestCase):
             load_settings({"NEXOVA_API_JWT_SECRET_KEY": "secreto-corto-filtrado"})
         self.assertIn("jwt_secret_key", str(caught.exception))
         self.assertNotIn("secreto-corto-filtrado", str(caught.exception))
+
+
+class DatabaseUrlSettingsTests(unittest.TestCase):
+    """La URL de Supabase del inventario: lleva la contraseña dentro."""
+
+    URL = "postgresql://postgres.proyecto:contrasena-de-prueba@pooler.example.com:6543/postgres"
+
+    def test_url_is_optional_until_the_api_needs_it(self):
+        # El seeder de proveedores carga la configuración y no usa Supabase.
+        for env in ({}, {"NEXOVA_API_DATABASE_URL": ""}):
+            with self.subTest(env=env):
+                settings = load_settings(env)
+                self.assertIsNone(settings.database_url)
+                with self.assertRaises(MissingDatabaseUrlError):
+                    settings.require_database_url()
+
+    def test_reads_url_from_the_environment(self):
+        settings = load_settings({"NEXOVA_API_DATABASE_URL": self.URL})
+        self.assertEqual(settings.require_database_url().get_secret_value(), self.URL)
+
+    def test_password_never_shows_in_logs(self):
+        settings = load_settings({"NEXOVA_API_DATABASE_URL": self.URL})
+        self.assertNotIn("contrasena-de-prueba", repr(settings))
+        self.assertNotIn("contrasena-de-prueba", str(settings))
+
+    def test_rejects_urls_that_are_not_postgres(self):
+        with self.assertRaises(ValidationError) as caught:
+            load_settings({"NEXOVA_API_DATABASE_URL": "mysql://u:contrasena-filtrada@h/db"})
+        self.assertIn("database_url", str(caught.exception))
+        self.assertNotIn("contrasena-filtrada", str(caught.exception))
 
 
 if __name__ == "__main__":
