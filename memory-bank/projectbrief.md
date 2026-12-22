@@ -76,6 +76,14 @@ Lo fija el ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](.
 
 **Cada activo es de una oficina, y sus órdenes también.** El ticket da `office` al activo y a cada orden, pero no dice qué pasa si no coinciden. Diego lo decidió el 14/12/2026 (opción A): una orden en una oficina distinta a la de su activo se rechaza con `400`. El portátil de Valencia (`NXV-IT-001`) y el de Miami (`NXV-IT-002`) son dos activos, cada uno con su stock.
 
+**Etiquetas en el backoffice** (aprobadas por Diego el 14/12/2026; el ticket solo da los valores en inglés). Viven en [`uis/backoffice/lib/labels.ts`](../uis/backoffice/lib/labels.ts):
+
+| Valor | Etiqueta |
+| --- | --- |
+| `hardware` · `peripherals` · `office_supplies` · `training_materials` | Hardware · Periféricos · Material de oficina · Material de formación |
+| `allocation` · `consumption` | Asignación a un empleado · Consumo |
+| Nivel de stock: 0 · 1 a 5 · 6 o más | Sin stock (rojo) · Stock bajo (ámbar) · Disponible (verde) |
+
 ### Vocabulario de tickets de soporte — analizador de incidencias
 
 Lo fija el briefing [`incidents-file-analysis.es.md`](../docs/contexts/proyectos/incidents-file-analysis.es.md). Interlocutor: **Roberto Díaz** (Customer Support Lead). Los valores se usan literalmente:

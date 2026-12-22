@@ -18,6 +18,13 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/incidents", label: "Incidencias", hint: "Gestor de incidencias y análisis CSV" },
   { href: "/suppliers", label: "Proveedores", hint: "Directorio de proveedores externos" },
   {
+    href: "/inventory/products",
+    label: "Inventario",
+    hint: "Stock de equipos y materiales",
+    // También en los formularios y el historial de órdenes.
+    section: "/inventory",
+  },
+  {
     href: "/account/profile",
     label: "Mi perfil",
     hint: "Tu cuenta y datos de contacto",

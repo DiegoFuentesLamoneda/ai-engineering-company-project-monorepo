@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 14 de diciembre de 2026 (API de inventario, hito 5b)._
+_Última actualización: 14 de diciembre de 2026 (interfaz de inventario en el backoffice, hito 5)._
 
 ## Entregado
 
@@ -18,6 +18,7 @@ _Última actualización: 14 de diciembre de 2026 (API de inventario, hito 5b)._
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | #13 · en revisión |
+| 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · en revisión, apilada sobre #13 |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -73,6 +74,19 @@ Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Ges
 | 5 — Cierre: capturas de `/docs` en [`docs/screenshots/`](../docs/screenshots/) (`inventory-*`, con el bloque curl oculto porque lleva el token), README de la API, banco de memoria, ficha en la biblioteca y PR hacia `main`: [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13), abierta el 14/12/2026 para la evaluación del campus | ✅ |
 
 419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
+
+### 5c — Interfaz de inventario en el backoffice — en revisión (#14)
+
+Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** porque la API está en la PR #13, todavía abierta. Proyecto «Hito 5 — Backoffice: Interfaz de Gestión de Inventario»; el enunciado lo pegó Diego el 14/12/2026. Decisiones en [`techContext.md`](./techContext.md), «Backoffice del inventario».
+
+| Fase | Estado |
+| --- | --- |
+| 1 — [`types/inventory.ts`](../uis/backoffice/types/inventory.ts), [`lib/inventory.ts`](../uis/backoffice/lib/inventory.ts) sobre `nexovaRequest()`, umbrales de stock y etiquetas aprobadas por Diego | ✅ |
+| 2 — `/inventory/products`: stock en color con su texto, leyenda de umbrales y «+ Entrada» / «− Salida» por fila | ✅ |
+| 3 — `/inventory/orders/inbound`: activo por nombre, oficina la del activo, confirmación y errores visibles | ✅ |
+| 4 — `/inventory/orders/outbound`: stock pedido al elegir el activo, aviso si se supera y `400` junto a la cantidad | ✅ |
+| 5 — `/inventory/orders`: historial de solo lectura con tipo, activo, cantidad, fecha y `user_uuid` | ✅ |
+| 6 — Cierre: typecheck, lint y build; skill de etiquetas sin hallazgos; Playwright fuera del repo contra la API real (las 4 rutas redirigen a login sin sesión, token en todas las peticiones, 400 real de stock); capturas `backoffice-inventory-*` en [`docs/screenshots/`](../docs/screenshots/); README del backoffice. Las 3 órdenes y la cuenta de prueba se borraron después: el stock es el de la semilla | ✅ |
 
 ## Analizador de incidencias — entregado (#6)
 
@@ -207,6 +221,6 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 | **"El último análisis" en memoria** | `GET /api/incidents/results/export` exporta el último análisis del proceso: se pierde al reiniciar, es común a todos los usuarios y no funciona con varios workers. Solución prevista: un `analysis_id` en la respuesta del `POST`. Cambia el contrato del enunciado, así que se aplaza hasta que haya más de un usuario |
 | **Pruebas automáticas de las rutas HTTP** | Resuelto con AUTH-01: [`tests/http_client.py`](../services/api/tests/http_client.py) prueba las rutas por ASGI, sin `httpx`. El frontend se prueba con scripts de Playwright fuera del repositorio: no hay pruebas automáticas del backoffice en la CI más allá de typecheck, lint y build |
 | **Antigüedad de las incidencias abiertas** | Laura Mendoza quiere saber «cuánto tiempo llevan sin resolver». La lista muestra cuándo se registró cada una, pero el resumen no calcula antigüedades ni tiempos de resolución, porque el contrato de `/summary` del enunciado no los incluye. Es la siguiente mejora natural del gestor, junto a asignar responsable al pasar a «En curso» |
-| **Inventario sin pantalla en el backoffice** | El ticket NXV-0201 pide la API, y se usa desde `/docs`. La página del backoffice (lista con stock y alta de órdenes) es la siguiente mejora natural, con las etiquetas de dominio que fije un enunciado |
+| **Inventario sin pantalla en el backoffice** | Resuelto con la interfaz de inventario (5c): activos, entradas, salidas e historial en `/inventory/…`. Queda fuera el alta de activos (`POST /inventory/products`), que el enunciado no pide: hoy los activos nuevos se crean desde `/docs` |
 | **Supabase en plan gratuito** | El proyecto se pausa tras una semana sin uso y la API no arranca hasta reactivarlo desde el panel (*Restore*). Antes de una demo o una evaluación, comprobar que está activo. En producción, plan de pago o Postgres propio |
 | **Dependencia de una API mock compartida** | Los datos los escriben también otros alumnos. Ninguna funcionalidad puede asumir que un registro concreto sigue existiendo. El backend propio **no la envuelve**: convivirán |

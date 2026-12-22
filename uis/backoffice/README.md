@@ -3,14 +3,14 @@
 La **aplicación interna** de Nexova: el sitio donde el equipo trabaja, frente a
 [`uis/website`](../website/), que es la cara pública de la empresa.
 
-Hoy cubre las **operaciones de selección**, el **análisis de incidencias de soporte** y el
-**directorio de proveedores**, detrás de un **login**. A medida que avancen los hitos irá albergando el
+Hoy cubre las **operaciones de selección**, el **análisis de incidencias de soporte**, el
+**directorio de proveedores** y el **inventario de equipos y materiales**, detrás de un **login**. A medida que avancen los hitos irá albergando el
 resto de capacidades internas —formación, soporte, RR. HH.— como secciones nuevas, en lugar de
 crear una aplicación por cada una.
 
 Hitos 3 y 4 y proyectos «Analizador de Incidencias», «Directorio de Proveedores», «Conectando
-el Candado» (AUTH-02) y «La Pieza Que Faltaba» (AUTH-03) del proyecto transversal de AI
-Engineering · 4Geeks Academy.
+el Candado» (AUTH-02), «La Pieza Que Faltaba» (AUTH-03) y «Hito 5 — Backoffice: Interfaz de
+Gestión de Inventario» del proyecto transversal de AI Engineering · 4Geeks Academy.
 
 ---
 
@@ -152,6 +152,32 @@ Patricia:
 Los datos los guarda la API propia, [`services/api`](../../services/api/), en TinyDB. Para
 tener datos de ejemplo, `uv run seed` desde `services/api` (ver su README).
 
+### Inventario (`/inventory/…`)
+
+La interfaz de la API de inventario del ticket **NXV-0201**: equipos y materiales de Valencia y
+Miami. El stock nunca se escribe: es el neto de entradas menos salidas, y lo calcula la API.
+
+| Ruta | Qué hace | Endpoint |
+| --- | --- | --- |
+| `/inventory/products` | Activos con su stock en color, la leyenda de los umbrales y, en cada fila, «+ Entrada» y «− Salida» con el activo ya elegido | `GET /inventory/products` |
+| `/inventory/orders/inbound` | Registrar una entrada de activos (entrega recibida). Confirmación y formulario limpio al guardar; el error de la API, en un aviso | `POST /inventory/orders/inbound` |
+| `/inventory/orders/outbound` | Registrar una salida (asignación o consumo). Muestra el stock del activo elegido antes de escribir la cantidad, avisa si se supera y enseña el `400` junto a la cantidad | `GET /inventory/products/{id}` · `POST /inventory/orders/outbound` |
+| `/inventory/orders` | Historial de solo lectura: tipo, activo, cantidad, detalle, oficina, fecha y `user_uuid` | `GET /inventory/orders` |
+
+**Umbrales del código de color** (decididos el 14/12/2026, en
+[`lib/inventory.ts`](./lib/inventory.ts)): rojo «Sin stock» con 0 unidades, ámbar «Stock bajo»
+de 1 a 5, verde «Disponible» con 6 o más. Uno solo para todas las categorías.
+
+Las cuatro páginas cuelgan de `(protected)/`: sin sesión llevan a `/login?next=…`. Los datos están
+en Postgres (Supabase); para cargar los del ticket, `uv run --env-file .env seed-inventory
+<email>` desde `services/api` (ver su README).
+
+| Activos | Salida: aviso de stock | Salida: `400` de la API |
+| --- | --- | --- |
+| ![Activos con su stock](../../docs/screenshots/backoffice-inventory-products.png) | ![Aviso en el cliente](../../docs/screenshots/backoffice-inventory-outbound-warning.png) | ![400 junto a la cantidad](../../docs/screenshots/backoffice-inventory-outbound-400.png) |
+
+Más capturas en [`docs/screenshots/`](../../docs/screenshots/) (`backoffice-inventory-*`).
+
 ---
 
 ## Stack
@@ -182,7 +208,11 @@ La app queda en `http://localhost:3000`.
 | Variable | Descripción |
 | --- | --- |
 | `NEXT_PUBLIC_API_URL` | URL base de la API del tracker |
-| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias y proveedores |
+| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario |
+
+> El enunciado del inventario propone `NEXT_PUBLIC_INVENTORY_API_URL`. No se añade: el inventario
+> vive en la misma API que todo lo demás, y una segunda variable con el mismo valor solo daría
+> otra cosa que configurar y que se puede desincronizar (decidido con Diego el 14/12/2026).
 
 `.env.local` **no se versiona**. `.env.example` sí, como plantilla.
 
@@ -224,6 +254,10 @@ app/                         Rutas (App Router)
     incidents/new/           Alta de incidencia en el gestor
     suppliers/               Directorio de proveedores
     suppliers/new/           Alta de proveedor
+    inventory/products/      Activos del inventario con su stock
+    inventory/orders/        Historial de órdenes (solo lectura)
+    inventory/orders/inbound/   Registrar una entrada de activos
+    inventory/orders/outbound/  Registrar una salida de activos
     account/profile/         Mi perfil
     account/change-password/ Cambiar la contraseña con la actual
 components/
@@ -248,6 +282,12 @@ components/
   IncidentSummaryPanel.tsx   Totales del gestor; si fallan, un aviso y la lista sigue
   IncidentStatusControl.tsx  Estado de una incidencia y cambio al siguiente
   Supplier*.tsx              Filtros, tabla, edición por fila y alta de proveedores
+  AssetList.tsx              Tabla de activos con el stock en color y las acciones por fila
+  StockBadge.tsx             Stock con su nivel (color y texto) y la leyenda de los umbrales
+  AssetEntryForm.tsx         Formulario de entrada de activos
+  AssetExitForm.tsx          Formulario de salida: stock en vivo, aviso y 400 junto a la cantidad
+  InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
+  InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
   useIncidentFilters.ts      Filtros del gestor leídos de la URL y validados
@@ -255,6 +295,9 @@ hooks/                       Lógica de datos reutilizable
   useIncidentSummary.ts      Resumen del gestor, que se vuelve a pedir tras cada cambio
   useSupplierFilters.ts      Filtros de proveedores leídos de la URL y validados
   useSuppliers.ts            Listado de proveedores: carga, error y refresco de una fila
+  useAssets.ts               Activos con su stock: la tabla y los desplegables
+  useAssetStock.ts           Stock del activo elegido, pedido a la API al cambiar la selección
+  useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
   session.ts                 Token en localStorage, caducidad leída del JWT y aviso entre pestañas
@@ -265,11 +308,13 @@ lib/
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
+  inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
 types/auth.ts                Contrato de la API de cuentas y perfiles en TypeScript
 types/candidate.ts           Contrato de la API del tracker en TypeScript
 types/incident.ts            Contrato del análisis de incidencias (CSV) en TypeScript
 types/incident-manager.ts    Contrato del gestor de incidencias en TypeScript
 types/supplier.ts            Contrato de la API de proveedores en TypeScript
+types/inventory.ts           Contrato de la API de inventario (Asset, AssetEntry, AssetExit)
 ```
 
 Las páginas son Server Components; `"use client"` se aplica solo en los componentes que
@@ -495,6 +540,43 @@ estática y no necesita `<Suspense>`.
 
 **Las pantallas de recuperación son solo sin sesión.** Con sesión, `GuestGuard` lleva al panel:
 quien ha entrado cambia la contraseña desde su cuenta, sabiendo la actual.
+
+### Inventario
+
+**`lib/inventory.ts` reúne las rutas, pero no tiene `fetch`.** El enunciado pide un módulo que
+centralice las llamadas a `/inventory`, y ese es `lib/inventory.ts`. Por debajo usa
+`nexovaRequest()` de `lib/api.ts`, que sigue siendo la única puerta a la API: de ahí hereda el
+token en `Authorization: Bearer`, el texto legible de cualquier `4xx` o `5xx` y el cierre de
+sesión ante un `401`, sin repetirlos.
+
+**Rutas sin `/backoffice/` delante.** El enunciado escribe `/backoffice/inventory/products`, pero
+el backoffice ya es su propia aplicación: sus rutas empiezan en `/`. Quedan en
+`/inventory/products`, `/inventory/orders/inbound`, `/inventory/orders/outbound` e
+`/inventory/orders`.
+
+**Las palabras son las del ticket NXV-0201.** «Activo», «entrada de activos», «salida de
+activos», «asignación» y «consumo» salen del ticket. Las categorías solo vienen en inglés:
+«Hardware», «Periféricos», «Material de oficina» y «Material de formación» las aprobó Diego.
+
+**El activo se elige por nombre, con su SKU y su oficina.** Hay dos «Portátil 14" Business», uno
+por oficina, y son activos distintos con su propio stock.
+
+**La oficina de la orden no se pregunta.** Es la del activo: la API rechaza con un `400` una orden
+en otra oficina (decisión del backend, opción A). El formulario la toma del activo y la enseña.
+
+**El stock de la salida se pide al elegir el activo**, con `GET /inventory/products/{id}`, y no se
+reutiliza el de la lista, que puede tener minutos. Si se cambia de activo antes de que llegue la
+respuesta, la vieja se descarta: nunca se ve el stock de otro activo.
+
+**El aviso de stock no bloquea el envío.** Es una salvaguarda de UX: el stock puede haber cambiado
+desde que se consultó y la regla la aplica la API. Su `400` sale junto a la cantidad, con el
+mensaje literal del ticket (en inglés, como lo fija), y el stock mostrado se refresca.
+
+**El historial es de solo lectura.** El stock es la suma de las órdenes: una orden errónea se
+corrige con otra que la compense, como en un extracto bancario, no editándola.
+
+**Color con texto.** El nivel de stock y el tipo de orden se leen también en texto («Sin stock»,
+«↓ Entrada»), para quien no distingue el rojo del verde.
 
 ## Posibles mejoras
 

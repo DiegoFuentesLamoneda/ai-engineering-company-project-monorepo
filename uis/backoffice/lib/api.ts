@@ -277,6 +277,16 @@ async function request<T>(
   }
 }
 
+/**
+ * request() contra la API propia, con el token de la sesion. Lo usan los
+ * modulos de dominio que viven en su propio archivo, como lib/inventory.ts:
+ * así reúnen sus rutas sin escribir otro fetch, y heredan de aquí el token,
+ * el cierre de sesión ante un 401 y la traducción de los errores.
+ */
+export function nexovaRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return request<T>(path, options, NEXOVA_API);
+}
+
 export interface CandidateFilters {
   status?: Status;
   stage?: Stage;
