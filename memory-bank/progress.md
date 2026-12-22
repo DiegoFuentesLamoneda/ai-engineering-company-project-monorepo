@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 14 de diciembre de 2026 (interfaz de inventario en el backoffice, hito 5)._
+_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `AssetExitForm` dividido según el feedback)._
 
 ## Entregado
 
@@ -17,8 +17,8 @@ _Última actualización: 14 de diciembre de 2026 (interfaz de inventario en el b
 | Analizador de incidencias | Paquete de análisis, script por consola, `POST /api/incidents/analyze` con su exportación y página de análisis (hoy en `/incidents/analyze`) | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) · [`scripts/analyze.py`](../scripts/analyze.py) · [`services/api/`](../services/api/) | `feature/incidents-analyzer` | #6 · fusionada el 18/11/2026 |
 | Directorio de proveedores | API `/suppliers` sobre TinyDB con seeder y página `/suppliers` | [`services/api/`](../services/api/) · [`uis/backoffice/`](../uis/backoffice/) | `feature/supplier-directory` | #7 · fusionada el 18/11/2026 |
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
-| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | #13 · en revisión |
-| 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · en revisión, apilada sobre #13 |
+| 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13) · fusionada el 23/12/2026 |
+| 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -61,7 +61,7 @@ Documento técnico, no código: [`docs/ARCHITECTURE_PROPOSAL.md`](../docs/ARCHIT
 - **El motor de scoring se porta a Python.** Ver la deuda técnica más abajo.
 - **CORS con lista explícita de orígenes** —`localhost` y `127.0.0.1` incluidos desde el primer commit— y ninguna credencial en variables `NEXT_PUBLIC_`.
 
-### 5b — API de inventario — en revisión (#13)
+### 5b — API de inventario — entregado (#13)
 
 Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Gestión de Inventario con ORM y Doble Base de Datos», ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../docs/contexts/05-backend-development.es.md)). El enunciado lo pegó Diego el 14/12/2026. La autenticación se queda en TinyDB y el inventario va a Postgres en Supabase, con SQLModel. Decisiones en [`techContext.md`](./techContext.md), «Inventario: Postgres en Supabase con SQLModel, junto a TinyDB».
 
@@ -75,7 +75,9 @@ Rama `feature/inventory-orm`, salida de `main`. Proyecto «Hito — Backend: Ges
 
 419 pruebas en verde, 44 de ellas nuevas: 38 del inventario (modelos, rutas, número de consultas y semilla) y 6 de la configuración y la conexión.
 
-### 5c — Interfaz de inventario en el backoffice — en revisión (#14)
+Aprobado por el campus. Su única sugerencia era fusionar la #13 antes que la #14, y así se hizo el 23/12/2026, con *merge commit*.
+
+### 5c — Interfaz de inventario en el backoffice — entregado (#14)
 
 Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** porque la API está en la PR #13, todavía abierta. Proyecto «Hito 5 — Backoffice: Interfaz de Gestión de Inventario»; el enunciado lo pegó Diego el 14/12/2026. Decisiones en [`techContext.md`](./techContext.md), «Backoffice del inventario».
 
@@ -87,6 +89,8 @@ Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** p
 | 4 — `/inventory/orders/outbound`: stock pedido al elegir el activo, aviso si se supera y `400` junto a la cantidad | ✅ |
 | 5 — `/inventory/orders`: historial de solo lectura con tipo, activo, cantidad, fecha y `user_uuid` | ✅ |
 | 6 — Cierre: typecheck, lint y build; skill de etiquetas sin hallazgos; Playwright fuera del repo contra la API real (las 4 rutas redirigen a login sin sesión, token en todas las peticiones, 400 real de stock); capturas `backoffice-inventory-*` en [`docs/screenshots/`](../docs/screenshots/); README del backoffice. Las 3 órdenes y la cuenta de prueba se borraron después: el stock es el de la semilla | ✅ |
+
+Aprobado por el campus. La #14 se cambió a `main` y se fusionó el 23/12/2026. La sugerencia del corrector —dividir `AssetExitForm` (364 líneas) en subcomponentes— va en su propia rama, `refactor/asset-exit-form`, para no tocar el código ya aprobado dentro de su PR: la lógica pasa a [`useAssetExitForm.ts`](../uis/backoffice/hooks/useAssetExitForm.ts), los bloques a [`AssetExitFields.tsx`](../uis/backoffice/components/AssetExitFields.tsx) y el formulario queda en 92 líneas que solo colocan las piezas. Comprobado con Playwright contra una API simulada (14 de 14: stock en vivo, aviso, 400 junto a la cantidad, confirmación y token), sin tocar Supabase.
 
 ## Analizador de incidencias — entregado (#6)
 
