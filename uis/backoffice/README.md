@@ -285,7 +285,8 @@ components/
   AssetList.tsx              Tabla de activos con el stock en color y las acciones por fila
   StockBadge.tsx             Stock con su nivel (color y texto) y la leyenda de los umbrales
   AssetEntryForm.tsx         Formulario de entrada de activos
-  AssetExitForm.tsx          Formulario de salida: stock en vivo, aviso y 400 junto a la cantidad
+  AssetExitForm.tsx          Formulario de salida: solo coloca las piezas; la lógica está en useAssetExitForm
+  AssetExitFields.tsx        Bloques de la salida: panel de stock, tipo, cantidad con aviso y 400, «Asignado a»
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
@@ -297,6 +298,7 @@ hooks/                       Lógica de datos reutilizable
   useSuppliers.ts            Listado de proveedores: carga, error y refresco de una fila
   useAssets.ts               Activos con su stock: la tabla y los desplegables
   useAssetStock.ts           Stock del activo elegido, pedido a la API al cambiar la selección
+  useAssetExitForm.ts        Formulario de salida: valores, validación, envío y respuesta a cada error
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
