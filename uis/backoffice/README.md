@@ -315,6 +315,7 @@ lib/
   company.ts                 Datos de empresa tomados de CONTEXT.md
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
+  filters.ts                 Validación de los filtros que llegan en la URL
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
   inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
 types/auth.ts                Contrato de la API de cuentas y perfiles en TypeScript

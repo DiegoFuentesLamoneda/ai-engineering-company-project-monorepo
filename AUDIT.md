@@ -216,6 +216,8 @@ Quedan fuera los avisos con otro diseño: el de una línea de `IncidentSummaryPa
 
 **Por qué es candidato.** Es la misma regla: aceptar un valor de la URL solo si está en la lista permitida. La abstracción ya existe; basta con moverla a `lib/` y usarla en los tres. Ahorra poco código, así que va detrás de R1 y R2.
 
+**Resultado: aplicada.** Los tres hooks usan [`valorPermitido`](./uis/backoffice/lib/filters.ts). Comprobado en el navegador: con un valor inventado en la URL las tres listas salen sin filtrar, y con uno válido, filtradas. Las tres vistas medidas siguen en 100.
+
 ## 4. Revisión con las skills de rendimiento
 
 Tres skills instaladas en [`.agents/skills/`](./.agents/skills/) y aplicadas a los dos frontends sobre el código, los informes de Lighthouse de la medición inicial y las cabeceras del VPS: [`core-web-vitals`](./.agents/skills/core-web-vitals/SKILL.md), [`performance`](./.agents/skills/performance/SKILL.md) y [`web-perf`](./.agents/skills/web-perf/SKILL.md).
