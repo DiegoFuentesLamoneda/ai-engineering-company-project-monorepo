@@ -115,7 +115,7 @@ Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`*
 | 1 — Medición inicial con Lighthouse en producción ([`audit/before/`](../audit/before/)) y script [`lighthouse-audit.mjs`](../scripts/lighthouse-audit.mjs). La web ya parte de 100 en las cuatro puntuaciones; el backoffice, de 91-100 en Performance y 96 en Accesibilidad | ✅ |
 | 2 — Análisis del código y [`AUDIT.md`](../AUDIT.md): 5 problemas en el backoffice (los principales, el contenido que espera a la hidratación y el salto al llegar los datos), 3 en la web y 3 casos de código repetido | ✅ |
 | 3 — Tres skills de rendimiento en [`.agents/skills/`](../.agents/skills/) pasadas por los dos frontends: confirman los dos problemas principales del backoffice y añaden la caché del HTML de la web. INP medido con [`interaction-audit.mjs`](../scripts/interaction-audit.mjs): 88 ms como mucho, nada que corregir | ✅ |
-| 4 — Correcciones en la web, una por commit: CSS incrustado en las páginas al construir la imagen de producción (LCP móvil de la portada, de 915 a 766 ms) y caché por tipo de archivo en Caddy. Sin desplegar en el VPS | ✅ |
+| 4 — Correcciones en la web, una por commit: CSS incrustado en las páginas al publicarlas, en el VPS y en GitHub Pages (LCP móvil de la portada, de 915 a 766 ms) y caché por tipo de archivo en Caddy. Sin desplegar en el VPS | ✅ |
 | 5 — Correcciones y refactorización en el backoffice, una por commit | ⬜ |
 | 6 — Medición final (`audit/after/`), `REPORT.md`, PR y ficha en la biblioteca | ⬜ |
 

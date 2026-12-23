@@ -111,7 +111,7 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 **Corrección propuesta.** Medir si compensa incluir el CSS en el propio HTML. Elimina una petición, pero ese CSS deja de guardarse en caché entre páginas. Solo se aplica si la medición lo justifica.
 
-**Resultado: aplicada.** Con la compresión del VPS delante, el LCP en móvil baja de 915 a 766 ms en la portada (mediana de 7) y de 761 a 652 ms en el formulario (mediana de 3). Cada página pesa 5,5 KB comprimidos más, y la web solo tiene dos. El CSS se incrusta al construir la imagen de producción ([`inline-css.mjs`](./uis/website/src/inline-css.mjs)); los HTML del repositorio no cambian. GitHub Pages sigue publicando la versión enlazada.
+**Resultado: aplicada.** Con la compresión del VPS delante, el LCP en móvil baja de 915 a 766 ms en la portada (mediana de 7) y de 761 a 652 ms en el formulario (mediana de 3). Cada página pesa 5,5 KB comprimidos más, y la web solo tiene dos. El CSS se incrusta con [`inline-css.mjs`](./uis/website/src/inline-css.mjs) al construir la imagen de producción y al publicar en GitHub Pages; los HTML del repositorio no cambian.
 
 ### W2. La caché trata igual el HTML y los archivos estáticos
 

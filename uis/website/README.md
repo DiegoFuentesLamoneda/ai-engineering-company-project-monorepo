@@ -25,7 +25,7 @@ Equivalente desde esta carpeta: `npm run dev`.
 | [`validation.js`](./validation.js)     | Validación de los once campos                                 |
 | [`styles.css`](./styles.css)           | **Generado por Tailwind — no editar a mano**                  |
 | [`src/input.css`](./src/input.css)     | Entrada del compilador: tokens de marca                       |
-| [`src/inline-css.mjs`](./src/inline-css.mjs) | Incrusta `styles.css` en las páginas al construir la imagen de producción |
+| [`src/inline-css.mjs`](./src/inline-css.mjs) | Incrusta `styles.css` en las páginas al publicarlas |
 | `assets/`                              | Logotipo, favicon e ilustración, todo SVG propio              |
 | `robots.txt` · `sitemap.xml`           | Indexación                                                    |
 
@@ -44,7 +44,7 @@ Sigue siendo *"solo Tailwind"*: `styles.css` lo produce la herramienta y no cont
 
 `styles.css` se versiona a propósito: el sitio es estático y debe funcionar al clonarlo, sin pasos de build.
 
-**En la imagen de producción el CSS va dentro del HTML.** Lo incrusta [`src/inline-css.mjs`](./src/inline-css.mjs) desde [`uis/Dockerfile`](../Dockerfile), para no esperar a una segunda petición antes de pintar. Las páginas del repositorio conservan su `<link>`: se editan igual que siempre. GitHub Pages publica todavía la versión enlazada.
+**En lo que se publica, el CSS va dentro del HTML.** Lo incrusta [`src/inline-css.mjs`](./src/inline-css.mjs) desde [`uis/Dockerfile`](../Dockerfile) (VPS) y [`deploy-website.yml`](../../.github/workflows/deploy-website.yml) (GitHub Pages), para no esperar a una segunda petición antes de pintar. Las páginas del repositorio conservan su `<link>`: se editan igual que siempre.
 
 ## Resultados medidos
 

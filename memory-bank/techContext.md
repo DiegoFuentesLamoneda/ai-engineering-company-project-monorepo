@@ -69,7 +69,7 @@ El Play CDN descarga ~120 KB de compilador y genera el CSS **en el navegador** d
 
 El sitio es estático y debe funcionar al clonarlo, sin paso de build. El archivo es **generado**: se edita `src/input.css` y se recompila. Editarlo a mano se pierde en la siguiente compilación.
 
-En la imagen de producción, [`inline-css.mjs`](../uis/website/src/inline-css.mjs) lo incrusta en las páginas: ahorra una petición antes del primer pintado (LCP móvil de 915 a 766 ms en la portada). Los HTML del repositorio conservan el `<link>` para no versionar 25 KB generados dentro de archivos que se editan a mano. GitHub Pages aún publica la versión enlazada: cambiarlo exige tocar su workflow.
+Al publicar (imagen de producción y GitHub Pages), [`inline-css.mjs`](../uis/website/src/inline-css.mjs) lo incrusta en las páginas: ahorra una petición antes del primer pintado (LCP móvil de 915 a 766 ms en la portada). Los HTML del repositorio conservan el `<link>` para no versionar 25 KB generados dentro de archivos que se editan a mano.
 
 ### Los colores de marca son tokens en `src/input.css`
 
