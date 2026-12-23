@@ -1,0 +1,22 @@
+# Caddy: la única puerta de entrada al stack de producción del VPS
+# (servicio caddy de docker-compose.prod.yml).
+#
+# Por cada nombre de host, Caddy pide y renueva solo el certificado de
+# Let's Encrypt y redirige HTTP a HTTPS. Detrás, habla con el contenedor de
+# interfaces por nombre de servicio (uis) dentro de la red nexova-net. La API
+# no tiene entrada propia: el backoffice la alcanza por su proxy /nexova-api.
+#
+# Los hosts vienen del .env del VPS. Sin dominio propio se usa sslip.io, un
+# DNS público que resuelve <ip-con-guiones>.sslip.io a esa IP, por ejemplo:
+#   NEXOVA_WEBSITE_HOST=46-101-176-226.sslip.io
+#   NEXOVA_BACKOFFICE_HOST=backoffice.46-101-176-226.sslip.io
+
+{$NEXOVA_WEBSITE_HOST} {
+	encode zstd gzip
+	reverse_proxy uis:3000
+}
+
+{$NEXOVA_BACKOFFICE_HOST} {
+	encode zstd gzip
+	reverse_proxy uis:3001
+}

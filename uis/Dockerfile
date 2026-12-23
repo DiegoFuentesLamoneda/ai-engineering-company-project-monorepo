@@ -3,16 +3,23 @@
 # Imagen de interfaces de Nexova: el sitio web público (uis/website) y el
 # backoffice (uis/backoffice) en un solo contenedor. start.sh arranca los dos:
 #   - website en el puerto 3000: HTML estático con Tailwind (no es Next.js);
-#     Tailwind recompila styles.css al cambiar el HTML o src/input.css, y
-#     http-server lo sirve sin caché;
-#   - backoffice en el puerto 3001: next dev, con recarga en caliente.
+#   - backoffice en el puerto 3001: Next.js.
 #
-# Ningún secreto entra en la imagen: las variables llegan en tiempo de
-# ejecución desde docker-compose.yml y el .env de la raíz.
+# Dos destinos de build:
+#   - dev (el de por defecto, docker-compose.yml): next dev con recarga en
+#     caliente y Tailwind en modo watch, con el código del host montado;
+#   - prod (docker-compose.prod.yml, en el VPS): el backoffice compilado con
+#     next build y servido con next start, sin nada en modo watch.
+#
+# Ningún secreto entra en la imagen. Las únicas variables que se fijan al
+# construir son las NEXT_PUBLIC_* y la URL interna de la API, que no son
+# secretas: Next las escribe dentro del JavaScript que llega al navegador.
+
+# --- deps: Node y las dependencias de las dos apps --------------------------
 
 # Imagen oficial de Node, en su variante Alpine (pequeña). La misma versión
 # mayor que en los portátiles del equipo.
-FROM node:24-alpine
+FROM node:24-alpine AS deps
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -39,5 +46,30 @@ RUN npm ci --prefix backoffice && npm cache clean --force
 COPY . .
 
 EXPOSE 3000 3001
+
+# --- prod: el backoffice compilado ------------------------------------------
+
+FROM deps AS prod
+
+# Next escribe las NEXT_PUBLIC_* dentro del JavaScript al compilar, y calcula
+# los rewrites del proxy (NEXOVA_API_INTERNAL_URL) en ese mismo momento: en
+# producción tienen que estar presentes al construir, no solo al arrancar.
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_NEXOVA_API_URL
+ARG NEXOVA_API_INTERNAL_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_NEXOVA_API_URL=$NEXT_PUBLIC_NEXOVA_API_URL \
+    NEXOVA_API_INTERNAL_URL=$NEXOVA_API_INTERNAL_URL
+
+RUN npm run build --prefix backoffice
+
+ENV NODE_ENV=production \
+    UIS_MODE=production
+
+CMD ["sh", "start.sh"]
+
+# --- dev: el destino por defecto (el último del archivo) --------------------
+
+FROM deps AS dev
 
 CMD ["sh", "start.sh"]

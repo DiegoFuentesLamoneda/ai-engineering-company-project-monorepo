@@ -23,6 +23,8 @@ services:
   uis:
     build:
       context: ./uis
+      # El destino de desarrollo de uis/Dockerfile (prod es para el VPS).
+      target: dev
     # start.sh arranca las dos interfaces en modo desarrollo: next dev para
     # el backoffice y, para el sitio web (HTML estático, no Next.js),
     # Tailwind en modo watch con un servidor estático.
