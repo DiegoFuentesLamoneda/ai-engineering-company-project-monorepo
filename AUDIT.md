@@ -105,6 +105,8 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 **Corrección propuesta.** `preload: false` en Geist Mono: se descarga solo donde se usa.
 
+**Resultado: aplicada.** Las tres vistas medidas descargan 23 KB menos (el login, de 265 a 242 KB). Comprobado en el navegador: Geist Mono ya solo se pide en el inventario, y ahí se sigue viendo. El LCP no cambia: B1 ya lo había dejado en el primer pintado, que no espera a las fuentes.
+
 ### B5. El icono es el de la plantilla
 
 **Causa.** [`app/favicon.ico`](./uis/backoffice/app/favicon.ico) sigue siendo el triángulo de la plantilla de Next.js. Son cuatro tamaños en un archivo de 26 KB, más del triple que todo el CSS de la aplicación (7,7 KB).

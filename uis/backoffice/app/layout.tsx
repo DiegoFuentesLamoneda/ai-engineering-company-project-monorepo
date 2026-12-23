@@ -7,9 +7,12 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Solo la usan los SKU, los pedidos y el analizador de CSV. Sin precarga, el
+// navegador la descarga únicamente en las pantallas donde aparece.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
