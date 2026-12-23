@@ -27,6 +27,16 @@ const nextConfig: NextConfig = {
   // Docker) no hay proxy: el navegador sigue llamando a la URL completa de
   // NEXT_PUBLIC_NEXOVA_API_URL. En un build de producción, la lista se
   // calcula al construir: la variable tiene que estar presente en ese momento.
+  //
+  // Next guarda en memoria el cuerpo de las peticiones que pasan por su
+  // proxy, y por defecto lo corta en 10 MB: un CSV de incidencias más
+  // grande llegaría truncado a la API. El límite es el mismo que el de la
+  // API (DEFAULT_MAX_UPLOAD_MB en services/api/app/config.py), pensado para
+  // la exportación de producción (~150 MB). Ojo: mientras dura la subida,
+  // ese cuerpo ocupa memoria en el servidor de Next.
+  experimental: {
+    proxyClientMaxBodySize: "200mb",
+  },
   async rewrites() {
     const api = process.env.NEXOVA_API_INTERNAL_URL;
     if (!api) return [];
