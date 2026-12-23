@@ -264,6 +264,7 @@ app/                         Rutas (App Router)
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  PendingNumber.tsx          El «–» que guarda el sitio de una cifra mientras se pide
   InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
   SessionMenu.tsx            Quién ha entrado y «Cerrar sesión»

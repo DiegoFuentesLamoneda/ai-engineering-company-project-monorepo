@@ -19,6 +19,14 @@ interface Props {
   onEstadoCambiado?: () => void;
 }
 
+export function IncidentListLoading() {
+  return (
+    <p role="status" className="py-12 text-center text-sm text-slate-400">
+      Cargando incidencias…
+    </p>
+  );
+}
+
 export default function IncidentManagerList({ onEstadoCambiado }: Props) {
   const filtros = useIncidentFilters();
   const { incidents, isLoading, error, recargar, cambiarEstado } = useIncidents(filtros);
@@ -29,13 +37,7 @@ export default function IncidentManagerList({ onEstadoCambiado }: Props) {
     onEstadoCambiado?.();
   }
 
-  if (isLoading) {
-    return (
-      <p role="status" className="py-12 text-center text-sm text-slate-400">
-        Cargando incidencias…
-      </p>
-    );
-  }
+  if (isLoading) return <IncidentListLoading />;
 
   if (error) {
     return (

@@ -78,6 +78,8 @@ En incidencias depende de qué respuesta llegue antes, y por eso la nota de escr
 
 **Corrección propuesta.** Un estado de carga con la misma estructura y altura que el resultado. Los títulos y las etiquetas se conocen de antemano; solo faltan los números.
 
+**Resultado: aplicada.** El CLS baja de 0,149 a 0,001 en incidencias (escritorio) y de 0,069 a 0 en el panel. Las dos vistas quedan en 100 en Performance, en móvil y en escritorio, y las tres pasadas de cada una dan la misma nota: ya no depende de qué respuesta llegue antes. Mientras cargan, los dos componentes pintan lo mismo con un «–» en el sitio de cada número. En incidencias, además, la frontera de `Suspense` pasa a rodear solo los filtros y la lista ([`IncidentManager`](./uis/backoffice/components/IncidentManager.tsx)), así que el resumen ya viene en el HTML.
+
 ### B3. Textos con poco contraste
 
 **Síntoma.** Accesibilidad de 96 en las tres vistas del backoffice.
