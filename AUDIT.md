@@ -1,0 +1,202 @@
+# Auditoría de rendimiento de los frontends — diagnóstico
+
+Estado de la web pública ([`uis/website`](./uis/website/)) y del backoffice ([`uis/backoffice`](./uis/backoffice/)) el 23/12/2026, **antes de corregir nada**: qué puntúan, por qué y qué código se repite.
+
+- **El backoffice tiene dos problemas de rendimiento.** El contenido no se pinta hasta que carga el JavaScript (LCP de 3,3-3,6 s en móvil) y la página salta cuando llegan los datos (CLS de hasta 0,149).
+- **La web parte de 100 en las cuatro puntuaciones.** Le quedan mejoras de carga, no de nota.
+- **El backoffice repite dos piezas:** la carga de datos, en nueve hooks, y el aviso de error, en ocho componentes.
+
+## 1. Puntuaciones iniciales
+
+Mediana de 3 ejecuciones de Lighthouse contra compilaciones de producción. Capturas en [`audit/before/`](./audit/before/) y método en [`audit/README.md`](./audit/README.md).
+
+| Página | Modo | Performance | Accesibilidad | B. prácticas | SEO | LCP | CLS | TBT |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Web · `/` | móvil | 100 | 100 | 100 | 100 | 1,06 s | 0 | 0 ms |
+| Web · `/` | escritorio | 100 | 100 | 100 | 100 | 0,25 s | 0 | 0 ms |
+| Web · `/application.html` | móvil | 100 | 100 | 100 | 100 | 0,91 s | 0 | 0 ms |
+| Web · `/application.html` | escritorio | 100 | 100 | 100 | 100 | 0,25 s | 0 | 0 ms |
+| Backoffice · `/login` | móvil | 100 | **96** | 100 | 100 | 0,76 s | 0 | 11 ms |
+| Backoffice · `/login` | escritorio | 100 | **96** | 100 | 100 | 0,21 s | 0 | 0 ms |
+| Backoffice · `/` (panel) | móvil | **93** | **96** | 100 | 100 | **3,25 s** | 0,029 | 8 ms |
+| Backoffice · `/` (panel) | escritorio | 99 | **96** | 100 | 100 | 0,72 s | 0,069 | 0 ms |
+| Backoffice · `/incidents` | móvil | **91** | **96** | 100 | 100 | **3,56 s** | 0 | 10 ms |
+| Backoffice · `/incidents` | escritorio | **94** | **96** | 100 | 100 | 0,74 s | **0,149** | 0 ms |
+
+Objetivos: Performance ≥ 90, LCP < 2,5 s, CLS < 0,1, INP < 200 ms. Lighthouse no mide el INP sin interacciones; su indicador más cercano, el TBT, no pasa de 11 ms. El TTFB tampoco es un problema: entre 2 y 21 ms en local y 130-160 ms contra el VPS.
+
+## 2. Problemas y causa raíz
+
+Ordenados por su efecto en las métricas principales.
+
+| # | Dónde | Problema | Afecta a | Prioridad |
+| --- | --- | --- | --- | --- |
+| B1 | Backoffice | El contenido espera a la hidratación | LCP | Alta |
+| B2 | Backoffice | La página salta al llegar los datos | CLS | Alta |
+| B3 | Backoffice | Textos con poco contraste | Accesibilidad | Media |
+| B4 | Backoffice | Se precarga una fuente que casi no se usa | Carga inicial | Media |
+| B5 | Backoffice | El icono es el de la plantilla de Next.js y pesa 26 KB | Carga inicial | Baja |
+| W1 | Web | La hoja de estilos bloquea el primer pintado | FCP, LCP | Media |
+| W2 | Web | Los archivos estáticos caducan en una hora | Visitas repetidas | Baja |
+| W3 | Web | `validation.js` se sirve sin minificar | Peso | Baja |
+
+### B1. El contenido espera a la hidratación
+
+**Síntoma.** En móvil, el LCP es de 3,25 s en el panel y 3,56 s en incidencias. En los dos casos el elemento es un párrafo de texto fijo: ni una imagen ni un dato de la API.
+
+**Causa.** [`AuthGuard`](./uis/backoffice/components/AuthGuard.tsx#L57-L63) envuelve todo el layout protegido ([`layout.tsx`, línea 19](<./uis/backoffice/app/(protected)/layout.tsx#L19>)). La sesión está en `localStorage`, que el servidor no puede leer, así que [`useSession`](./uis/backoffice/lib/useSession.ts) devuelve `null` hasta que React hidrata. Con `null`, la guardia sustituye toda la página por «Comprobando la sesión…».
+
+**Pruebas.**
+
+- El único texto visible en el HTML compilado del panel es «Comprobando la sesión…». El párrafo del LCP sí viaja en el archivo, pero dentro de los datos que React necesita para pintarlo después.
+- Casi todo el LCP observado del panel es espera a pintar: 188 ms, frente a 6 ms de respuesta del servidor. Lighthouse lo lleva a 3,25 s al simular un móvil con red lenta.
+- `/login` usa la misma sesión, pero [`GuestGuard`](./uis/backoffice/components/GuestGuard.tsx) sí pinta su contenido mientras el valor es `null`. Su LCP en móvil es de 0,76 s.
+
+**Corrección propuesta.** Que el HTML inicial lleve ya el contenido fijo y que la guardia siga decidiendo en el navegador. Dos condiciones:
+
+- Sin sesión no se debe ver el panel, ni un instante, antes de ir a `/login`.
+- Ningún componente debe pedir datos a la API antes de confirmar que hay sesión.
+
+> Los textos fijos del panel, incluidos los responsables de cada área, ya son legibles hoy sin iniciar sesión en el código fuente de la página. La corrección no lo cambia. Los datos de candidaturas e incidencias no están ahí: los pide el navegador a la API.
+
+### B2. La página salta al llegar los datos
+
+**Síntoma.** CLS de 0,149 en incidencias (escritorio), por encima del límite de 0,1. En el panel, 0,069 en escritorio y 0,029 en móvil.
+
+**Causa.** Mientras cargan, dos componentes ocupan mucho menos que cuando terminan, y todo lo que hay debajo baja de golpe:
+
+| Componente | Mientras carga | Con datos | Qué se desplaza |
+| --- | --- | --- | --- |
+| [`IncidentSummaryPanel`](./uis/backoffice/components/IncidentSummaryPanel.tsx#L94-L101) | Una línea de texto | 5 tarjetas y 3 gráficos | Los filtros |
+| [`PipelineSummary`](./uis/backoffice/components/PipelineSummary.tsx#L35-L41) | Un recuadro con una frase | 4 tarjetas y el reparto por etapa | «Líneas de negocio» |
+
+En incidencias depende de qué respuesta llegue antes, y por eso la nota de escritorio oscila entre 94 y 100. En el panel el salto tarda más: los datos vienen de un servicio externo y en la medición llegaron a los 755 ms.
+
+**Corrección propuesta.** Un estado de carga con la misma estructura y altura que el resultado. Los títulos y las etiquetas se conocen de antemano; solo faltan los números.
+
+### B3. Textos con poco contraste
+
+**Síntoma.** Accesibilidad de 96 en las tres vistas del backoffice.
+
+**Causa.** `text-slate-500` se eligió para textos secundarios sin comprobarlo sobre los fondos oscuros de la marca. El mínimo exigido es 4,5:1.
+
+| Color de texto | Sobre `marca-950` | Sobre `marca-900` | Sobre `marca-800` |
+| --- | --- | --- | --- |
+| `slate-500` (actual) | 3,59 | 2,96 | 2,52 |
+| `slate-400` | 6,51 | 5,36 | 4,57 |
+
+Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(protected)/layout.tsx#L60>), en el del [layout de acceso](<./uis/backoffice/app/(auth)/layout.tsx#L26>) y en «Estado final» de [`IncidentStatusControl`](./uis/backoffice/components/IncidentStatusControl.tsx#L86). El color aparece en 35 líneas de 19 archivos, también en vistas que no se han medido.
+
+**Corrección propuesta.** Usar `slate-400` en todos los textos, no solo en los tres que marca Lighthouse.
+
+### B4. Se precarga una fuente que casi no se usa
+
+**Síntoma.** Dos fuentes, de 23 y 30 KB, se descargan con prioridad alta en todas las páginas y compiten con el CSS y el JavaScript.
+
+**Causa.** `next/font` precarga por defecto todo lo que se declara en el [layout raíz](./uis/backoffice/app/layout.tsx). Geist Mono solo se usa en cinco puntos, todos en inventario y en el analizador de CSV. Ninguna de las vistas medidas la necesita.
+
+**Corrección propuesta.** `preload: false` en Geist Mono: se descarga solo donde se usa.
+
+### B5. El icono es el de la plantilla
+
+**Causa.** [`app/favicon.ico`](./uis/backoffice/app/favicon.ico) sigue siendo el triángulo de la plantilla de Next.js. Son cuatro tamaños en un archivo de 26 KB, más del triple que todo el CSS de la aplicación (7,7 KB).
+
+**Corrección propuesta.** Usar el [`favicon.svg`](./uis/website/assets/favicon.svg) de la web, que además es la marca de Nexova.
+
+### W1. La hoja de estilos bloquea el primer pintado
+
+**Síntoma.** Lighthouse estima un ahorro de 110 ms en móvil en las dos páginas.
+
+**Causa.** El navegador no pinta nada hasta descargar [`styles.css`](./uis/website/styles.css) (25,7 KB; 5,6 KB comprimido), y no empieza a pedirlo hasta leer el HTML. Es la cadena de carga más larga de la web. El servidor local no comprime; el del VPS sí, así que el efecto real allí es menor.
+
+**Corrección propuesta.** Medir si compensa incluir el CSS en el propio HTML. Elimina una petición, pero ese CSS deja de guardarse en caché entre páginas. Solo se aplica si la medición lo justifica.
+
+### W2. Los archivos estáticos caducan en una hora
+
+**Causa.** [`start.sh`](./uis/start.sh#L34) sirve toda la web con `-c3600`. No se puede alargar sin más: los nombres de archivo no llevan versión, y tras un despliegue habría visitas con el CSS antiguo.
+
+**Corrección propuesta.** Caché larga solo para las imágenes, o versionar las URL. Afecta a visitas repetidas, no a la primera carga.
+
+### W3. `validation.js` se sirve sin minificar
+
+**Causa.** La web no tiene paso de compilación para JavaScript; solo para CSS. Son 11,8 KB, de los que Lighthouse calcula 5,3 KB sobrantes. El archivo se carga con `defer`, así que no retrasa el pintado.
+
+**Corrección propuesta.** Ninguna por ahora: exige una dependencia o un paso nuevo de compilación para ahorrar 5 KB en una sola página.
+
+### Revisado y descartado
+
+- **Imágenes de la web:** son SVG de 2 KB o menos, con `width` y `height`, y la principal lleva `fetchpriority="high"`.
+- **JavaScript sin usar en el backoffice (26 KB):** pertenece al núcleo de Next.js y React, no a código del proyecto.
+- **Datos del panel (70 KB):** se descargan 100 candidaturas para contarlas por estado y etapa. La API externa del tracker es la que decide qué devuelve; se pide después de pintar y no afecta al LCP.
+
+## 3. Refactorización: código repetido
+
+### R1. Carga de datos → hook `useApiData`
+
+**Dónde aparece.** En nueve hooks de [`uis/backoffice/hooks/`](./uis/backoffice/hooks/): [`useAssets`](./uis/backoffice/hooks/useAssets.ts), [`useAssetStock`](./uis/backoffice/hooks/useAssetStock.ts), [`useCandidate`](./uis/backoffice/hooks/useCandidate.ts), [`useCandidates`](./uis/backoffice/hooks/useCandidates.ts), [`useIncidents`](./uis/backoffice/hooks/useIncidents.ts), [`useIncidentSummary`](./uis/backoffice/hooks/useIncidentSummary.ts), [`useInventoryOrders`](./uis/backoffice/hooks/useInventoryOrders.ts), [`useNotes`](./uis/backoffice/hooks/useNotes.ts) y [`useSuppliers`](./uis/backoffice/hooks/useSuppliers.ts).
+
+**Por qué es candidato.** Los nueve repiten las mismas piezas: estados de datos, carga y error; un efecto que descarta las respuestas antiguas, y la traducción del error a texto. Ocho añaden un contador para «Reintentar»; `useCandidate` no lo tiene, y por eso la ficha de una candidatura es la única de estas cargas que no se puede reintentar. Descartar respuestas antiguas es fácil de olvidar en el siguiente hook, y el fallo sería mostrar los datos de un filtro anterior.
+
+**Cómo quedaría.**
+
+```ts
+// hooks/useApiData.ts
+interface ApiData<T> {
+  data: T | null;
+  setData: Dispatch<SetStateAction<T | null>>; // para cambios optimistas
+  isLoading: boolean;
+  error: string | null;
+  recargar: () => void;
+}
+
+/** `pedir` debe ser una función estable, como las de lib/api.ts. */
+export function useApiData<P, T>(pedir: (params: P) => Promise<T>, params: P): ApiData<T>;
+
+// hooks/useSuppliers.ts: conserva su nombre y lo que devuelve
+export function useSuppliers(filters: SupplierFilters): EstadoProveedores {
+  const { data, setData, isLoading, error, recargar } = useApiData(getSuppliers, filters);
+  // …solo queda `reemplazar`, que es lo propio de proveedores
+}
+```
+
+Cada hook conserva su nombre y lo que devuelve, así que los componentes no cambian. `useAssetStock` se queda fuera: no pide nada sin un activo elegido y mantiene el dato anterior si falla. Incluirlo obligaría a añadir opciones que solo usaría él.
+
+### R2. Aviso de error con «Reintentar» → componente `LoadError`
+
+**Dónde aparece.** El mismo bloque, con las mismas clases, está en ocho componentes: [`AssetList`](./uis/backoffice/components/AssetList.tsx#L21), [`CandidateList`](./uis/backoffice/components/CandidateList.tsx#L28), [`IncidentManagerList`](./uis/backoffice/components/IncidentManagerList.tsx#L42), [`InventoryFormParts`](./uis/backoffice/components/InventoryFormParts.tsx#L122), [`InventoryOrderList`](./uis/backoffice/components/InventoryOrderList.tsx#L47), [`PipelineSummary`](./uis/backoffice/components/PipelineSummary.tsx#L45), [`ProfileForm`](./uis/backoffice/components/ProfileForm.tsx#L163) y [`SupplierList`](./uis/backoffice/components/SupplierList.tsx#L27).
+
+**Por qué es candidato.** Solo cambian el título y la función del botón. Cualquier ajuste de color, foco o accesibilidad hay que repetirlo ocho veces.
+
+**Cómo quedaría.**
+
+```tsx
+// components/LoadError.tsx
+interface Props {
+  titulo: string;
+  detalle: string;
+  onRetry: () => void;
+}
+
+// En SupplierList.tsx
+if (error) {
+  return <LoadError titulo="No se han podido cargar los proveedores" detalle={error} onRetry={recargar} />;
+}
+```
+
+Quedan fuera los avisos con otro diseño: el de una línea de `IncidentSummaryPanel`, los compactos de `CandidateNotes` y `AssetExitFields`, y las páginas de error de `app/`.
+
+### R3. Validación de filtros de la URL → función `valorPermitido`
+
+**Dónde aparece.** En [`useIncidentFilters`](./uis/backoffice/hooks/useIncidentFilters.ts#L13), como función `valido`, y escrita a mano dos veces en [`useCandidateFilters`](./uis/backoffice/hooks/useCandidateFilters.ts#L25) y otras dos en [`useSupplierFilters`](./uis/backoffice/hooks/useSupplierFilters.ts#L19).
+
+**Por qué es candidato.** Es la misma regla: aceptar un valor de la URL solo si está en la lista permitida. La abstracción ya existe; basta con moverla a `lib/` y usarla en los tres. Ahorra poco código, así que va detrás de R1 y R2.
+
+## 4. Plan de correcciones
+
+Un problema por commit, volviendo a medir la misma página después de cada uno.
+
+1. **Web:** W1 y W2, según lo que digan las mediciones.
+2. **Backoffice, métricas:** B1, B2, B3, B4 y B5.
+3. **Backoffice, refactorización:** R1 y R2; R3 si no complica la revisión.
+
+Los hallazgos de las skills de rendimiento se añadirán a este documento antes de empezar a corregir. Los resultados irán en `REPORT.md`.
