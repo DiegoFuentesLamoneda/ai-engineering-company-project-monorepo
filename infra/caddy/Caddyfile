@@ -13,6 +13,20 @@
 
 {$NEXOVA_WEBSITE_HOST} {
 	encode zstd gzip
+
+	# http-server solo admite una caducidad para todo el sitio; aquí se separa
+	# por tipo de archivo. Se reemplaza la cabecera que ya viene de él (">": al
+	# salir la respuesta), así que un 404, que no la trae, no se guarda.
+	#   - Imágenes: un día, y una semana más sirviendo la copia mientras se
+	#     actualiza. Una versión antigua no rompe nada.
+	#   - El resto (páginas, JavaScript, CSS): se pregunta siempre si ha
+	#     cambiado. Sus nombres no llevan versión: con caducidad, tras un
+	#     despliegue se mezclaría un HTML nuevo con un JavaScript antiguo.
+	@imagenes path *.svg
+	@resto not path *.svg
+	header @imagenes >Cache-Control ^.*$ "public, max-age=86400, stale-while-revalidate=604800"
+	header @resto >Cache-Control ^.*$ no-cache
+
 	reverse_proxy uis:3000
 }
 

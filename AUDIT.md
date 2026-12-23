@@ -124,6 +124,8 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 **Corrección propuesta.** `no-cache` en el HTML, que obliga a preguntar al servidor si ha cambiado. En el resto, un día de caché y una semana más sirviendo la copia mientras se actualiza (`stale-while-revalidate`). Los nombres de archivo no llevan versión, así que durante ese tiempo puede verse un CSS antiguo con un HTML nuevo; versionar las URL lo evitaría. No cambia la nota de la primera carga.
 
+**Resultado: aplicada, con un cambio.** La caché larga queda solo para las imágenes. El JavaScript también va con `no-cache`: sin versión en el nombre, un día de caché permitiría mezclar un HTML nuevo con un JavaScript antiguo, y preguntar cuesta un `304` sin contenido. El CSS ya no se pide (W1). Está en el [`Caddyfile`](./infra/caddy/Caddyfile), que es quien puede distinguir por tipo de archivo; llega al VPS con el próximo despliegue. En GitHub Pages las cabeceras no se controlan.
+
 ### W3. `validation.js` se sirve sin minificar
 
 **Causa.** La web no tiene paso de compilación para JavaScript; solo para CSS. Son 11,8 KB, de los que Lighthouse calcula 5,3 KB sobrantes. El archivo se carga con `defer`, así que no retrasa el pintado.

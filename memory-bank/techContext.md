@@ -261,6 +261,7 @@ Ticket infra-40. Detalle operativo en [`infra/README.es.md`](../infra/README.es.
 - **Cada servicio recibe solo sus variables:** `environment` con `${VAR}` en vez de `env_file`. Los secretos de la API no llegan al contenedor de interfaces, y las obligatorias fallan con un mensaje si faltan.
 - **Producción = compose base + `docker-compose.prod.yml`**, para que los dos entornos no se separen con el tiempo. El VPS tiene 1 GB y comparte servidor con OpenClaw: `next build` + `next start` en vez de `next dev`.
 - **Caddy, con HTTPS de Let's Encrypt sobre sslip.io**, es la única entrada en producción. El backoffice tiene login y datos de personas, y no puede viajar sin cifrar. Lo decidió Diego.
+- **La caché de la web la fija Caddy, por tipo de archivo:** `no-cache` en páginas y JavaScript, un día (más una semana de `stale-while-revalidate`) en imágenes. Los nombres no llevan versión, así que una caché larga en el JavaScript mezclaría versiones tras un despliegue.
 
 ### CI acotada por rutas
 

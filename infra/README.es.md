@@ -99,7 +99,14 @@ Qué cambia `docker-compose.prod.yml` respecto a desarrollo:
 | Puertos publicados | 3000, 3001 y 8000 | Solo 80 y 443 (Caddy) |
 | Reinicio | No | `unless-stopped`: vuelven solos tras un fallo o un reinicio del servidor |
 
-**Caddy** es la única entrada. Pide y renueva solo el certificado de Let's Encrypt, redirige HTTP a HTTPS y reenvía a `uis:3000` y `uis:3001` por nombre de servicio.
+**Caddy** es la única entrada. Pide y renueva solo el certificado de Let's Encrypt, redirige HTTP a HTTPS y reenvía a `uis:3000` y `uis:3001` por nombre de servicio. También fija la caché del sitio web:
+
+| Archivos | `Cache-Control` | Por qué |
+| --- | --- | --- |
+| Páginas, JavaScript y CSS | `no-cache` | El navegador pregunta siempre; si no han cambiado, recibe un `304` sin contenido. Un despliegue se ve al momento |
+| Imágenes (`*.svg`) | `max-age=86400, stale-while-revalidate=604800` | Un día sin preguntar, y una semana más mostrando la copia mientras se actualiza |
+
+Tras cambiar el `Caddyfile`, Caddy no lo recarga solo: `docker compose -f docker-compose.yml -f docker-compose.prod.yml restart caddy`.
 
 Sin dominio propio se usa [sslip.io](https://sslip.io): un DNS público que resuelve `46-101-176-226.sslip.io` a esa IP. El HTTPS no es opcional, porque el backoffice tiene login y datos de personas.
 
