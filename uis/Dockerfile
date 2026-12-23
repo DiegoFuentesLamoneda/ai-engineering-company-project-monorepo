@@ -9,7 +9,8 @@
 #   - dev (el de por defecto, docker-compose.yml): next dev con recarga en
 #     caliente y Tailwind en modo watch, con el código del host montado;
 #   - prod (docker-compose.prod.yml, en el VPS): el backoffice compilado con
-#     next build y servido con next start, sin nada en modo watch.
+#     next build y servido con next start, y el CSS del sitio web incrustado
+#     en sus páginas, sin nada en modo watch.
 #
 # Ningún secreto entra en la imagen. Las únicas variables que se fijan al
 # construir son las NEXT_PUBLIC_* y la URL interna de la API, que no son
@@ -62,6 +63,10 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXOVA_API_INTERNAL_URL=$NEXOVA_API_INTERNAL_URL
 
 RUN npm run build --prefix backoffice
+
+# El CSS del sitio web, dentro de sus páginas: una petición menos antes del
+# primer pintado. Solo aquí; en desarrollo siguen enlazando styles.css.
+RUN node website/src/inline-css.mjs website
 
 ENV NODE_ENV=production \
     UIS_MODE=production

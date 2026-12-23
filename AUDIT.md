@@ -111,6 +111,8 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 **Corrección propuesta.** Medir si compensa incluir el CSS en el propio HTML. Elimina una petición, pero ese CSS deja de guardarse en caché entre páginas. Solo se aplica si la medición lo justifica.
 
+**Resultado: aplicada.** Con la compresión del VPS delante, el LCP en móvil baja de 915 a 766 ms en la portada (mediana de 7) y de 761 a 652 ms en el formulario (mediana de 3). Cada página pesa 5,5 KB comprimidos más, y la web solo tiene dos. El CSS se incrusta al construir la imagen de producción ([`inline-css.mjs`](./uis/website/src/inline-css.mjs)); los HTML del repositorio no cambian. GitHub Pages sigue publicando la versión enlazada.
+
 ### W2. La caché trata igual el HTML y los archivos estáticos
 
 **Síntoma.** En el VPS, tanto la portada como `styles.css` responden con `Cache-Control: max-age=3600`.
@@ -219,7 +221,7 @@ Las skills no etiquetan sus puntos como obligatorios u opcionales. El criterio a
 | Sugerencia | Skill | Decisión |
 | --- | --- | --- |
 | Precargar solo las fuentes críticas | `performance` | Se aplica (B4) |
-| Incluir el CSS crítico en el HTML | `core-web-vitals`, `performance` | Se mide antes de decidir (W1): ahorro estimado de 110 ms |
+| Incluir el CSS crítico en el HTML | `core-web-vitals`, `performance` | Medida y aplicada (W1): 109-149 ms menos de LCP en móvil |
 | Preparar la página siguiente con Speculation Rules (de la portada al formulario) | `core-web-vitals`, `performance` | No se aplica: el formulario ya tiene un LCP de 0,91 s en móvil |
 | Virtualizar las listas largas (la tabla de incidencias tiene 100 filas y la página, 1.682 elementos) | `performance` | No se aplica: la interacción más lenta es de 88 ms |
 | Medir con usuarios reales | `performance` | Fuera de alcance: recoger datos de visitas es una decisión de producto |
