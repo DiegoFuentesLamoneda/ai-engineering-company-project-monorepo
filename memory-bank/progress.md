@@ -19,7 +19,7 @@ _Última actualización: 23 de diciembre de 2026 (contenedorización del monorep
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13) · fusionada el 23/12/2026 |
 | 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
-| Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | en revisión |
+| Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -93,7 +93,7 @@ Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** p
 
 Aprobado por el campus. La #14 se cambió a `main` y se fusionó el 23/12/2026. La sugerencia del corrector —dividir `AssetExitForm` (364 líneas) en subcomponentes— va en su propia rama, `refactor/asset-exit-form`, para no tocar el código ya aprobado dentro de su PR: la lógica pasa a [`useAssetExitForm.ts`](../uis/backoffice/hooks/useAssetExitForm.ts), los bloques a [`AssetExitFields.tsx`](../uis/backoffice/components/AssetExitFields.tsx) y el formulario queda en 92 líneas que solo colocan las piezas. Comprobado con Playwright contra una API simulada (14 de 14: stock en vivo, aviso, 400 junto a la cantidad, confirmación y token), sin tocar Supabase.
 
-## Contenedorización del monorepo (infra-40) — en revisión
+## Contenedorización del monorepo (infra-40) — en revisión (#16)
 
 Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorización del Monorepo de la Empresa», ticket **#infra-40**; el enunciado lo pegó Diego el 23/12/2026. Todo el detalle operativo está en [`infra/README.es.md`](../infra/README.es.md), y las decisiones en [`techContext.md`](./techContext.md), «Contenedores».
 
@@ -104,7 +104,7 @@ Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorizaci
 | 3 — [`uis/Dockerfile`](../uis/Dockerfile) y [`start.sh`](../uis/start.sh): website (estático, Tailwind en modo watch + `http-server`) en el 3000 y backoffice (`next dev`) en el 3001, en un contenedor. Proxy `/nexova-api` en [`next.config.ts`](../uis/backoffice/next.config.ts). `.gitattributes` con LF para `*.sh` | ✅ |
 | 4 — [`docker-compose.yml`](../docker-compose.yml): red `nexova-net`, bind mounts y `uis` esperando a que `api` esté sana. Recarga en caliente comprobada en las tres apps (0–3 s), login por el proxy desde el navegador y subida de 30 MB (el proxy de Next cortaba en 10 MB: subido a 200 MB, como la API) | ✅ |
 | 5 — Producción en el VPS: destino `prod` de la imagen, [`docker-compose.prod.yml`](../docker-compose.prod.yml) y Caddy con HTTPS de Let's Encrypt sobre sslip.io. Docker instalado en el VPS (el swap de 2 GB ya existía) y OpenClaw intacto. https://46-101-176-226.sslip.io y https://backoffice.46-101-176-226.sslip.io | ✅ |
-| 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), PR y ficha en la biblioteca | ✅ |
+| 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), ficha en la biblioteca y PR hacia `main`: [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16), abierta el 23/12/2026 | ✅ |
 
 ## Analizador de incidencias — entregado (#6)
 
