@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { ApiError, updateSupplierRate } from "@/lib/api";
 import { formatearFechaHora, formatearMoneda } from "@/lib/format";
-import type { Supplier } from "@/types/supplier";
+import type { SupplierListItem } from "@/types/supplier";
 
 const CLASE_BOTON =
   "rounded-md px-2 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400 disabled:cursor-not-allowed disabled:opacity-40";
 
 interface Props {
-  supplier: Supplier;
-  onActualizado: (supplier: Supplier) => void;
+  supplier: SupplierListItem;
+  onActualizado: (supplier: SupplierListItem) => void;
 }
 
 /**

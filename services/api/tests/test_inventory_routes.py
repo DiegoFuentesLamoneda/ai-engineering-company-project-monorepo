@@ -167,7 +167,8 @@ class StockTests(InventoryRoutesTestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(body["user_uuid"], str(self.ana.id))
-        self.assertEqual(body["asset"]["sku"], "NXV-IT-001")
+        self.assertEqual(body["asset_sku"], "NXV-IT-001")
+        self.assertNotIn("asset", body)
         self.assertIsNotNone(body["created_at"])
         self.assertEqual(self.stock(laptop), 10)
 
@@ -246,8 +247,12 @@ class OrdersListTests(InventoryRoutesTestCase):
         self.inbound(hub, 4, office="Miami", supplier="Office Depot Miami")
         self.outbound(laptop, 1, "allocation", "Lucía Ferrer")
         orders = self.call("GET", "/inventory/orders").json()
-        self.assertEqual([e["asset"]["sku"] for e in orders["entries"]], ["NXV-PER-002", "NXV-IT-001"])
-        self.assertEqual(orders["exits"][0]["asset"]["name"], 'Portátil 14" Business')
+        self.assertEqual([e["asset_sku"] for e in orders["entries"]], ["NXV-PER-002", "NXV-IT-001"])
+        self.assertEqual(orders["exits"][0]["asset_name"], 'Portátil 14" Business')
+        # El activo va en plano: ni objeto anidado ni datos repetidos.
+        common = {"id", "asset_id", "asset_name", "asset_sku", "quantity", "office", "created_at", "user_uuid"}
+        self.assertEqual(set(orders["entries"][0]), common | {"supplier"})
+        self.assertEqual(set(orders["exits"][0]), common | {"exit_type", "assigned_to"})
         self.assertEqual({o["user_uuid"] for o in orders["entries"] + orders["exits"]}, {str(self.ana.id)})
 
         miami = self.call("GET", "/inventory/orders?office=Miami").json()

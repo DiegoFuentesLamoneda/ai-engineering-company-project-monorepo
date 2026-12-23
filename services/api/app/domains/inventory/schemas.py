@@ -78,16 +78,6 @@ class AssetRead(BaseModel):
     current_stock: int
 
 
-class AssetSummary(BaseModel):
-    """Los datos del activo que acompañan a cada orden en `GET /inventory/orders`."""
-
-    id: int
-    name: str
-    sku: str
-    category: Category
-    office: Office
-
-
 # --- Órdenes -----------------------------------------------------------------
 
 
@@ -132,26 +122,36 @@ class AssetExitCreate(BaseModel):
 
 
 class AssetEntryRead(BaseModel):
+    """Una entrada, con el nombre y el SKU de su activo en plano.
+
+    Sin objeto `asset` anidado: repetiría `asset_id` y `office` en cada fila,
+    y quien lee una orden solo necesita saber de qué activo es.
+    """
+
     id: int
     asset_id: int
+    asset_name: str
+    asset_sku: str
     quantity: int
     supplier: str
     office: Office
     created_at: datetime
     user_uuid: str
-    asset: AssetSummary
 
 
 class AssetExitRead(BaseModel):
+    """Una salida, con el activo en plano como en `AssetEntryRead`."""
+
     id: int
     asset_id: int
+    asset_name: str
+    asset_sku: str
     quantity: int
     exit_type: ExitType
     assigned_to: str | None
     office: Office
     created_at: datetime
     user_uuid: str
-    asset: AssetSummary
 
 
 class InventoryOrders(BaseModel):

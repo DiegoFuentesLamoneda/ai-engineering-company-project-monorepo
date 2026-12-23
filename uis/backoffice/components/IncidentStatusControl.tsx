@@ -7,11 +7,11 @@ import {
   MANAGER_STATUS_LABELS,
   MANAGER_STATUS_TRANSITIONS,
 } from "@/lib/labels";
-import type { Incident, IncidentManagerStatus } from "@/types/incident-manager";
+import type { IncidentListItem, IncidentManagerStatus } from "@/types/incident-manager";
 
 interface Props {
-  incident: Incident;
-  onCambiar: (incident: Incident, destino: IncidentManagerStatus) => Promise<void>;
+  incident: IncidentListItem;
+  onCambiar: (incident: IncidentListItem, destino: IncidentManagerStatus) => Promise<void>;
 }
 
 /**

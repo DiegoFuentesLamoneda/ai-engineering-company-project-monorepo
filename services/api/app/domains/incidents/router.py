@@ -11,7 +11,7 @@ FastAPI que siguen dando las del analizador.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
@@ -43,6 +43,8 @@ from .schemas import (
     AnalysisResponse,
     Incident,
     IncidentCreate,
+    IncidentListItem,
+    IncidentRead,
     IncidentSummary,
     StatusUpdate,
     ValidationErrorResponse,
@@ -75,7 +77,7 @@ def analyze(
     file: Annotated[UploadFile, File(description="Exportación CSV del helpdesk")],
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[ResultsStore, Depends(get_results_store)],
-) -> dict[str, Any]:
+) -> AnalysisResponse:
     # `def` y no `async def`: el análisis es cálculo y lectura bloqueante.
     # FastAPI ejecuta las rutas síncronas en un pool de hilos, así que un
     # fichero grande no congela al resto de peticiones.
@@ -97,12 +99,14 @@ def analyze(
         # Vacío, solo cabecera o columnas que faltan: la petición está bien
         # formada, pero el contenido no se puede analizar.
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
-    return result.to_dict()
+    return AnalysisResponse.model_validate(result.to_dict())
 
 
 @router.get(
     "/results/export",
     summary="Descargar el último análisis como CSV",
+    # Explícito: es un fichero, no un JSON que Pydantic pueda validar.
+    response_model=None,
     response_class=Response,
     responses={
         200: {"content": {"text/csv": {}}, "description": "Una métrica por fila"},
@@ -150,7 +154,7 @@ NOT_FOUND = {404: {"model": ErrorResponse, "description": "No existe ninguna inc
 @manager.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    response_model=Incident,
+    response_model=IncidentRead,
     summary="Registrar una incidencia",
 )
 def create_incident(data: IncidentCreate, repo: Repository, response: Response) -> Incident:
@@ -160,7 +164,7 @@ def create_incident(data: IncidentCreate, repo: Repository, response: Response) 
     return incident
 
 
-@manager.get("", response_model=list[Incident], summary="Listar incidencias, con filtros opcionales")
+@manager.get("", response_model=list[IncidentListItem], summary="Listar incidencias, con filtros opcionales")
 def list_incidents(
     repo: Repository,
     # alias: en la URL es `?status=`, pero aquí `status` taparía el módulo de FastAPI.
@@ -189,7 +193,7 @@ def summary(repo: Repository) -> IncidentSummary:
 
 
 @manager.get(
-    "/{incident_id}", response_model=Incident, summary="Consultar una incidencia", responses=NOT_FOUND
+    "/{incident_id}", response_model=IncidentRead, summary="Consultar una incidencia", responses=NOT_FOUND
 )
 def get_incident(incident_id: UUID, repo: Repository) -> Incident:
     try:
@@ -200,7 +204,7 @@ def get_incident(incident_id: UUID, repo: Repository) -> Incident:
 
 @manager.patch(
     "/{incident_id}/status",
-    response_model=Incident,
+    response_model=IncidentRead,
     summary="Cambiar el estado de una incidencia",
     responses={
         **NOT_FOUND,

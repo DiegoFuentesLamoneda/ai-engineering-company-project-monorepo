@@ -134,7 +134,7 @@ export function useAssetExitForm() {
           ? `asignación a ${salida.assigned_to}`
           : EXIT_TYPE_LABELS.consumption.toLowerCase();
       setConfirmacion(
-        `Salida registrada: ${salida.quantity} × ${salida.asset.name} (${salida.asset.sku}), ${destino}${quedan}`,
+        `Salida registrada: ${salida.quantity} × ${salida.asset_name} (${salida.asset_sku}), ${destino}${quedan}`,
       );
       setAssetId("");
       setCantidad("");

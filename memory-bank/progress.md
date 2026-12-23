@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, cerrada y en revisión; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
+_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento y auditoría de serialización terminadas, pendientes de aprobación en las PRs #16, #17 y #18)._
 
 ## Entregado
 
@@ -229,6 +229,20 @@ Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`*
 | 4 — Base del backoffice: `error.tsx`, `global-error.tsx` y `not-found.tsx` en español con «Reintentar» y enlace al panel (F1), JSON ilegible (F3), textos por código sin el número (F6), la configuración que falta solo a la consola de desarrollo (F7), `localStorage` lleno o bloqueado (F12). Typecheck, lint y build en verde | ✅ |
 | 5 — Pantallas del backoffice: «Reintentar» en candidaturas, resumen del proceso, proveedores, notas y perfil (F5); `?.` y valores por defecto en hooks, listas, ficha y paneles de incidencias (F2, F4, F9); mensajes propios en el formulario de candidatura (F8); `finally` en login, registro y nueva contraseña sin perder el bloqueo tras un envío correcto (F10); enlace «Mi cuenta» si `getMe` falla (F11). Typecheck, lint y build en verde | ✅ |
 | 6 — Verificación y cierre (20/11/2026): 375 pruebas, typecheck, lint y build en verde; skill de etiquetas sin hallazgos; Playwright fuera del repo contra una API aislada, 13/13 escenarios de error (red caída, `404`, carga lenta, «Reintentar» que recupera, 404 de ruta), capturas `error-handling-*` en [`docs/screenshots/`](../docs/screenshots/); estrategia por capa en [`techContext.md`](./techContext.md); ficha en la biblioteca y PR hacia `feature/incident-manager`: [#12](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/12), abierta el 20/11/2026. Apilada sobre #11: hasta que se fusione, su diff incluye los commits del gestor de incidencias. Fusionada en `main` el 02/12/2026 | ✅ |
+
+## Auditoría de serialización de la API — pendiente de aprobación
+
+Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PRs #16 y #17, que siguen abiertas. El enunciado lo pegó Diego el 23/12/2026. PR hacia `main` con el título literal `feat: serialization audit and implementation`. Todo el detalle, en [`docs/serialization-audit.md`](../docs/serialization-audit.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Auditoría de los 31 endpoints: 10 ya serializados, 21 a medias, ninguno sin serializar. Payload objetivo y decisión por cada relación | ✅ |
+| 2 — Implementación: schemas de salida separados de los que se guardan, `response_model` en todos, registro sin email, listados ajustados y órdenes con el activo en plano. Tipos del backoffice a la vez | ✅ |
+| 3 — Verificación (23/12/2026): 425 pruebas, los 31 endpoints comprobados campo a campo contra la API en marcha, cuatro desde `/docs` con captura (`serialization-docs-*` en [`docs/screenshots/`](../docs/screenshots/)) y el backoffice recorrido, también escribiendo. PR hacia `main` y ficha en la biblioteca. Se fusiona cuando 4Geeks la apruebe | ✅ |
+
+## Rama `integration/pending-reviews`
+
+Junta las PRs #16, #17 y #18, que siguen abiertas, con sus conflictos ya resueltos. No tiene PR ni se entrega: es la base del siguiente proyecto, porque la #18 salió de `main` y no contenía las otras dos. Cómo se encadenan los proyectos, en el punto 9 de [`AGENTS.md`](../AGENTS.md).
 
 ## Próximo
 

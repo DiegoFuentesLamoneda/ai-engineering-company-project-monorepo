@@ -185,3 +185,7 @@ Parar, exponer las opciones y esperar respuesta —no elegir por tu cuenta— cu
 Una rama por hito, con nombre descriptivo en inglés (`feature/agent-memory-bank`). Al cerrar el hito: el flujo del punto 6 completo y una PR hacia `main` en español, explicando qué se entrega y qué decisiones se han tomado.
 
 Las PRs de hitos anteriores se quedan abiertas para la evaluación del campus: por eso **cada rama nueva sale de la rama del hito anterior**, no de `main`.
+
+- **La PR apunta a `main`.** Mientras las anteriores sigan abiertas, su diff las incluye. Por eso la descripción empieza avisando de ello, con un enlace a la comparación de GitHub entre la rama anterior y la nueva (`/compare/<anterior>...<nueva>`), que enseña solo los cambios del proyecto.
+- **Las PRs aprobadas las fusiona Diego en `main`, en orden** y con «Create a merge commit», nunca con «Squash»: así sus commits desaparecen del diff de las siguientes.
+- **Al VPS se despliega desde la última rama de la cadena**, que lo contiene todo.

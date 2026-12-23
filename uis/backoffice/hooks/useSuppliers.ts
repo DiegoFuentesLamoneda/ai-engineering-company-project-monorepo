@@ -3,16 +3,16 @@
 import { useCallback } from "react";
 import { useApiData } from "@/hooks/useApiData";
 import { getSuppliers } from "@/lib/api";
-import type { Supplier, SupplierFilters } from "@/types/supplier";
+import type { SupplierListItem, SupplierFilters } from "@/types/supplier";
 
 interface EstadoProveedores {
-  suppliers: Supplier[];
+  suppliers: SupplierListItem[];
   isLoading: boolean;
   error: string | null;
   /** Vuelve a pedir la lista: el botón «Reintentar». */
   recargar: () => void;
   /** Sustituye una fila por la version que acaba de devolver la API. */
-  reemplazar: (actualizado: Supplier) => void;
+  reemplazar: (actualizado: SupplierListItem) => void;
 }
 
 /** Los proveedores que coinciden con los filtros, y el refresco de una fila. */
@@ -23,7 +23,7 @@ export function useSuppliers(filters: SupplierFilters): EstadoProveedores {
   // fila, sin pedir otra vez la lista. Ni la tarifa ni el estado cambian el
   // pais o las categorias, asi que la fila sigue cumpliendo el filtro.
   const reemplazar = useCallback(
-    (actualizado: Supplier) => {
+    (actualizado: SupplierListItem) => {
       setData((filas) => filas?.map((s) => (s.id === actualizado.id ? actualizado : s)) ?? null);
     },
     [setData],

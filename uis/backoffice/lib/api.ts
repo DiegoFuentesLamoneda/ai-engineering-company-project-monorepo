@@ -19,6 +19,7 @@ import type {
 import type { IncidentAnalysis } from "@/types/incident";
 import type {
   Incident,
+  IncidentListItem,
   IncidentFilters,
   IncidentInput,
   IncidentManagerStatus,
@@ -26,6 +27,7 @@ import type {
 } from "@/types/incident-manager";
 import type {
   Supplier,
+  SupplierListItem,
   SupplierFilters,
   SupplierInput,
   SupplierStatus,
@@ -420,14 +422,14 @@ export function createIncident(input: IncidentInput): Promise<Incident> {
 }
 
 /** La lista, la más reciente primero. Los filtros vacíos no viajan. */
-export function getIncidents(filters: IncidentFilters = {}): Promise<Incident[]> {
+export function getIncidents(filters: IncidentFilters = {}): Promise<IncidentListItem[]> {
   const params = new URLSearchParams();
   for (const [clave, valor] of Object.entries(filters)) {
     if (valor) params.set(clave, valor);
   }
   const query = params.toString();
 
-  return request<Incident[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<IncidentListItem[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 /**
@@ -451,13 +453,13 @@ export function getIncidentSummary(): Promise<IncidentSummary> {
 // Sin prefijo /api: son las rutas literales del enunciado.
 
 /** El directorio, ya ordenado por nombre. Los filtros vacios no viajan. */
-export function getSuppliers(filters: SupplierFilters = {}): Promise<Supplier[]> {
+export function getSuppliers(filters: SupplierFilters = {}): Promise<SupplierListItem[]> {
   const params = new URLSearchParams();
   if (filters.country) params.set("country", filters.country);
   if (filters.category) params.set("category", filters.category);
   const query = params.toString();
 
-  return request<Supplier[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<SupplierListItem[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 export function createSupplier(input: SupplierInput): Promise<Supplier> {

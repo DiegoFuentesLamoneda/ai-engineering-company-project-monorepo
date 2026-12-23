@@ -27,7 +27,6 @@ from .schemas import (
     AssetExitCreate,
     AssetExitRead,
     AssetRead,
-    AssetSummary,
     InventoryOrders,
     Office,
 )
@@ -73,10 +72,6 @@ _STOCK_QUERY = (
 
 def _asset_read(asset: Asset, current_stock: int) -> AssetRead:
     return AssetRead(**asset.model_dump(), current_stock=current_stock)
-
-
-def _summary(asset: Asset) -> AssetSummary:
-    return AssetSummary(**asset.model_dump())
 
 
 # --- Activos -------------------------------------------------------------------
@@ -153,7 +148,7 @@ def register_entry(db: Session, data: AssetEntryCreate, user_uuid: str) -> Asset
     db.commit()
     db.refresh(entry)
     db.refresh(asset)
-    return AssetEntryRead(**entry.model_dump(), asset=_summary(asset))
+    return AssetEntryRead(**entry.model_dump(), asset_name=asset.name, asset_sku=asset.sku)
 
 
 def register_exit(db: Session, data: AssetExitCreate, user_uuid: str) -> AssetExitRead:
@@ -169,24 +164,30 @@ def register_exit(db: Session, data: AssetExitCreate, user_uuid: str) -> AssetEx
     db.commit()
     db.refresh(exit_)
     db.refresh(asset)
-    return AssetExitRead(**exit_.model_dump(), asset=_summary(asset))
+    return AssetExitRead(**exit_.model_dump(), asset_name=asset.name, asset_sku=asset.sku)
 
 
 def list_orders(db: Session, office: Office | None = None) -> InventoryOrders:
-    """Todas las entradas y salidas con los datos de su activo.
+    """Todas las entradas y salidas con el nombre y el SKU de su activo.
 
     Dos consultas en total, una por tabla, cada una con JOIN al activo: el
     activo llega en la misma fila que la orden. Si se leyera `entry.asset` en
     un bucle, SQLModel haría una consulta por orden (otra vez N+1).
     """
-    entries = select(AssetEntry, Asset).join(Asset, col(AssetEntry.asset_id) == col(Asset.id))
-    exits = select(AssetExit, Asset).join(Asset, col(AssetExit.asset_id) == col(Asset.id))
+    entries = select(AssetEntry, Asset.name, Asset.sku).join(Asset, col(AssetEntry.asset_id) == col(Asset.id))
+    exits = select(AssetExit, Asset.name, Asset.sku).join(Asset, col(AssetExit.asset_id) == col(Asset.id))
     if office is not None:
         entries = entries.where(AssetEntry.office == office)
         exits = exits.where(AssetExit.office == office)
     entries = entries.order_by(col(AssetEntry.created_at).desc(), col(AssetEntry.id).desc())
     exits = exits.order_by(col(AssetExit.created_at).desc(), col(AssetExit.id).desc())
     return InventoryOrders(
-        entries=[AssetEntryRead(**e.model_dump(), asset=_summary(a)) for e, a in db.exec(entries)],
-        exits=[AssetExitRead(**x.model_dump(), asset=_summary(a)) for x, a in db.exec(exits)],
+        entries=[
+            AssetEntryRead(**entry.model_dump(), asset_name=name, asset_sku=sku)
+            for entry, name, sku in db.exec(entries)
+        ],
+        exits=[
+            AssetExitRead(**exit_.model_dump(), asset_name=name, asset_sku=sku)
+            for exit_, name, sku in db.exec(exits)
+        ],
     )
