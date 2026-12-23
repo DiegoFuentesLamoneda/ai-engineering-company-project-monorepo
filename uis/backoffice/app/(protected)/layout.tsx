@@ -59,7 +59,7 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
 
           <main className="flex-1">{children}</main>
 
-          <footer className="border-t border-marca-800 px-6 py-4 text-xs text-slate-500">
+          <footer className="border-t border-marca-800 px-6 py-4 text-xs text-slate-400">
             Herramienta de uso interno. Las candidaturas y las notas son
             información sobre personas: no se comparten fuera de Nexova.
           </footer>

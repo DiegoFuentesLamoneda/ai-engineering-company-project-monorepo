@@ -88,12 +88,14 @@ En incidencias depende de qué respuesta llegue antes, y por eso la nota de escr
 
 | Color de texto | Sobre `marca-950` | Sobre `marca-900` | Sobre `marca-800` |
 | --- | --- | --- | --- |
-| `slate-500` (actual) | 3,59 | 2,96 | 2,52 |
+| `slate-500` (antes) | 3,59 | 2,96 | 2,52 |
 | `slate-400` | 6,51 | 5,36 | 4,57 |
 
 Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(protected)/layout.tsx#L60>), en el del [layout de acceso](<./uis/backoffice/app/(auth)/layout.tsx#L26>) y en «Estado final» de [`IncidentStatusControl`](./uis/backoffice/components/IncidentStatusControl.tsx#L86). El color aparece en 35 líneas de 19 archivos, también en vistas que no se han medido.
 
 **Corrección propuesta.** Usar `slate-400` en todos los textos, no solo en los tres que marca Lighthouse.
+
+**Resultado: aplicada.** Accesibilidad sube de 96 a 100 en las tres vistas medidas, en móvil y en escritorio, sin cambios en Performance. Además se ha pasado solo la auditoría de accesibilidad de Lighthouse por 19 vistas del backoffice, con sesión y sin ella: 100 en todas. El mínimo queda escrito en las [reglas del backoffice](./.agents/rules/backoffice-nextjs.md).
 
 ### B4. Se precarga una fuente que casi no se usa
 

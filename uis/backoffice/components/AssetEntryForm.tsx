@@ -205,7 +205,7 @@ export default function AssetEntryForm() {
           {errores.supplier ? (
             <FieldError id="supplier" texto={errores.supplier} />
           ) : (
-            <p id="supplier-hint" className="mt-1 text-xs text-slate-500">
+            <p id="supplier-hint" className="mt-1 text-xs text-slate-400">
               Nombre del proveedor o vendedor que ha hecho la entrega.
             </p>
           )}

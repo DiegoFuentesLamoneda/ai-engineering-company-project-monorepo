@@ -100,7 +100,7 @@ export default function SupplierList() {
                       {supplier.name ?? "Sin nombre"}
                     </span>
                     {supplier.contact_email && (
-                      <span className="block text-xs text-slate-500">{supplier.contact_email}</span>
+                      <span className="block text-xs text-slate-400">{supplier.contact_email}</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
@@ -134,7 +134,7 @@ export default function SupplierList() {
                         )}
                       </>
                     ) : (
-                      <span className="text-slate-500">—</span>
+                      <span className="text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3">

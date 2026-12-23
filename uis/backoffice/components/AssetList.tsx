@@ -80,7 +80,7 @@ export default function AssetList() {
                 <tr key={asset.id} className="border-t border-marca-800 text-slate-200 hover:bg-marca-800">
                   <td className="px-4 py-3">
                     <span className="font-medium text-white">{asset.name ?? "Sin nombre"}</span>
-                    <span className="block font-mono text-xs text-slate-500">{asset.sku ?? "—"}</span>
+                    <span className="block font-mono text-xs text-slate-400">{asset.sku ?? "—"}</span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     {ASSET_CATEGORY_LABELS[asset.category] ?? asset.category ?? "—"}
@@ -114,7 +114,7 @@ export default function AssetList() {
                         <span
                           aria-disabled="true"
                           title="Sin stock: registra antes una entrada"
-                          className={`${ESTILO_ACCION} cursor-not-allowed border-marca-700 text-slate-500`}
+                          className={`${ESTILO_ACCION} cursor-not-allowed border-marca-700 text-slate-400`}
                         >
                           − Salida
                         </span>

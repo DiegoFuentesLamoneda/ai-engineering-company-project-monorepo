@@ -83,7 +83,7 @@ export default function SupplierRateEditor({ supplier, onActualizado }: Props) {
             Cambiar
           </button>
         </div>
-        <span className="block text-xs text-slate-500">
+        <span className="block text-xs text-slate-400">
           Desde el {formatearFechaHora(supplier.updated_at)}
         </span>
       </div>

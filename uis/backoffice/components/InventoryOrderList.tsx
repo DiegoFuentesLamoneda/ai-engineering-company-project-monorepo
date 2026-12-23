@@ -15,7 +15,7 @@ function Detalle({ row }: { row: InventoryOrderRow }) {
   if (row.kind === "entry") {
     return (
       <>
-        <span className="text-slate-500">Proveedor:</span> {row.order.supplier ?? "—"}
+        <span className="text-slate-400">Proveedor:</span> {row.order.supplier ?? "—"}
       </>
     );
   }
@@ -23,7 +23,7 @@ function Detalle({ row }: { row: InventoryOrderRow }) {
   if (salida.exit_type === "allocation") {
     return (
       <>
-        <span className="text-slate-500">Asignación a</span> {salida.assigned_to ?? "—"}
+        <span className="text-slate-400">Asignación a</span> {salida.assigned_to ?? "—"}
       </>
     );
   }
@@ -111,7 +111,7 @@ export default function InventoryOrderList() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="font-medium text-white">{order.asset?.name ?? "—"}</span>
-                    <span className="block font-mono text-xs text-slate-500">{order.asset?.sku ?? "—"}</span>
+                    <span className="block font-mono text-xs text-slate-400">{order.asset?.sku ?? "—"}</span>
                   </td>
                   <td
                     className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${

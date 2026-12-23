@@ -83,7 +83,7 @@ export default function IncidentStatusControl({ incident, onCambiar }: Props) {
           </select>
         </div>
       ) : (
-        <span className="mt-1 block text-xs text-slate-500">Estado final</span>
+        <span className="mt-1 block text-xs text-slate-400">Estado final</span>
       )}
 
       {error && (

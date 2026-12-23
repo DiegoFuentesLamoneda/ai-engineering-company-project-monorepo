@@ -191,7 +191,7 @@ export default function ProfileForm() {
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">Email</p>
         <p className="text-sm text-white">{email ?? "—"}</p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-400">
           Es el email con el que entras. No se puede cambiar desde aquí.
         </p>
       </div>

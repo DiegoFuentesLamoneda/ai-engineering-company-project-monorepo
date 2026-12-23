@@ -67,7 +67,7 @@ export default function CandidateNotes({ recordId }: { recordId: string }) {
           onChange={(evento) => setTexto(evento.target.value)}
           rows={3}
           placeholder="Anota aquí lo relevante de la llamada o la entrevista…"
-          className="w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
+          className="w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
         />
 
         <div className="mt-2 flex items-center gap-3">
@@ -80,7 +80,7 @@ export default function CandidateNotes({ recordId }: { recordId: string }) {
           </button>
 
           {!textoValido && (
-            <span className="text-xs text-slate-500">La nota no puede estar vacía.</span>
+            <span className="text-xs text-slate-400">La nota no puede estar vacía.</span>
           )}
         </div>
       </form>
@@ -135,7 +135,7 @@ export default function CandidateNotes({ recordId }: { recordId: string }) {
                 </button>
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-400">
                 {formatearFechaHora(nota.created_at)}
               </p>
             </li>
