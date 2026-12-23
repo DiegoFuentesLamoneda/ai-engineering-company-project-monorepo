@@ -208,7 +208,8 @@ La app queda en `http://localhost:3000`.
 | Variable | Descripción |
 | --- | --- |
 | `NEXT_PUBLIC_API_URL` | URL base de la API del tracker |
-| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario |
+| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario. En Docker vale `/nexova-api`, una ruta del propio backoffice |
+| `NEXOVA_API_INTERNAL_URL` | Solo en Docker, y sin `NEXT_PUBLIC_`: no llega al navegador. Activa el proxy de [`next.config.ts`](./next.config.ts), que reenvía `/nexova-api/*` a la API por nombre de servicio (`http://api:8000`). Sin ella no hay proxy. Ver [`infra/README.es.md`](../../infra/README.es.md) |
 
 > El enunciado del inventario propone `NEXT_PUBLIC_INVENTORY_API_URL`. No se añade: el inventario
 > vive en la misma API que todo lo demás, y una segunda variable con el mismo valor solo daría

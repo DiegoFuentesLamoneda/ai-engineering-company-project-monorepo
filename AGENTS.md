@@ -42,7 +42,7 @@ Cada carpeta de primer nivel tiene una responsabilidad y su propio `README.md`. 
 
 Regla rápida: si tiene interfaz visual → `uis/`. Si expone una API o corre en segundo plano → `services/`. Si mueve o transforma datos → `data/`. Si el trabajo lo hace un modelo → `agents/`.
 
-**No se dejan archivos de implementación en la raíz.**
+**No se dejan archivos de implementación en la raíz.** La excepción son los de Docker Compose (`docker-compose*.yml`, `.env.example`): el ticket infra-40 exige que `docker compose up` funcione desde la raíz.
 
 ### `.agents/` no es `/agents`
 
@@ -100,6 +100,7 @@ Desde la carpeta afectada. No hay runner en la raíz:
 | `uis/website/**` | `npm run build:css` y comprobar la página en el navegador |
 | `uis/talent-lab/**` | `npm run build` |
 | `packages/talent-core/**` | `npm run typecheck` · `npm test` |
+| `Dockerfile`, `.dockerignore`, `start.sh` o `docker-compose*.yml` | Desde la raíz: `docker compose config --quiet` · `docker compose up --build` y comprobar http://localhost:3000, http://localhost:3001 y http://localhost:8000/docs |
 | Cualquier interfaz que muestre datos de la API | La skill [`verificar-etiquetas-de-dominio`](./.agents/skills/verificar-etiquetas-de-dominio/SKILL.md) |
 
 **En rojo no se commitea.** Si algo falla, se arregla o se para y se pregunta. No se commitea "para arreglarlo en el siguiente".

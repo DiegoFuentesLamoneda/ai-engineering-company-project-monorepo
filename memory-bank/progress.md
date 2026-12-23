@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `AssetExitForm` dividido según el feedback)._
+_Última actualización: 23 de diciembre de 2026 (contenedorización del monorepo y despliegue en el VPS, infra-40; antes, hito 5 aprobado y fusionado)._
 
 ## Entregado
 
@@ -19,6 +19,7 @@ _Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13) · fusionada el 23/12/2026 |
 | 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
+| Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -91,6 +92,19 @@ Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** p
 | 6 — Cierre: typecheck, lint y build; skill de etiquetas sin hallazgos; Playwright fuera del repo contra la API real (las 4 rutas redirigen a login sin sesión, token en todas las peticiones, 400 real de stock); capturas `backoffice-inventory-*` en [`docs/screenshots/`](../docs/screenshots/); README del backoffice. Las 3 órdenes y la cuenta de prueba se borraron después: el stock es el de la semilla | ✅ |
 
 Aprobado por el campus. La #14 se cambió a `main` y se fusionó el 23/12/2026. La sugerencia del corrector —dividir `AssetExitForm` (364 líneas) en subcomponentes— va en su propia rama, `refactor/asset-exit-form`, para no tocar el código ya aprobado dentro de su PR: la lógica pasa a [`useAssetExitForm.ts`](../uis/backoffice/hooks/useAssetExitForm.ts), los bloques a [`AssetExitFields.tsx`](../uis/backoffice/components/AssetExitFields.tsx) y el formulario queda en 92 líneas que solo colocan las piezas. Comprobado con Playwright contra una API simulada (14 de 14: stock en vivo, aviso, 400 junto a la cantidad, confirmación y token), sin tocar Supabase.
+
+## Contenedorización del monorepo (infra-40) — en revisión (#16)
+
+Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorización del Monorepo de la Empresa», ticket **#infra-40**; el enunciado lo pegó Diego el 23/12/2026. Todo el detalle operativo está en [`infra/README.es.md`](../infra/README.es.md), y las decisiones en [`techContext.md`](./techContext.md), «Contenedores».
+
+| Fase | Estado |
+| --- | --- |
+| 1 — `.env` de la raíz (sin versionar, con los secretos de los `.env` de cada app), [`.env.example`](../.env.example) y [`requirements.txt`](../services/api/requirements.txt) generado desde `uv.lock`. Docker Desktop instalado en el PC de Diego con el motor Docker VMM (sin WSL) | ✅ |
+| 2 — [`services/Dockerfile`](../services/Dockerfile): Python 3.12, `uv`, `uvicorn --reload`. El paquete compartido entra como contexto adicional. `.dockerignore` en `services/` y en `packages/shared/` | ✅ |
+| 3 — [`uis/Dockerfile`](../uis/Dockerfile) y [`start.sh`](../uis/start.sh): website (estático, Tailwind en modo watch + `http-server`) en el 3000 y backoffice (`next dev`) en el 3001, en un contenedor. Proxy `/nexova-api` en [`next.config.ts`](../uis/backoffice/next.config.ts). `.gitattributes` con LF para `*.sh` | ✅ |
+| 4 — [`docker-compose.yml`](../docker-compose.yml): red `nexova-net`, bind mounts y `uis` esperando a que `api` esté sana. Recarga en caliente comprobada en las tres apps (0–3 s), login por el proxy desde el navegador y subida de 30 MB (el proxy de Next cortaba en 10 MB: subido a 200 MB, como la API) | ✅ |
+| 5 — Producción en el VPS: destino `prod` de la imagen, [`docker-compose.prod.yml`](../docker-compose.prod.yml) y Caddy con HTTPS de Let's Encrypt sobre sslip.io. Docker instalado en el VPS (el swap de 2 GB ya existía) y OpenClaw intacto. https://46-101-176-226.sslip.io y https://backoffice.46-101-176-226.sslip.io | ✅ |
+| 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), ficha en la biblioteca y PR hacia `main`: [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16), abierta el 23/12/2026 | ✅ |
 
 ## Analizador de incidencias — entregado (#6)
 
@@ -204,7 +218,7 @@ Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`*
 
 ## Próximo
 
-Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -227,4 +241,6 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 | **Antigüedad de las incidencias abiertas** | Laura Mendoza quiere saber «cuánto tiempo llevan sin resolver». La lista muestra cuándo se registró cada una, pero el resumen no calcula antigüedades ni tiempos de resolución, porque el contrato de `/summary` del enunciado no los incluye. Es la siguiente mejora natural del gestor, junto a asignar responsable al pasar a «En curso» |
 | **Inventario sin pantalla en el backoffice** | Resuelto con la interfaz de inventario (5c): activos, entradas, salidas e historial en `/inventory/…`. Queda fuera el alta de activos (`POST /inventory/products`), que el enunciado no pide: hoy los activos nuevos se crean desde `/docs` |
 | **Supabase en plan gratuito** | El proyecto se pausa tras una semana sin uso y la API no arranca hasta reactivarlo desde el panel (*Restore*). Antes de una demo o una evaluación, comprobar que está activo. En producción, plan de pago o Postgres propio |
+| **Un solo Supabase para desarrollo y producción** | El stack del VPS usa el mismo proyecto de Supabase que el portátil: el inventario es el mismo en los dos entornos. Lo correcto es un proyecto (o una base) por entorno |
+| **Imágenes construidas en el VPS** | `next build` corre en el servidor (1 vCPU, tira de swap). Siguiente paso: construir en CI y publicar en un registro. La imagen de interfaces de producción lleva también las dependencias de desarrollo (~900 MB); `output: "standalone"` la reduciría |
 | **Dependencia de una API mock compartida** | Los datos los escriben también otros alumnos. Ninguna funcionalidad puede asumir que un registro concreto sigue existiendo. El backend propio **no la envuelve**: convivirán |

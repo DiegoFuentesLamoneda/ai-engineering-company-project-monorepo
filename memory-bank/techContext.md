@@ -17,8 +17,9 @@
 | [`scripts/seed_incidents.py`](../scripts/seed_incidents.py) | Carga en el gestor de incidencias las filas válidas del CSV del analizador, sin duplicar | Python 3, usa `incident-analysis` y la API | Gestor de incidencias |
 | [`scripts/sync_contexts.py`](../scripts/sync_contexts.py) | Descarga los contextos del syllabus y los coloca en `docs/contexts/` | Python 3, solo stdlib | — |
 | [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría) e `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`). Todo menos el registro, el login y la recuperación de contraseña pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
+| [`docker-compose.yml`](../docker-compose.yml) · [`docker-compose.prod.yml`](../docker-compose.prod.yml) · [`uis/Dockerfile`](../uis/Dockerfile) · [`services/Dockerfile`](../services/Dockerfile) · [`infra/caddy/`](../infra/caddy/) | Entorno en contenedores: `uis` (website :3000 y backoffice :3001) y `api` (:8000) en desarrollo; en el VPS, además, Caddy con HTTPS | Docker, Compose v2, Node 24 Alpine, Python 3.12 slim, Caddy 2 | infra-40 |
 
-Las carpetas `data/`, `agents/`, `mcps/`, `workflows/`, `infra/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
+Las carpetas `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
 
 ## Versiones fijadas
 
@@ -245,6 +246,20 @@ Decidido el 20/11/2026, con la auditoría de [`ERROR_HANDLING_AUDIT.md`](../docs
 - **API:** el `422` sin `input` (no devuelve lo que envió el usuario); el `503` cuando falla el almacenamiento; el `500`, en JSON. Cualquier fallo de un servicio externo, incluido un corte a mitad de respuesta, se traduce a un error propio, como el `EmailDeliveryError` de Resend, y en el log solo van su código y su tipo. Nunca salen trazas, valores de configuración ni secretos.
 - **Scripts:** `try/except` alrededor de cada lectura, escritura y apertura de base de datos. El mensaje va a `stderr` y el script sale con `sys.exit(1)`. Ctrl+C sale limpio. Un script que procesa varias cosas cuenta los fallos y sale con `1` si hubo alguno.
 
+### Contenedores: un compose de desarrollo y otro encima para producción
+
+Ticket infra-40. Detalle operativo en [`infra/README.es.md`](../infra/README.es.md).
+
+- **`docker compose up` desde la raíz levanta todo.** `docker-compose.yml` vive en la raíz porque el ticket lo pide literalmente: es la excepción a «nada de implementación en la raíz», junto a `docker-compose.prod.yml` y `.env.example`.
+- **Un solo contenedor para las dos interfaces** (lo pide el ticket), con `start.sh` vigilando a sus procesos. Si uno muere, el contenedor sale con error, para que se vea en `docker compose ps` y, en producción, se reinicie.
+- **El sitio web sigue siendo estático**, no Next.js como da por hecho el enunciado. Lo decidió Diego para no reescribir el hito 1: Tailwind en modo watch + `http-server` en el 3000.
+- **El navegador habla con la API a través del backoffice** (`/nexova-api` → `http://api:8000` con un `rewrite`). El navegador vive fuera de Docker y no resuelve los nombres de servicio. Así ningún servicio usa `localhost`, no hay CORS y en producción la API no tiene puerto público. Coste: Next guarda en memoria el cuerpo de la petición, con el límite subido a 200 MB, el de la API.
+- **El contexto de build de la API es `services/`**, como pide el ticket. `packages/shared/incident-analysis` entra como `additional_contexts`, en vez de abrir todo el repositorio al build.
+- **`requirements.txt` se genera desde `uv.lock`** (`uv export`). La fuente de verdad sigue siendo `pyproject.toml`; el ticket pide instalar con `uv pip install -r requirements.txt`.
+- **Cada servicio recibe solo sus variables:** `environment` con `${VAR}` en vez de `env_file`. Los secretos de la API no llegan al contenedor de interfaces, y las obligatorias fallan con un mensaje si faltan.
+- **Producción = compose base + `docker-compose.prod.yml`**, para que los dos entornos no se separen con el tiempo. El VPS tiene 1 GB y comparte servidor con OpenClaw: `next build` + `next start` en vez de `next dev`.
+- **Caddy, con HTTPS de Let's Encrypt sobre sslip.io**, es la única entrada en producción. El backoffice tiene login y datos de personas, y no puede viajar sin cifrar. Lo decidió Diego.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):
@@ -257,10 +272,11 @@ Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/
 
 ## Comandos por carpeta
 
-No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
+No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde su carpeta**. La excepción es Docker Compose, que se lanza desde la raíz.
 
 | Carpeta | Comandos |
 | --- | --- |
+| raíz | `docker compose up` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
 | `uis/website/` | `npm run dev` (http-server en :3000) · `npm run build:css` · `npm run watch:css` |
 | `uis/talent-lab/` | `npm run dev` · `npm run build` (compila la librería + el CSS) |
 | `uis/backoffice/` | `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` |
@@ -273,7 +289,9 @@ No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
 
 - **Entorno de desarrollo: Windows + PowerShell.** Los comandos de la documentación llevan su equivalente cuando difieren (`cp` → `Copy-Item`).
 - **`localhost` y `127.0.0.1` son orígenes distintos para el navegador**, aunque apunten a la misma máquina: la política del mismo origen compara el texto del host, no la IP. Next bloquea por defecto sus recursos de desarrollo desde un origen ajeno, así que entrando por `127.0.0.1` la página **no se hidrata y los componentes se quedan colgados en su estado de carga, sin ningún error visible** —la petición a la API ni siquiera llega a hacerse—. `uis/backoffice/next.config.ts` declara `allowedDevOrigins` para que ambas direcciones funcionen.
-- **Artefactos generados que no se editan a mano:** `uis/website/styles.css`, `uis/talent-lab/styles.css` y `dist/`, `packages/talent-core/dist/`, `.next/`.
+- **Docker en el PC de Diego: Docker Desktop con el motor Docker VMM, sin WSL** (WSL no se pudo instalar). El CLI está en `C:\Program Files\Docker\Docker\resources\bin`.
+- **Saltos de línea en contenedores:** con `core.autocrlf`, la copia de trabajo de Windows usa CRLF. [`.gitattributes`](../.gitattributes) fuerza LF en `*.sh` (con CRLF, `sh` falla dentro del contenedor) y en `uis/website/styles.css` (Tailwind lo reescribe con LF al arrancar el contenedor).
+- **Artefactos generados que no se editan a mano:** `services/api/requirements.txt` (desde `uv.lock`), `uis/website/styles.css`, `uis/talent-lab/styles.css` y `dist/`, `packages/talent-core/dist/`, `.next/`.
 - **`.env*` no se versiona** (salvo `.env.example`). Está en el `.gitignore`. En `services/api/.env` viven los tres secretos: el del JWT, la API key de Resend y la URL de Supabase con su contraseña.
 - **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel (*Restore*) sin perder datos. Pausado, la API no arranca.
 - **`uis/backoffice/AGENTS.md`** contiene un bloque entre marcadores `BEGIN/END:nextjs-agent-rules` que **regenera `next dev`**. Borrarlo solo lo hace reaparecer sucio en el diff; se commitea tal cual.
@@ -285,4 +303,4 @@ No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
 - Código, nombres de variables y carpetas en **inglés**. Comentarios, documentación, textos de interfaz y mensajes de commit en **español**.
 - Cada carpeta de primer nivel tiene su responsabilidad y su `README.md`. Se lee antes de escribir código ahí.
 - Cada aplicación, servicio o paquete nuevo va en su subcarpeta y lleva README propio.
-- Nada de archivos de implementación en la raíz del repositorio.
+- Nada de archivos de implementación en la raíz del repositorio, salvo los de Docker Compose (`docker-compose*.yml`, `.env.example`), que el ticket infra-40 exige en la raíz.
