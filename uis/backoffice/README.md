@@ -264,6 +264,7 @@ app/                         Rutas (App Router)
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
   SessionMenu.tsx            Quién ha entrado y «Cerrar sesión»
   LoginNotice.tsx            Avisos de /login según ?reason=
@@ -511,10 +512,11 @@ así que la fila sigue cumpliendo el filtro activo.
 
 **El token, en `localStorage`, y la guardia, en el navegador.** Lo pide el enunciado de AUTH-02,
 sin *middleware* de Next. El servidor no puede leer `localStorage`, así que ninguna página pide
-datos desde el servidor: `AuthGuard` no pinta la vista hasta saber que hay sesión, y la API exige
-el token en cada petición, que es el candado de verdad. El riesgo de `localStorage` es el XSS, y
-por eso aquí no se usa `dangerouslySetInnerHTML` y el token dura 30 minutos. El razonamiento
-completo está en [`techContext.md`](../../memory-bank/techContext.md).
+datos desde el servidor: `AuthGuard` oculta la vista si no hay sesión, `lib/api.ts` no deja salir
+peticiones sin ella y la API exige el token en cada una, que es el candado de verdad. El riesgo de
+`localStorage` es el XSS: por eso el token dura 30 minutos y `dangerouslySetInnerHTML` solo se usa
+en `InlineScript`, con un texto fijo del código, nunca con datos. El razonamiento completo está en
+[`techContext.md`](../../memory-bank/techContext.md).
 
 **Los formularios no navegan: navega la sesión.** Entrar guarda el token y cerrar sesión lo
 borra, nada más. Las guardias ven el cambio y deciden adónde ir. Así, cerrar sesión aquí, en otra

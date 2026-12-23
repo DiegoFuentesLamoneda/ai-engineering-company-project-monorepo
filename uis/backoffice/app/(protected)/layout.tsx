@@ -11,8 +11,10 @@ import { COMPANY } from "@/lib/company";
  * información interna.
  *
  * Todas las páginas de este grupo exigen sesión: AuthGuard envuelve el
- * contenido y, sin sesión, manda a /login. El layout sigue siendo un Server
- * Component; solo la guardia y el menú de sesión se ejecutan en el navegador.
+ * contenido y, sin sesión, lo oculta y manda a /login. Lo fijo (navegación,
+ * títulos, pie) viaja en el HTML y se ve sin esperar a React. El layout sigue
+ * siendo un Server Component; solo la guardia y el menú de sesión se ejecutan
+ * en el navegador.
  */
 export default function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (

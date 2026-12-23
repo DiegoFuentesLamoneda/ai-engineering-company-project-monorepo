@@ -127,6 +127,16 @@ export function hasValidSession(): boolean {
   return sessionTimeLeft() !== null;
 }
 
+/**
+ * Oculta el elemento que contiene al script si no hay sesión válida.
+ *
+ * Es hasValidSession() en versión de una línea, para ejecutarla antes del
+ * primer pintado, cuando este módulo todavía no se ha descargado (ver
+ * InlineScript y AuthGuard). Si cambia la regla de arriba, cambia aquí. Ante
+ * cualquier error (token mal formado, almacenamiento bloqueado), oculta.
+ */
+export const HIDE_WITHOUT_SESSION_SCRIPT = `(function(){var c=document.currentScript.parentElement,ok=false;try{var p=localStorage.getItem(${JSON.stringify(TOKEN_KEY)}).split(".");ok=p.length===3&&JSON.parse(atob(p[1].replace(/-/g,"+").replace(/_/g,"/"))).exp*1000>Date.now()}catch(e){}c.hidden=!ok})()`;
+
 function notifyChange(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(SESSION_EVENT));

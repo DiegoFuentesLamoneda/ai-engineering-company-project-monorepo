@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, fase 4; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
+_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, fase 5; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
 
 ## Entregado
 
@@ -116,7 +116,7 @@ Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`*
 | 2 — Análisis del código y [`AUDIT.md`](../AUDIT.md): 5 problemas en el backoffice (los principales, el contenido que espera a la hidratación y el salto al llegar los datos), 3 en la web y 3 casos de código repetido | ✅ |
 | 3 — Tres skills de rendimiento en [`.agents/skills/`](../.agents/skills/) pasadas por los dos frontends: confirman los dos problemas principales del backoffice y añaden la caché del HTML de la web. INP medido con [`interaction-audit.mjs`](../scripts/interaction-audit.mjs): 88 ms como mucho, nada que corregir | ✅ |
 | 4 — Correcciones en la web, una por commit: CSS incrustado en las páginas al publicarlas, en el VPS y en GitHub Pages (LCP móvil de la portada, de 915 a 766 ms) y caché por tipo de archivo en Caddy. Sin desplegar en el VPS | ✅ |
-| 5 — Correcciones y refactorización en el backoffice, una por commit | ⬜ |
+| 5 — Correcciones y refactorización en el backoffice, una por commit. Hecho: B1 (el contenido fijo se ve sin esperar a React; LCP móvil, de 3,25 a 0,76 s en el panel) | En curso |
 | 6 — Medición final (`audit/after/`), `REPORT.md`, PR y ficha en la biblioteca | ⬜ |
 
 ## Analizador de incidencias — entregado (#6)

@@ -59,6 +59,10 @@ Ordenados por su efecto en las métricas principales.
 
 > Los textos fijos del panel, incluidos los responsables de cada área, ya son legibles hoy sin iniciar sesión en el código fuente de la página. La corrección no lo cambia. Los datos de candidaturas e incidencias no están ahí: los pide el navegador a la API.
 
+**Resultado: aplicada.** El LCP en móvil baja de 3,25 a 0,76 s en el panel y de 3,56 a 0,76 s en incidencias (mediana de 3). El panel pasa de 93 a 100 en Performance. Las dos condiciones se cumplen: un [script en línea](./uis/backoffice/components/InlineScript.tsx) oculta el contenido antes del primer pintado si no hay sesión válida, y [`lib/api.ts`](./uis/backoffice/lib/api.ts) no deja salir ninguna petición sin ella. Comprobado en el navegador sin token, con uno caducado y con uno roto.
+
+Tiene un efecto secundario: incidencias en móvil baja de 91 a 82, con un CLS de 0,383. El salto de B2 ya existía, pero ahora ocurre con la página a la vista y por eso cuenta. Lo corrige B2.
+
 ### B2. La página salta al llegar los datos
 
 **Síntoma.** CLS de 0,149 en incidencias (escritorio), por encima del límite de 0,1. En el panel, 0,069 en escritorio y 0,029 en móvil.
