@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (contenedorización del monorepo y despliegue en el VPS, infra-40; antes, hito 5 aprobado y fusionado)._
+_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, fase 1; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
 
 ## Entregado
 
@@ -105,6 +105,19 @@ Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorizaci
 | 4 — [`docker-compose.yml`](../docker-compose.yml): red `nexova-net`, bind mounts y `uis` esperando a que `api` esté sana. Recarga en caliente comprobada en las tres apps (0–3 s), login por el proxy desde el navegador y subida de 30 MB (el proxy de Next cortaba en 10 MB: subido a 200 MB, como la API) | ✅ |
 | 5 — Producción en el VPS: destino `prod` de la imagen, [`docker-compose.prod.yml`](../docker-compose.prod.yml) y Caddy con HTTPS de Let's Encrypt sobre sslip.io. Docker instalado en el VPS (el swap de 2 GB ya existía) y OpenClaw intacto. https://46-101-176-226.sslip.io y https://backoffice.46-101-176-226.sslip.io | ✅ |
 | 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), ficha en la biblioteca y PR hacia `main`: [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16), abierta el 23/12/2026 | ✅ |
+
+## Auditoría de Rendimiento Frontend — en curso
+
+Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`** (PR #16 abierta). El enunciado lo pegó Diego el 23/12/2026: medir, analizar, corregir y volver a medir los dos frontends, sin reestructurar su arquitectura. Cómo se mide y las cifras, en [`audit/README.md`](../audit/README.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Medición inicial con Lighthouse en producción ([`audit/before/`](../audit/before/)) y script [`lighthouse-audit.mjs`](../scripts/lighthouse-audit.mjs). La web ya parte de 100 en las cuatro puntuaciones; el backoffice, de 91-100 en Performance y 96 en Accesibilidad | ✅ |
+| 2 — Análisis del código y `AUDIT.md`: causa raíz y casos de refactorización | ⬜ |
+| 3 — Skills de rendimiento sobre los dos frontends, con sus hallazgos registrados | ⬜ |
+| 4 — Correcciones en la web, una por commit | ⬜ |
+| 5 — Correcciones y refactorización en el backoffice, una por commit | ⬜ |
+| 6 — Medición final (`audit/after/`), `REPORT.md`, PR y ficha en la biblioteca | ⬜ |
 
 ## Analizador de incidencias — entregado (#6)
 

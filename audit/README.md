@@ -1,0 +1,50 @@
+# `audit/` — auditoría de rendimiento de los frontends
+
+Mediciones de Lighthouse de la web pública y del backoffice, antes y después de las correcciones.
+
+| Carpeta | Contenido |
+| --- | --- |
+| [`before/`](./before/) | Estado inicial, medido el 23/12/2026 antes de cambiar una sola línea de los frontends |
+| `after/` | Estado final, con las correcciones aplicadas (pendiente) |
+
+En cada una: una captura del informe por página y modo, y `scores.json` con las puntuaciones, las métricas y las auditorías que no llegan al 90 %.
+
+## Punto de partida
+
+| Página | Modo | Perf. | Acces. | B. prácticas | SEO | TTFB | LCP | TBT | CLS | Captura |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Web · `/` | móvil | 100 | 100 | 100 | 100 | 5 ms | 1.06 s | 0 ms | 0 | [ver](./before/website-home-mobile.png) |
+| Web · `/` | escritorio | 100 | 100 | 100 | 100 | 21 ms | 0.25 s | 0 ms | 0 | [ver](./before/website-home-desktop.png) |
+| Web · `/application.html` | móvil | 100 | 100 | 100 | 100 | 6 ms | 0.91 s | 0 ms | 0 | [ver](./before/website-application-mobile.png) |
+| Web · `/application.html` | escritorio | 100 | 100 | 100 | 100 | 5 ms | 0.25 s | 0 ms | 0 | [ver](./before/website-application-desktop.png) |
+| Backoffice · `/login` | móvil | 100 | 96 | 100 | 100 | 4 ms | 0.76 s | 11 ms | 0 | [ver](./before/backoffice-login-mobile.png) |
+| Backoffice · `/login` | escritorio | 100 | 96 | 100 | 100 | 7 ms | 0.21 s | 0 ms | 0 | [ver](./before/backoffice-login-desktop.png) |
+| Backoffice · `/` (panel) | móvil | 93 | 96 | 100 | 100 | 5 ms | 3.25 s | 8 ms | 0.029 | [ver](./before/backoffice-panel-mobile.png) |
+| Backoffice · `/` (panel) | escritorio | 99 | 96 | 100 | 100 | 2 ms | 0.72 s | 0 ms | 0.069 | [ver](./before/backoffice-panel-desktop.png) |
+| Backoffice · `/incidents` | móvil | 91 | 96 | 100 | 100 | 3 ms | 3.56 s | 10 ms | 0 | [ver](./before/backoffice-incidents-mobile.png) |
+| Backoffice · `/incidents` | escritorio | 94 | 96 | 100 | 100 | 2 ms | 0.74 s | 0 ms | 0.149 | [ver](./before/backoffice-incidents-desktop.png) |
+
+- **Cada fila es la mediana de 3 ejecuciones.** En el backoffice varían: `/incidents` en móvil dio 78, 91 y 91. Las tres puntuaciones están en `scores.json` (`performanceRuns`).
+- **INP no aparece** porque necesita interacciones reales. Lighthouse mide en su lugar el TBT, el tiempo que el hilo principal pasa bloqueado durante la carga.
+- **El TTFB es el del servidor local.** Contra el VPS, con `curl`, la web y `/login` responden en 130-160 ms.
+
+## Cómo se mide
+
+Siempre contra compilaciones de producción, con el mismo arranque que [`uis/start.sh`](../uis/start.sh) en modo `production`: `next build` y `next start` en el 3001, y `http-server -c3600` en el 3000. En el VPS, además, Caddy comprime las respuestas de la web; `http-server` en local no lo hace.
+
+- **API aislada:** la API corre con una copia de las incidencias y los proveedores, un Postgres temporal y una cuenta de prueba. No toca Supabase ni las cuentas reales. El panel sí lee las candidaturas del tracker de 4Geeks, un servicio externo.
+- **Lighthouse no es dependencia del monorepo.** Se instala en una carpeta aparte y se indica con `LH_DIR`.
+
+```bash
+# Una vez, fuera del repositorio
+npm install lighthouse@13.9.1 puppeteer-core@26.3.0
+
+# Con la API, la web (:3000) y el backoffice (:3001) ya arrancados
+LH_DIR=<esa carpeta> CHROME_PATH=<ruta de Chrome> \
+AUDIT_EMAIL=<cuenta de prueba> AUDIT_PASSWORD=<contraseña> \
+node scripts/lighthouse-audit.mjs audit/after
+```
+
+Un segundo argumento limita las páginas: `node scripts/lighthouse-audit.mjs <salida> backoffice-panel`.
+
+El backoffice se compila con `NEXT_PUBLIC_NEXOVA_API_URL=/nexova-api` y `NEXOVA_API_INTERNAL_URL=http://127.0.0.1:8000`, como en Docker. **En Windows, desde PowerShell:** Git Bash convierte `/nexova-api` en una ruta de disco, la aplicación no llega a la API y se mide una pantalla de error. El script se detiene si una vista protegida no recibe sus datos.
