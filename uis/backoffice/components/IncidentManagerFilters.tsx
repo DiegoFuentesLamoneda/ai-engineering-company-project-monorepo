@@ -61,6 +61,74 @@ const FILTROS: Filtro[] = [
   },
 ];
 
+interface CamposProps {
+  params: { get(clave: string): string | null; has(clave: string): boolean };
+  /** Sin estas dos funciones, los campos salen desactivados. */
+  onCambiar?: (clave: Clave, valor: string) => void;
+  onLimpiar?: () => void;
+}
+
+function CamposFiltros({ params, onCambiar, onLimpiar }: CamposProps) {
+  const hayFiltros = FILTROS.some((f) => params.has(f.clave));
+  const soloSla = params.get("category") === SLA_BREACH_CATEGORY;
+
+  return (
+    <div className="mb-6 flex flex-wrap items-end gap-3">
+      {FILTROS.map((filtro) => (
+        <div key={filtro.clave}>
+          <label htmlFor={`filtro-${filtro.clave}`} className={CLASE_ETIQUETA}>
+            {filtro.etiqueta}
+          </label>
+          <select
+            id={`filtro-${filtro.clave}`}
+            value={params.get(filtro.clave) ?? ""}
+            disabled={!onCambiar}
+            onChange={(evento) => onCambiar?.(filtro.clave, evento.target.value)}
+            className={CLASE_CAMPO}
+          >
+            <option value="">{filtro.todas}</option>
+            {filtro.valores.map((valor) => (
+              <option key={valor} value={valor}>
+                {filtro.textos[valor]}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+
+      {/* El briefing pide que las críticas se filtren sin buscarlas: un clic. */}
+      <button
+        type="button"
+        aria-pressed={soloSla}
+        disabled={!onCambiar}
+        onClick={() => onCambiar?.("category", soloSla ? "" : SLA_BREACH_CATEGORY)}
+        className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400 ${
+          soloSla
+            ? "border-red-500 bg-red-950 text-red-100"
+            : "border-marca-700 text-slate-200 hover:border-red-500 hover:text-white"
+        }`}
+      >
+        Solo incumplimientos de SLA
+      </button>
+
+      {hayFiltros && (
+        <button
+          type="button"
+          onClick={onLimpiar}
+          className="rounded-md px-3 py-2 text-sm font-medium text-acento-400 underline underline-offset-4 hover:text-acento-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
+        >
+          Limpiar filtros
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Los mismos campos, desactivados, mientras no se puede leer la URL. */
+export function IncidentFiltersFallback() {
+  return <CamposFiltros params={new URLSearchParams()} />;
+}
+
 /**
  * Filtros por estado, origen, sede y categoría. Viven en la URL:
  * "/incidents?branch=miami_office&status=open" responde a «¿qué tiene Miami
@@ -79,55 +147,11 @@ export default function IncidentManagerFilters() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
-  const hayFiltros = FILTROS.some((f) => searchParams.has(f.clave));
-  const soloSla = searchParams.get("category") === SLA_BREACH_CATEGORY;
-
   return (
-    <div className="mb-6 flex flex-wrap items-end gap-3">
-      {FILTROS.map((filtro) => (
-        <div key={filtro.clave}>
-          <label htmlFor={`filtro-${filtro.clave}`} className={CLASE_ETIQUETA}>
-            {filtro.etiqueta}
-          </label>
-          <select
-            id={`filtro-${filtro.clave}`}
-            value={searchParams.get(filtro.clave) ?? ""}
-            onChange={(evento) => actualizar(filtro.clave, evento.target.value)}
-            className={CLASE_CAMPO}
-          >
-            <option value="">{filtro.todas}</option>
-            {filtro.valores.map((valor) => (
-              <option key={valor} value={valor}>
-                {filtro.textos[valor]}
-              </option>
-            ))}
-          </select>
-        </div>
-      ))}
-
-      {/* El briefing pide que las críticas se filtren sin buscarlas: un clic. */}
-      <button
-        type="button"
-        aria-pressed={soloSla}
-        onClick={() => actualizar("category", soloSla ? "" : SLA_BREACH_CATEGORY)}
-        className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400 ${
-          soloSla
-            ? "border-red-500 bg-red-950 text-red-100"
-            : "border-marca-700 text-slate-200 hover:border-red-500 hover:text-white"
-        }`}
-      >
-        Solo incumplimientos de SLA
-      </button>
-
-      {hayFiltros && (
-        <button
-          type="button"
-          onClick={() => router.replace(pathname, { scroll: false })}
-          className="rounded-md px-3 py-2 text-sm font-medium text-acento-400 underline underline-offset-4 hover:text-acento-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Limpiar filtros
-        </button>
-      )}
-    </div>
+    <CamposFiltros
+      params={searchParams}
+      onCambiar={actualizar}
+      onLimpiar={() => router.replace(pathname, { scroll: false })}
+    />
   );
 }

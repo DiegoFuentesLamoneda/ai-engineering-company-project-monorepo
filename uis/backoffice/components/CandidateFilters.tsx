@@ -6,7 +6,7 @@ import { STAGE_LABELS, STAGE_VALUES, STATUS_LABELS, STATUS_VALUES } from "@/lib/
 
 const CLASE_CAMPO =
   "rounded-md border border-marca-700 bg-marca-900 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 export default function CandidateFilters() {

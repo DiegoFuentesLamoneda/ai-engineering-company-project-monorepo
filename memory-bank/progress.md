@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (contenedorización del monorepo y despliegue en el VPS, infra-40; antes, hito 5 aprobado y fusionado)._
+_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, cerrada y en revisión; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
 
 ## Entregado
 
@@ -20,6 +20,7 @@ _Última actualización: 23 de diciembre de 2026 (contenedorización del monorep
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13) · fusionada el 23/12/2026 |
 | 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
 | Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
+| Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -105,6 +106,19 @@ Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorizaci
 | 4 — [`docker-compose.yml`](../docker-compose.yml): red `nexova-net`, bind mounts y `uis` esperando a que `api` esté sana. Recarga en caliente comprobada en las tres apps (0–3 s), login por el proxy desde el navegador y subida de 30 MB (el proxy de Next cortaba en 10 MB: subido a 200 MB, como la API) | ✅ |
 | 5 — Producción en el VPS: destino `prod` de la imagen, [`docker-compose.prod.yml`](../docker-compose.prod.yml) y Caddy con HTTPS de Let's Encrypt sobre sslip.io. Docker instalado en el VPS (el swap de 2 GB ya existía) y OpenClaw intacto. https://46-101-176-226.sslip.io y https://backoffice.46-101-176-226.sslip.io | ✅ |
 | 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), ficha en la biblioteca y PR hacia `main`: [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16), abierta el 23/12/2026 | ✅ |
+
+## Auditoría de Rendimiento Frontend — en revisión (#17)
+
+Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`** (PR #16 abierta). El enunciado lo pegó Diego el 23/12/2026: medir, analizar, corregir y volver a medir los dos frontends, sin reestructurar su arquitectura. Cómo se mide y las cifras, en [`audit/README.md`](../audit/README.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Medición inicial con Lighthouse en producción ([`audit/before/`](../audit/before/)) y script [`lighthouse-audit.mjs`](../scripts/lighthouse-audit.mjs). La web ya parte de 100 en las cuatro puntuaciones; el backoffice, de 91-100 en Performance y 96 en Accesibilidad | ✅ |
+| 2 — Análisis del código y [`AUDIT.md`](../AUDIT.md): 5 problemas en el backoffice (los principales, el contenido que espera a la hidratación y el salto al llegar los datos), 3 en la web y 3 casos de código repetido | ✅ |
+| 3 — Tres skills de rendimiento en [`.agents/skills/`](../.agents/skills/) pasadas por los dos frontends: confirman los dos problemas principales del backoffice y añaden la caché del HTML de la web. INP medido con [`interaction-audit.mjs`](../scripts/interaction-audit.mjs): 88 ms como mucho, nada que corregir | ✅ |
+| 4 — Correcciones en la web, una por commit: CSS incrustado en las páginas al publicarlas, en el VPS y en GitHub Pages (LCP móvil de la portada, de 915 a 766 ms) y caché por tipo de archivo en Caddy. Desplegado en el VPS en la fase 6 | ✅ |
+| 5 — Correcciones y refactorización en el backoffice, una por commit: B1 (el contenido fijo se ve sin esperar a React; LCP móvil, de 3,25 a 0,76 s en el panel), B2 (la página no salta al llegar los datos; CLS de incidencias en escritorio, de 0,149 a 0,001), B3 (contraste de los textos secundarios; accesibilidad, de 96 a 100), B4 (la fuente monoespaciada solo se descarga donde se usa; 23 KB menos por vista), B5 (icono de Nexova en SVG; 25 KB menos por vista), R1 (la carga de datos de ocho hooks, en uno común: `useApiData`), R2 (el aviso de error con «Reintentar» de ocho componentes, en `LoadError`), R3 (la validación de los filtros de la URL, en `lib/filters.ts`). Las tres vistas medidas quedan en 100 en las cuatro puntuaciones, en móvil y en escritorio | ✅ |
+| 6 — Medición final ([`audit/after/`](../audit/after/)) y [`REPORT.md`](../REPORT.md). El backoffice queda en 100 en las cuatro puntuaciones. La web ya partía de 100: mejora el LCP en móvil (912 → 763 ms en la portada), y solo si el servidor comprime, como en el VPS. Desplegado en el VPS el 23/12/2026, que ahora sigue la rama `feature/performance-audit`; imagen anterior guardada allí como `nexova-uis:pre-auditoria`. Ficha en la biblioteca y PR hacia `feature/monorepo-containers`: [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17), abierta el 23/12/2026 | ✅ |
 
 ## Analizador de incidencias — entregado (#6)
 

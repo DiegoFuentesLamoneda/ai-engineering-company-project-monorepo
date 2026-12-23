@@ -69,6 +69,8 @@ El Play CDN descarga ~120 KB de compilador y genera el CSS **en el navegador** d
 
 El sitio es estático y debe funcionar al clonarlo, sin paso de build. El archivo es **generado**: se edita `src/input.css` y se recompila. Editarlo a mano se pierde en la siguiente compilación.
 
+Al publicar (imagen de producción y GitHub Pages), [`inline-css.mjs`](../uis/website/src/inline-css.mjs) lo incrusta en las páginas: ahorra una petición antes del primer pintado (LCP móvil de 912 a 763 ms en la portada, solo si el servidor comprime; sin compresión no mejora). Los HTML del repositorio conservan el `<link>` para no versionar 25 KB generados dentro de archivos que se editan a mano.
+
 ### Los colores de marca son tokens en `src/input.css`
 
 Es la forma que tiene Tailwind 4 de configurar el tema (ya no hay `tailwind.config.js`). Paleta `marca-*` y `acento-*`, fondo oscuro.
@@ -211,8 +213,10 @@ Decidido el 18–19/11/2026, con AUTH-03. Diego eligió Resend para el email de 
 Decidido el 18/11/2026, con AUTH-02. El enunciado fija dos cosas: el token va en `localStorage` y las rutas se protegen con una guardia en el cliente, sin *middleware* de Next.
 
 - **Por qué no una cookie `httpOnly`, que sería más segura.** El enunciado pide `localStorage`, y la API de AUTH-01 es JWT sin estado y sin cookies. Una cookie exigiría cambiar la API y el CORS. Queda anotado para cuando el backoffice salga de la red interna.
-- **El riesgo es el XSS: un script inyectado podría leer el token.** Se acota así: React escapa todo lo que pinta, el backoffice no usa `dangerouslySetInnerHTML` (no se añade sin revisar esto), y el token caduca a los 30 minutos.
-- **Por qué no *middleware*.** Además de que el enunciado lo excluye, el servidor no puede leer `localStorage`. Por eso el HTML que sale del servidor nunca lleva datos: [`AuthGuard`](../uis/backoffice/components/AuthGuard.tsx) no pinta la vista hasta saber que hay sesión. El candado de verdad sigue en la API: aunque alguien saltara la guardia, sin token recibe `401`.
+- **El riesgo es el XSS: un script inyectado podría leer el token.** Se acota así: React escapa todo lo que pinta, el backoffice solo usa `dangerouslySetInnerHTML` en `InlineScript`, con código fijo y nunca con datos (no se añade sin revisar esto), y el token caduca a los 30 minutos.
+- **Por qué no *middleware*.** Además de que el enunciado lo excluye, el servidor no puede leer `localStorage`. Por eso el HTML que sale del servidor nunca lleva datos: [`AuthGuard`](../uis/backoffice/components/AuthGuard.tsx) oculta la vista si no hay sesión. El candado de verdad sigue en la API: aunque alguien saltara la guardia, sin token recibe `401`.
+- **Lo fijo de cada vista viaja en el HTML y se ve antes de hidratar** (23/12/2026, auditoría de rendimiento). Hasta entonces la guardia pintaba «Comprobando la sesión…» en lugar de la página, y el LCP en móvil pasaba de 3 s. Ahora un script en línea ([`InlineScript`](../uis/backoffice/components/InlineScript.tsx)) oculta el contenido antes del primer pintado si no hay token válido. Como las vistas se montan antes de saber si hay sesión, `lib/api.ts` corta toda petición sin ella (`requiresSession`), también a la API del tracker. El script repite en una línea la regla de `hasValidSession()`: si cambia una, cambia la otra.
+- **Un panel que carga pinta su estructura completa**, con `PendingNumber` («–») donde irá cada cifra (23/12/2026). Una frase de «Cargando…» más baja que el resultado hace saltar lo que hay debajo.
 - **Una sola fuente de verdad para la sesión:** [`lib/session.ts`](../uis/backoffice/lib/session.ts), leída con `useSyncExternalStore`. La caducidad se lee del `exp` del JWT, sin llamar a la API, y la guardia programa un temporizador para cerrar la sesión cuando llegue. El evento `storage` del navegador cierra la sesión en todas las pestañas a la vez.
 - **La navegación sigue a la sesión, no al botón.** Los formularios solo guardan o borran el token, y las guardias deciden adónde ir. Cerrar sesión aquí, en otra pestaña o por un `401` acaba en el mismo sitio, por el mismo camino.
 - **Un `401` de la API propia cierra la sesión** en [`lib/api.ts`](../uis/backoffice/lib/api.ts), que es la única puerta a la API. Al volver a `/login` se explica por qué (`reason=ended`).
@@ -239,7 +243,7 @@ Decidido el 19–20/11/2026, con el gestor de incidencias centralizado.
 Decidido el 20/11/2026, con la auditoría de [`ERROR_HANDLING_AUDIT.md`](../docs/ERROR_HANDLING_AUDIT.md). Es la regla para todo lo que se construya a partir de ahora.
 
 - **Backoffice: todo `fetch` pasa por [`lib/api.ts`](../uis/backoffice/lib/api.ts).** Convierte cualquier fallo en un `ApiError` con un texto en español y sin el código HTTP. `status 0` significa red o configuración. Un cuerpo que no se puede leer también se convierte en `ApiError`, nunca en `SyntaxError`. Los componentes no escriben mensajes para códigos concretos salvo en los formularios, que traducen el `code` o el campo.
-- **Cada carga tiene tres estados y una salida.** Cargando, éxito y error, con texto legible. Cada error lleva «Reintentar» (los hooks devuelven `recargar`, que sube un contador `intento`) o un enlace para volver. Si un bloque falla y el resto de la página no depende de él, solo cae ese bloque, como el resumen de incidencias.
+- **Cada carga tiene tres estados y una salida.** Cargando, éxito y error, con texto legible. Cada error lleva «Reintentar» (los hooks devuelven `recargar`; desde el 23/12/2026 la carga, el error y el reintento viven en [`useApiData`](../uis/backoffice/hooks/useApiData.ts), y un listado nuevo parte de él; el aviso es [`LoadError`](../uis/backoffice/components/LoadError.tsx)) o un enlace para volver. Si un bloque falla y el resto de la página no depende de él, solo cae ese bloque, como el resumen de incidencias.
 - **Los datos de la API se leen con `?.` y un valor de reserva**: `?? []`, `?? 0` y `?? "—"`. A una etiqueta que falta se le pinta el valor tal cual, para no dejar el hueco.
 - **El `finally` de los formularios de acceso solo reactiva el botón si el envío ha fallado.** Si sale bien, se queda bloqueado hasta la redirección.
 - **Páginas de error de Next** (`error.tsx`, `global-error.tsx` y `not-found.tsx`): en español y sin `error.message`, que es texto técnico. Como referencia solo se enseña el `digest`.
@@ -259,6 +263,7 @@ Ticket infra-40. Detalle operativo en [`infra/README.es.md`](../infra/README.es.
 - **Cada servicio recibe solo sus variables:** `environment` con `${VAR}` en vez de `env_file`. Los secretos de la API no llegan al contenedor de interfaces, y las obligatorias fallan con un mensaje si faltan.
 - **Producción = compose base + `docker-compose.prod.yml`**, para que los dos entornos no se separen con el tiempo. El VPS tiene 1 GB y comparte servidor con OpenClaw: `next build` + `next start` en vez de `next dev`.
 - **Caddy, con HTTPS de Let's Encrypt sobre sslip.io**, es la única entrada en producción. El backoffice tiene login y datos de personas, y no puede viajar sin cifrar. Lo decidió Diego.
+- **La caché de la web la fija Caddy, por tipo de archivo:** `no-cache` en páginas y JavaScript, un día (más una semana de `stale-while-revalidate`) en imágenes. Los nombres no llevan versión, así que una caché larga en el JavaScript mezclaría versiones tras un despliegue.
 
 ### CI acotada por rutas
 

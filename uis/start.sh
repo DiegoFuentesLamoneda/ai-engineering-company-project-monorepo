@@ -30,7 +30,8 @@ TAILWIND=""
 
 if [ "$MODO" = "production" ]; then
   # --- producción ----------------------------------------------------------
-  # Una hora de caché para el sitio estático: ya no cambia sin un despliegue.
+  # http-server solo admite una caducidad para todo el sitio. La que llega al
+  # navegador la pone Caddy, por tipo de archivo (infra/caddy/Caddyfile).
   (cd website && exec http-server . -p 3000 -a 0.0.0.0 -c3600) &
   WEBSITE=$!
   (cd backoffice && exec npx next start --port 3001 --hostname 0.0.0.0) &

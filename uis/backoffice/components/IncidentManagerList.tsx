@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import IncidentStatusControl from "@/components/IncidentStatusControl";
+import LoadError from "@/components/LoadError";
 import { useIncidentFilters } from "@/hooks/useIncidentFilters";
 import { useIncidents } from "@/hooks/useIncidents";
 import { formatearFechaHora } from "@/lib/format";
@@ -19,6 +20,14 @@ interface Props {
   onEstadoCambiado?: () => void;
 }
 
+export function IncidentListLoading() {
+  return (
+    <p role="status" className="py-12 text-center text-sm text-slate-400">
+      Cargando incidencias…
+    </p>
+  );
+}
+
 export default function IncidentManagerList({ onEstadoCambiado }: Props) {
   const filtros = useIncidentFilters();
   const { incidents, isLoading, error, recargar, cambiarEstado } = useIncidents(filtros);
@@ -29,28 +38,10 @@ export default function IncidentManagerList({ onEstadoCambiado }: Props) {
     onEstadoCambiado?.();
   }
 
-  if (isLoading) {
-    return (
-      <p role="status" className="py-12 text-center text-sm text-slate-400">
-        Cargando incidencias…
-      </p>
-    );
-  }
+  if (isLoading) return <IncidentListLoading />;
 
   if (error) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se han podido cargar las incidencias</p>
-        <p className="mt-1">{error}</p>
-        <button
-          type="button"
-          onClick={recargar}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se han podido cargar las incidencias" detalle={error} onRetry={recargar} />;
   }
 
   if (incidents.length === 0) {

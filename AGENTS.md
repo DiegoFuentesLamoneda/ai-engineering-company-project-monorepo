@@ -79,6 +79,7 @@ En [`.agents/skills/`](./.agents/skills/). Procedimientos con objetivo único, i
 | --- | --- |
 | [`actualizar-banco-de-memoria`](./.agents/skills/actualizar-banco-de-memoria/SKILL.md) | Al cerrar cualquier trabajo, antes del commit final (paso 3 del flujo) |
 | [`verificar-etiquetas-de-dominio`](./.agents/skills/verificar-etiquetas-de-dominio/SKILL.md) | Al tocar cualquier interfaz que muestre datos de la API |
+| [`core-web-vitals`](./.agents/skills/core-web-vitals/SKILL.md) · [`performance`](./.agents/skills/performance/SKILL.md) · [`web-perf`](./.agents/skills/web-perf/SKILL.md) | Al auditar o corregir el rendimiento de un frontend. De terceros, en inglés |
 
 ---
 

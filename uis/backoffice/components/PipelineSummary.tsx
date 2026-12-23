@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import LoadError from "@/components/LoadError";
+import PendingNumber from "@/components/PendingNumber";
 import { useCandidates } from "@/hooks/useCandidates";
 import {
   STAGE_LABELS,
@@ -32,28 +34,8 @@ export default function PipelineSummary() {
     limit: TAMANO_MUESTRA,
   });
 
-  if (isLoading) {
-    return (
-      <p className="rounded-lg border border-marca-800 bg-marca-900 px-4 py-8 text-center text-sm text-slate-400">
-        Cargando el estado del proceso…
-      </p>
-    );
-  }
-
   if (error) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se ha podido cargar el estado del proceso</p>
-        <p className="mt-1">{error}</p>
-        <button
-          type="button"
-          onClick={recargar}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se ha podido cargar el estado del proceso" detalle={error} onRetry={recargar} />;
   }
 
   const esParcial = total > candidates.length;
@@ -62,6 +44,8 @@ export default function PipelineSummary() {
     ...STAGE_VALUES.map((etapa) => contarPor(candidates, "stage", etapa)),
   );
 
+  // Mientras carga se pinta lo mismo sin las cifras: así lo que hay debajo no
+  // salta cuando llegan.
   return (
     <div className="space-y-6">
       {/* Totales por estado */}
@@ -78,7 +62,7 @@ export default function PipelineSummary() {
               {STATUS_LABELS[estado]}
             </span>
             <p className="mt-3 text-3xl font-semibold tabular-nums text-white">
-              {contarPor(candidates, "status", estado)}
+              {isLoading ? <PendingNumber /> : contarPor(candidates, "status", estado)}
             </p>
           </Link>
         ))}
@@ -104,7 +88,7 @@ export default function PipelineSummary() {
                   />
                 </span>
                 <span className="w-8 shrink-0 text-right tabular-nums text-white">
-                  {cuenta}
+                  {isLoading ? <PendingNumber /> : cuenta}
                 </span>
               </li>
             );
@@ -112,8 +96,11 @@ export default function PipelineSummary() {
         </ul>
       </div>
 
-      <p className="text-xs text-slate-400">
-        {esParcial ? (
+      {/* En un móvil el texto definitivo puede ocupar dos líneas: se reservan. */}
+      <p role="status" className="min-h-8 text-xs text-slate-400 sm:min-h-4">
+        {isLoading ? (
+          <>Cargando el estado del proceso…</>
+        ) : esParcial ? (
           <>
             Desglose calculado sobre las {candidates.length} candidaturas más
             recientes de un total de {total}.

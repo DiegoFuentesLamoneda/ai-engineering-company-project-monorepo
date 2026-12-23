@@ -30,7 +30,7 @@ import type {
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
-import { clearToken, getToken, saveToken } from "@/lib/session";
+import { clearToken, getToken, hasValidSession, saveToken } from "@/lib/session";
 
 /**
  * El backoffice habla con dos APIs:
@@ -48,6 +48,11 @@ interface ApiTarget {
    * mandarle el token seria regalarselo a un tercero.
    */
   auth: boolean;
+  /**
+   * Si hace falta sesion para pedir algo. Tambien en la del tracker, aunque
+   * no reciba el token: sus candidaturas son datos de personas.
+   */
+  requiresSession: boolean;
 }
 
 // process.env.NEXT_PUBLIC_* se escribe literal: Next sustituye el texto
@@ -56,6 +61,7 @@ const TRACKER_API: ApiTarget = {
   baseUrl: process.env.NEXT_PUBLIC_API_URL,
   variable: "NEXT_PUBLIC_API_URL",
   auth: false,
+  requiresSession: true,
 };
 
 /** Rutas protegidas de la API propia: todas menos el login y el registro. */
@@ -63,6 +69,7 @@ const NEXOVA_API: ApiTarget = {
   baseUrl: process.env.NEXT_PUBLIC_NEXOVA_API_URL,
   variable: "NEXT_PUBLIC_NEXOVA_API_URL",
   auth: true,
+  requiresSession: true,
 };
 
 /**
@@ -70,7 +77,7 @@ const NEXOVA_API: ApiTarget = {
  * 401 aqui es "email o contraseña incorrectos", no "la sesion ha caducado",
  * y no debe cerrarla.
  */
-const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false };
+const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false, requiresSession: false };
 
 /** Mensaje de un 401 en una ruta protegida: se ha cerrado la sesion. */
 export const SESSION_EXPIRED_MESSAGE =
@@ -210,6 +217,15 @@ async function send(
       "El servicio no está disponible ahora mismo. Si sigue así, avisa al equipo de soporte.",
       0,
     );
+  }
+
+  // Sin sesion no sale ninguna peticion. AuthGuard monta las vistas antes de
+  // saber si la hay, para que el contenido fijo ya venga en el HTML, asi que
+  // sus efectos pueden llegar hasta aqui. Un token que ya no vale se borra,
+  // como con un 401; si no habia ninguno, no hay sesion que dar por terminada.
+  if (api.requiresSession && !hasValidSession()) {
+    if (getToken() !== null) clearToken();
+    throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
   }
 
   const headers = new Headers(options.headers);

@@ -12,6 +12,8 @@ This folder contains **helper scripts** for the monorepo: development automation
 | Script | What it does |
 | --- | --- |
 | [`analyze.py`](./analyze.py) | Analyses the support helpdesk CSV export: validates each ticket, prints the metrics to the console and, if confirmed, writes `results.csv` (one metric per row) in the folder it is run from |
+| [`lighthouse-audit.mjs`](./lighthouse-audit.mjs) | Measures the website and the backoffice with Lighthouse and saves scores and screenshots. Requirements and usage in [`audit/README.md`](../audit/README.md) (Spanish) |
+| [`interaction-audit.mjs`](./interaction-audit.mjs) | Measures how long the website and the backoffice take to respond to real clicks and key presses (INP). Same requirements |
 | [`seed_incidents.py`](./seed_incidents.py) | Loads the history in that same CSV into the incident manager (`origin: customer`, `branch: central`). Lists the rejected rows in the console and can be rerun without duplicating |
 | [`sync_contexts.py`](./sync_contexts.py) | Syncs `docs/contexts/` from the course syllabus |
 

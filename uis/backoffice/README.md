@@ -237,6 +237,7 @@ La app queda en `http://localhost:3000`.
 ```
 app/                         Rutas (App Router)
   layout.tsx                 Layout raíz: html, fuentes y fondo, común a todas las vistas
+  icon.svg                   Icono de la pestaña, el mismo que el de la web pública
   (auth)/                    Vistas sin sesión. El grupo no aparece en la URL
     layout.tsx               Tarjeta centrada con el logotipo y GuestGuard
     login/                   Entrar
@@ -264,6 +265,8 @@ app/                         Rutas (App Router)
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  PendingNumber.tsx          El «–» que guarda el sitio de una cifra mientras se pide
+  InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
   SessionMenu.tsx            Quién ha entrado y «Cerrar sesión»
   LoginNotice.tsx            Avisos de /login según ?reason=
@@ -274,6 +277,7 @@ components/
   ProfileForm.tsx            Formulario de Mi perfil
   ChangePasswordForm.tsx     Cambiar la contraseña con la actual
   FormField.tsx              Campo con etiqueta y error accesible, común a los formularios
+  LoadError.tsx              Aviso de carga fallida con «Reintentar», común a listados y formularios
   BrandLogo.tsx              Logotipo de Nexova, en línea
   PipelineSummary.tsx        Estado del proceso en vivo
   Candidate*.tsx             Interfaz del tracker
@@ -291,6 +295,7 @@ components/
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
+  useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
   useIncidentFilters.ts      Filtros del gestor leídos de la URL y validados
   useIncidents.ts            Lista del gestor: carga, reintento y cambio de estado optimista
@@ -310,6 +315,7 @@ lib/
   company.ts                 Datos de empresa tomados de CONTEXT.md
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
+  filters.ts                 Validación de los filtros que llegan en la URL
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
   inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
 types/auth.ts                Contrato de la API de cuentas y perfiles en TypeScript
@@ -511,10 +517,11 @@ así que la fila sigue cumpliendo el filtro activo.
 
 **El token, en `localStorage`, y la guardia, en el navegador.** Lo pide el enunciado de AUTH-02,
 sin *middleware* de Next. El servidor no puede leer `localStorage`, así que ninguna página pide
-datos desde el servidor: `AuthGuard` no pinta la vista hasta saber que hay sesión, y la API exige
-el token en cada petición, que es el candado de verdad. El riesgo de `localStorage` es el XSS, y
-por eso aquí no se usa `dangerouslySetInnerHTML` y el token dura 30 minutos. El razonamiento
-completo está en [`techContext.md`](../../memory-bank/techContext.md).
+datos desde el servidor: `AuthGuard` oculta la vista si no hay sesión, `lib/api.ts` no deja salir
+peticiones sin ella y la API exige el token en cada una, que es el candado de verdad. El riesgo de
+`localStorage` es el XSS: por eso el token dura 30 minutos y `dangerouslySetInnerHTML` solo se usa
+en `InlineScript`, con un texto fijo del código, nunca con datos. El razonamiento completo está en
+[`techContext.md`](../../memory-bank/techContext.md).
 
 **Los formularios no navegan: navega la sesión.** Entrar guarda el token y cerrar sesión lo
 borra, nada más. Las guardias ven el cambio y deciden adónde ir. Así, cerrar sesión aquí, en otra
