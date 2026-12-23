@@ -11,6 +11,7 @@ Esta carpeta contiene **scripts auxiliares** del monorepo: automatizaciones de d
 | --- | --- |
 | [`analyze.py`](./analyze.py) | Analiza la exportación CSV del helpdesk de soporte: valida cada ticket, imprime las métricas en consola y, si se confirma, escribe `results.csv` (una métrica por fila) en la carpeta desde la que se ejecuta |
 | [`lighthouse-audit.mjs`](./lighthouse-audit.mjs) | Mide con Lighthouse la web y el backoffice, y guarda puntuaciones y capturas. Requisitos y uso en [`audit/README.md`](../audit/README.md) |
+| [`interaction-audit.mjs`](./interaction-audit.mjs) | Mide cuánto tardan la web y el backoffice en responder a clics y pulsaciones reales (INP). Mismos requisitos |
 | [`seed_incidents.py`](./seed_incidents.py) | Carga en el gestor de incidencias el histórico de ese mismo CSV (`origin: customer`, `branch: central`). Lista en consola las filas rechazadas y se puede repetir sin duplicar |
 | [`sync_contexts.py`](./sync_contexts.py) | Sincroniza `docs/contexts/` desde el syllabus del curso |
 

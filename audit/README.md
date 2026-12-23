@@ -7,7 +7,7 @@ Mediciones de Lighthouse de la web pública y del backoffice, antes y después d
 | [`before/`](./before/) | Estado inicial, medido el 23/12/2026 antes de cambiar una sola línea de los frontends |
 | `after/` | Estado final, con las correcciones aplicadas (pendiente) |
 
-En cada una: una captura del informe por página y modo, y `scores.json` con las puntuaciones, las métricas y las auditorías que no llegan al 90 %.
+En cada una: una captura del informe por página y modo, y `scores.json` con las puntuaciones, las métricas y las auditorías que no llegan al 90 %. En `before/`, además, `interactions.json` con la respuesta a clics y pulsaciones.
 
 ## Punto de partida
 
@@ -25,7 +25,7 @@ En cada una: una captura del informe por página y modo, y `scores.json` con las
 | Backoffice · `/incidents` | escritorio | 94 | 96 | 100 | 100 | 2 ms | 0.74 s | 0 ms | 0.149 | [ver](./before/backoffice-incidents-desktop.png) |
 
 - **Cada fila es la mediana de 3 ejecuciones.** En el backoffice varían: `/incidents` en móvil dio 78, 91 y 91. Las tres puntuaciones están en `scores.json` (`performanceRuns`).
-- **INP no aparece** porque necesita interacciones reales. Lighthouse mide en su lugar el TBT, el tiempo que el hilo principal pasa bloqueado durante la carga.
+- **INP no aparece** porque necesita interacciones reales. Lighthouse mide en su lugar el TBT, el tiempo que el hilo principal pasa bloqueado durante la carga. Las interacciones se miden aparte: ninguna pasa de 88 ms de mediana ([detalle](../AUDIT.md#respuesta-a-las-interacciones-inp)).
 - **El TTFB es el del servidor local.** Contra el VPS, con `curl`, la web y `/login` responden en 130-160 ms.
 
 ## Cómo se mide
@@ -46,5 +46,7 @@ node scripts/lighthouse-audit.mjs audit/after
 ```
 
 Un segundo argumento limita las páginas: `node scripts/lighthouse-audit.mjs <salida> backoffice-panel`.
+
+Las interacciones se miden con las mismas variables: `node scripts/interaction-audit.mjs audit/after/interactions.json`. No envía ni modifica datos.
 
 El backoffice se compila con `NEXT_PUBLIC_NEXOVA_API_URL=/nexova-api` y `NEXOVA_API_INTERNAL_URL=http://127.0.0.1:8000`, como en Docker. **En Windows, desde PowerShell:** Git Bash convierte `/nexova-api` en una ruta de disco, la aplicación no llega a la API y se mide una pantalla de error. El script se detiene si una vista protegida no recibe sus datos.

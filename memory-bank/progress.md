@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, fase 2; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
+_Última actualización: 23 de diciembre de 2026 (auditoría de rendimiento, fase 3; antes, contenedorización del monorepo y despliegue en el VPS, infra-40)._
 
 ## Entregado
 
@@ -114,7 +114,7 @@ Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`*
 | --- | --- |
 | 1 — Medición inicial con Lighthouse en producción ([`audit/before/`](../audit/before/)) y script [`lighthouse-audit.mjs`](../scripts/lighthouse-audit.mjs). La web ya parte de 100 en las cuatro puntuaciones; el backoffice, de 91-100 en Performance y 96 en Accesibilidad | ✅ |
 | 2 — Análisis del código y [`AUDIT.md`](../AUDIT.md): 5 problemas en el backoffice (los principales, el contenido que espera a la hidratación y el salto al llegar los datos), 3 en la web y 3 casos de código repetido | ✅ |
-| 3 — Skills de rendimiento sobre los dos frontends, con sus hallazgos registrados | ⬜ |
+| 3 — Tres skills de rendimiento en [`.agents/skills/`](../.agents/skills/) pasadas por los dos frontends: confirman los dos problemas principales del backoffice y añaden la caché del HTML de la web. INP medido con [`interaction-audit.mjs`](../scripts/interaction-audit.mjs): 88 ms como mucho, nada que corregir | ✅ |
 | 4 — Correcciones en la web, una por commit | ⬜ |
 | 5 — Correcciones y refactorización en el backoffice, una por commit | ⬜ |
 | 6 — Medición final (`audit/after/`), `REPORT.md`, PR y ficha en la biblioteca | ⬜ |

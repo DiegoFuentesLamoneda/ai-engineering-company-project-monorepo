@@ -37,7 +37,7 @@ Ordenados por su efecto en las métricas principales.
 | B4 | Backoffice | Se precarga una fuente que casi no se usa | Carga inicial | Media |
 | B5 | Backoffice | El icono es el de la plantilla de Next.js y pesa 26 KB | Carga inicial | Baja |
 | W1 | Web | La hoja de estilos bloquea el primer pintado | FCP, LCP | Media |
-| W2 | Web | Los archivos estáticos caducan en una hora | Visitas repetidas | Baja |
+| W2 | Web | La caché trata igual el HTML y los archivos estáticos | Despliegues y visitas repetidas | Media |
 | W3 | Web | `validation.js` se sirve sin minificar | Peso | Baja |
 
 ### B1. El contenido espera a la hidratación
@@ -111,11 +111,16 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 **Corrección propuesta.** Medir si compensa incluir el CSS en el propio HTML. Elimina una petición, pero ese CSS deja de guardarse en caché entre páginas. Solo se aplica si la medición lo justifica.
 
-### W2. Los archivos estáticos caducan en una hora
+### W2. La caché trata igual el HTML y los archivos estáticos
 
-**Causa.** [`start.sh`](./uis/start.sh#L34) sirve toda la web con `-c3600`. No se puede alargar sin más: los nombres de archivo no llevan versión, y tras un despliegue habría visitas con el CSS antiguo.
+**Síntoma.** En el VPS, tanto la portada como `styles.css` responden con `Cache-Control: max-age=3600`.
 
-**Corrección propuesta.** Caché larga solo para las imágenes, o versionar las URL. Afecta a visitas repetidas, no a la primera carga.
+**Causa.** [`start.sh`](./uis/start.sh#L34) sirve toda la web con `-c3600`, un único valor para todo. Falla en los dos sentidos:
+
+- **HTML:** es demasiado. Tras un despliegue, quien ya visitó la web puede ver la página antigua hasta una hora.
+- **CSS, JavaScript e imágenes:** es poco. Quien vuelve al día siguiente tiene que revalidarlos todos.
+
+**Corrección propuesta.** `no-cache` en el HTML, que obliga a preguntar al servidor si ha cambiado. En el resto, un día de caché y una semana más sirviendo la copia mientras se actualiza (`stale-while-revalidate`). Los nombres de archivo no llevan versión, así que durante ese tiempo puede verse un CSS antiguo con un HTML nuevo; versionar las URL lo evitaría. No cambia la nota de la primera carga.
 
 ### W3. `validation.js` se sirve sin minificar
 
@@ -191,12 +196,66 @@ Quedan fuera los avisos con otro diseño: el de una línea de `IncidentSummaryPa
 
 **Por qué es candidato.** Es la misma regla: aceptar un valor de la URL solo si está en la lista permitida. La abstracción ya existe; basta con moverla a `lib/` y usarla en los tres. Ahorra poco código, así que va detrás de R1 y R2.
 
-## 4. Plan de correcciones
+## 4. Revisión con las skills de rendimiento
+
+Tres skills instaladas en [`.agents/skills/`](./.agents/skills/) y aplicadas a los dos frontends sobre el código, los informes de Lighthouse de la medición inicial y las cabeceras del VPS: [`core-web-vitals`](./.agents/skills/core-web-vitals/SKILL.md), [`performance`](./.agents/skills/performance/SKILL.md) y [`web-perf`](./.agents/skills/web-perf/SKILL.md).
+
+Las skills no etiquetan sus puntos como obligatorios u opcionales. El criterio aquí es:
+
+- **Requerida:** incumple un punto de la skill y hay una medición o una cabecera que lo prueba.
+- **Sugerencia:** la skill lo recomienda, pero no hay un fallo medido detrás.
+
+### Correcciones requeridas
+
+| Hallazgo | Skill y criterio | Prueba | Corrección |
+| --- | --- | --- | --- |
+| El elemento del LCP no se pinta hasta que se ejecuta el JavaScript | `core-web-vitals`: «LCP element in initial HTML (not JS-rendered)» | LCP de 3,25 y 3,56 s en móvil | B1 |
+| Contenido que llega tarde sin espacio reservado | `core-web-vitals`, referencia de CLS | CLS de 0,149 en incidencias | B2 |
+| El HTML se guarda una hora en caché | `performance`: `no-cache, must-revalidate` para HTML | Cabecera del VPS | W2 (**nuevo**) |
+| Los estáticos sin versión caducan en una hora | `performance`: `max-age=86400, stale-while-revalidate=604800` | Cabecera del VPS | W2 |
+
+### Sugerencias
+
+| Sugerencia | Skill | Decisión |
+| --- | --- | --- |
+| Precargar solo las fuentes críticas | `performance` | Se aplica (B4) |
+| Incluir el CSS crítico en el HTML | `core-web-vitals`, `performance` | Se mide antes de decidir (W1): ahorro estimado de 110 ms |
+| Preparar la página siguiente con Speculation Rules (de la portada al formulario) | `core-web-vitals`, `performance` | No se aplica: el formulario ya tiene un LCP de 0,91 s en móvil |
+| Virtualizar las listas largas (la tabla de incidencias tiene 100 filas y la página, 1.682 elementos) | `performance` | No se aplica: la interacción más lenta es de 88 ms |
+| Medir con usuarios reales | `performance` | Fuera de alcance: recoger datos de visitas es una decisión de producto |
+
+B3 (contraste) y B5 (icono) no salen de las skills: vienen de Lighthouse y del análisis del código.
+
+### Respuesta a las interacciones (INP)
+
+Lighthouse no interactúa con la página, así que no mide el INP. Se ha medido aparte con [`interaction-audit.mjs`](./scripts/interaction-audit.mjs): clics y pulsaciones reales con la CPU cuatro veces más lenta. Mediana de 3; el límite es 200 ms.
+
+| Página | Interacción | Duración | Las 3 pasadas |
+| --- | --- | --- | --- |
+| Web · `/` (móvil) | Abrir el menú | 40 ms | 40, 40, 48 |
+| Web · `/application.html` | Escribir el nombre | 32 ms | 24, 32, 32 |
+| Web · `/application.html` | Enviar el formulario incompleto | 48 ms | 48, 40, 64 |
+| Backoffice · `/incidents` | Filtrar por sede | **88 ms** | 72, 88, 88 |
+| Backoffice · `/incidents` | Limpiar filtros | 64 ms | 56, 64, 64 |
+| Backoffice · `/incidents` | Solo incumplimientos de SLA | 64 ms | 80, 64, 64 |
+| Backoffice · `/candidates` | Escribir en el buscador | 32 ms | 40, 32, 32 |
+| Backoffice · `/candidates` | Filtrar por estado | 48 ms | 48, 16, 48 |
+
+**No hay problema de INP que corregir.** Es una medición de laboratorio con ocho interacciones; el INP oficial se calcula con visitas reales, y no hay datos de ellas.
+
+### Revisado sin hallazgos
+
+- **Peso:** unos 50 KB por página en la web. En el backoffice, 174-197 KB de JavaScript, 53 KB de fuentes y 7,7 KB de CSS. Todo dentro del presupuesto de la skill `performance`.
+- **Servidor:** el VPS responde por debajo de 800 ms y comprime las dos aplicaciones.
+- **JavaScript heredado (14 KB) y sin usar (26 KB) en el backoffice:** es del núcleo de Next.js y React, no del proyecto.
+- **Animaciones y tareas largas:** solo hay transiciones de color, y una única tarea de 58 ms al cargar el panel.
+
+## 5. Plan de correcciones
 
 Un problema por commit, volviendo a medir la misma página después de cada uno.
 
-1. **Web:** W1 y W2, según lo que digan las mediciones.
+1. **Web:** W2, y W1 solo si la medición lo justifica.
 2. **Backoffice, métricas:** B1, B2, B3, B4 y B5.
 3. **Backoffice, refactorización:** R1 y R2; R3 si no complica la revisión.
 
-Los hallazgos de las skills de rendimiento se añadirán a este documento antes de empezar a corregir. Los resultados irán en `REPORT.md`.
+Los resultados irán en `REPORT.md`.
