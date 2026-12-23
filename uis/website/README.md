@@ -57,7 +57,7 @@ Lighthouse 12, ambas páginas:
 | Buenas prácticas | 100          | 100                |
 | SEO              | 100          | 100                |
 
-FCP 0,9 s · LCP 1,2 s · TBT 0 ms · CLS 0. Página completa: 44 KB.
+FCP 0,9 s · LCP 1,2 s · TBT 0 ms · CLS 0. Página completa: 44 KB. La medición más reciente, con la comparativa de la auditoría de rendimiento, está en [`REPORT.md`](../../REPORT.md).
 
 > El diagnóstico *"Page prevented back/forward cache restoration"* aparece solo en local: lo causa la cabecera `no-store` que envía `http-server` con `-c-1` para desactivar la caché durante el desarrollo. No puntúa y no se da en producción.
 

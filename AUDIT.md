@@ -280,4 +280,4 @@ Un problema por commit, volviendo a medir la misma página después de cada uno.
 2. **Backoffice, métricas:** B1, B2, B3, B4 y B5.
 3. **Backoffice, refactorización:** R1 y R2; R3 si no complica la revisión.
 
-Los resultados irán en `REPORT.md`.
+Los resultados, con la comparativa antes/después, están en [`REPORT.md`](./REPORT.md).
