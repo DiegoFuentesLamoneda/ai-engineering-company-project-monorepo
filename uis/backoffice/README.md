@@ -294,6 +294,7 @@ components/
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
+  useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
   useIncidentFilters.ts      Filtros del gestor leídos de la URL y validados
   useIncidents.ts            Lista del gestor: carga, reintento y cambio de estado optimista

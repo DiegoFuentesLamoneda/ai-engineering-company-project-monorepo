@@ -182,6 +182,8 @@ export function useSuppliers(filters: SupplierFilters): EstadoProveedores {
 
 Cada hook conserva su nombre y lo que devuelve, así que los componentes no cambian. `useAssetStock` se queda fuera: no pide nada sin un activo elegido y mantiene el dato anterior si falla. Incluirlo obligaría a añadir opciones que solo usaría él.
 
+**Resultado: aplicada.** Los ocho hooks pasan de 515 líneas a 234 y lo común queda en las 70 de [`useApiData`](./uis/backoffice/hooks/useApiData.ts). Ningún componente cambia. Comprobado en el navegador: error y «Reintentar» en cada listado, una respuesta lenta que llega con el filtro ya cambiado, el cambio optimista que se deshace si la API lo rechaza y el refresco de una sola fila sin volver a pedir la lista. Las tres vistas medidas siguen en 100: es una mejora de mantenimiento, no de velocidad.
+
 ### R2. Aviso de error con «Reintentar» → componente `LoadError`
 
 **Dónde aparece.** El mismo bloque, con las mismas clases, está en ocho componentes: [`AssetList`](./uis/backoffice/components/AssetList.tsx#L21), [`CandidateList`](./uis/backoffice/components/CandidateList.tsx#L28), [`IncidentManagerList`](./uis/backoffice/components/IncidentManagerList.tsx#L42), [`InventoryFormParts`](./uis/backoffice/components/InventoryFormParts.tsx#L122), [`InventoryOrderList`](./uis/backoffice/components/InventoryOrderList.tsx#L47), [`PipelineSummary`](./uis/backoffice/components/PipelineSummary.tsx#L45), [`ProfileForm`](./uis/backoffice/components/ProfileForm.tsx#L163) y [`SupplierList`](./uis/backoffice/components/SupplierList.tsx#L27).

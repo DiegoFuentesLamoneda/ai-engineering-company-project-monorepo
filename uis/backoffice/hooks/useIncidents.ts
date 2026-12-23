@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, getIncidents, updateIncidentStatus } from "@/lib/api";
+import { useCallback } from "react";
+import { useApiData } from "@/hooks/useApiData";
+import { getIncidents, updateIncidentStatus } from "@/lib/api";
 import type {
   Incident,
   IncidentFilters,
@@ -21,51 +22,14 @@ interface EstadoIncidencias {
   cambiarEstado: (incident: Incident, destino: IncidentManagerStatus) => Promise<void>;
 }
 
-/** Las incidencias que cumplen los filtros: cargando, error, datos y cancelación. */
+/** Las incidencias que cumplen los filtros, y el cambio de estado de una de ellas. */
 export function useIncidents(filters: IncidentFilters): EstadoIncidencias {
-  const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // Cada «Reintentar» suma uno y vuelve a lanzar el efecto con los mismos filtros.
-  const [intento, setIntento] = useState(0);
-
-  // Clave estable: el efecto solo se repite si cambia el contenido del filtro.
-  const claveFiltros = JSON.stringify(filters);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    async function cargar() {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const respuesta = await getIncidents(JSON.parse(claveFiltros));
-        if (cancelado) return;
-        setIncidents(respuesta ?? []);
-      } catch (e) {
-        if (cancelado) return;
-        setError(e instanceof ApiError ? e.message : "Error inesperado.");
-        setIncidents([]);
-      } finally {
-        if (!cancelado) setIsLoading(false);
-      }
-    }
-
-    cargar();
-
-    return () => {
-      // Descarta la respuesta si mientras tanto han cambiado los filtros.
-      cancelado = true;
-    };
-  }, [claveFiltros, intento]);
-
-  const recargar = useCallback(() => setIntento((n) => n + 1), []);
+  const { data, setData, isLoading, error, recargar } = useApiData(getIncidents, filters);
 
   const cambiarEstado = useCallback(
     async (incident: Incident, destino: IncidentManagerStatus) => {
       const sustituir = (nueva: Incident) =>
-        setIncidents((anteriores) => anteriores.map((i) => (i.id === nueva.id ? nueva : i)));
+        setData((filas) => filas?.map((i) => (i.id === nueva.id ? nueva : i)) ?? null);
 
       // Optimista: la fila cambia ya, sin esperar a la red.
       sustituir({ ...incident, status: destino });
@@ -78,8 +42,8 @@ export function useIncidents(filters: IncidentFilters): EstadoIncidencias {
         throw e;
       }
     },
-    [],
+    [setData],
   );
 
-  return { incidents, isLoading, error, recargar, cambiarEstado };
+  return { incidents: data ?? [], isLoading, error, recargar, cambiarEstado };
 }
