@@ -277,6 +277,7 @@ components/
   ProfileForm.tsx            Formulario de Mi perfil
   ChangePasswordForm.tsx     Cambiar la contraseña con la actual
   FormField.tsx              Campo con etiqueta y error accesible, común a los formularios
+  LoadError.tsx              Aviso de carga fallida con «Reintentar», común a listados y formularios
   BrandLogo.tsx              Logotipo de Nexova, en línea
   PipelineSummary.tsx        Estado del proceso en vivo
   Candidate*.tsx             Interfaz del tracker

@@ -208,6 +208,8 @@ if (error) {
 
 Quedan fuera los avisos con otro diseño: el de una línea de `IncidentSummaryPanel`, los compactos de `CandidateNotes` y `AssetExitFields`, y las páginas de error de `app/`.
 
+**Resultado: aplicada.** Los ocho bloques son ahora [`LoadError`](./uis/backoffice/components/LoadError.tsx): los ocho componentes pierden 88 líneas y el nuevo tiene 25. El aviso se ve igual y dice lo mismo. Comprobado en las nueve pantallas que lo muestran: sale con su título, «Reintentar» vuelve a pedir los datos y, si la API responde, la pantalla se recupera. Las tres vistas medidas siguen en 100.
+
 ### R3. Validación de filtros de la URL → función `valorPermitido`
 
 **Dónde aparece.** En [`useIncidentFilters`](./uis/backoffice/hooks/useIncidentFilters.ts#L13), como función `valido`, y escrita a mano dos veces en [`useCandidateFilters`](./uis/backoffice/hooks/useCandidateFilters.ts#L25) y otras dos en [`useSupplierFilters`](./uis/backoffice/hooks/useSupplierFilters.ts#L19).

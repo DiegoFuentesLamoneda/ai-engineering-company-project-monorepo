@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/LoadError";
 import SupplierRateEditor from "@/components/SupplierRateEditor";
 import SupplierStatusToggle from "@/components/SupplierStatusToggle";
 import { useSupplierFilters } from "@/hooks/useSupplierFilters";
@@ -23,19 +24,7 @@ export default function SupplierList() {
   }
 
   if (error) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se han podido cargar los proveedores</p>
-        <p className="mt-1">{error}</p>
-        <button
-          type="button"
-          onClick={recargar}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se han podido cargar los proveedores" detalle={error} onRetry={recargar} />;
   }
 
   if (suppliers.length === 0) {
