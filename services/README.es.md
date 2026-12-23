@@ -12,3 +12,5 @@ Cada subcarpeta dentro de `services/` debe corresponder a **un servicio concreto
 | Servicio | Qué es | Tecnología |
 | --- | --- | --- |
 | [`api/`](./api/) | Backend de Nexova: monolito modular por dominios. Autenticación, incidencias, proveedores e inventario. Usa dos bases de datos a la vez: TinyDB y Postgres en Supabase | Python, FastAPI, TinyDB, SQLModel |
+
+[`Dockerfile`](./Dockerfile) construye la imagen de la API para `docker compose` (ver [`infra/README.es.md`](../infra/README.es.md)). Su contexto de build es esta carpeta; el paquete compartido `packages/shared/incident-analysis` entra como contexto adicional.

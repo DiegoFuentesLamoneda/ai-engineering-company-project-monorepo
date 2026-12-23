@@ -32,6 +32,8 @@ uv run python ../../scripts/seed_incidents.py   # carga en el gestor el históri
 uv run --env-file .env seed-inventory <email>   # carga en Supabase los activos y órdenes del ticket NXV-0201
 ```
 
+**Con Docker**, desde la raíz del repositorio: `docker compose up` arranca la API en http://localhost:8000 con `--reload`, junto a las interfaces, leyendo el `.env` de la raíz. Detalle en [`infra/README.es.md`](../../infra/README.es.md). Dentro del contenedor, los comandos de abajo se lanzan como módulos: `docker compose exec api python -m app.seed`, por ejemplo.
+
 `uv run seed` ([`app/seed.py`](./app/seed.py)) mete en la base de datos de TinyDB los 15 proveedores del [BRIEFING del directorio](../../docs/contexts/proyectos/supplier-directory.es.md). Se puede repetir sin miedo: salta los que ya están (por nombre) y dice cuántos ha insertado, cuántos ha saltado y cuántos hay en total. La base de datos es un fichero JSON en `storage/suppliers.json`. No se versiona: cada entorno crea la suya.
 
 `uv run create-admin` ([`app/create_admin.py`](./app/create_admin.py)) pide un email. Si es nuevo, pide la contraseña dos veces sin mostrarla y crea una cuenta `admin` con su perfil vacío. Si el email ya tiene cuenta, la asciende a `admin` sin tocar su contraseña. Hace falta porque `POST /users` crea siempre cuentas `user` y solo un admin puede cambiar roles: sin el comando, el primer admin no podría existir. Aplica las mismas reglas que el alta por la API (email válido, contraseña de 8 caracteres a 72 bytes).
@@ -54,6 +56,14 @@ Los comandos terminan igual cuando algo falla: un mensaje en `stderr` y código 
 Se declaran en [`pyproject.toml`](./pyproject.toml) y sus versiones exactas, incluidas las indirectas, quedan fijadas en [`uv.lock`](./uv.lock). Los dos se versionan: así todo el equipo instala exactamente lo mismo. Para añadir una, `uv add <paquete>`, que actualiza ambos. Añadir una dependencia es una decisión de arquitectura y se consulta antes (ver [`AGENTS.md`](../../AGENTS.md) §7).
 
 El paquete compartido [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/) se instala en modo editable (`[tool.uv.sources]`): un cambio en él se ve en la API sin reinstalar.
+
+[`requirements.txt`](./requirements.txt) es lo que instala la imagen de Docker (`uv pip install -r requirements.txt`). **No se edita a mano**: se genera desde `uv.lock`, y se regenera cada vez que cambia una dependencia:
+
+```powershell
+uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
+```
+
+Lleva las versiones exactas del lockfile, así que la imagen instala lo mismo con lo que pasan las pruebas.
 
 ## Configuración
 
