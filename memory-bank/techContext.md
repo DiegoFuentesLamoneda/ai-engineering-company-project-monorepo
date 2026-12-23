@@ -245,6 +245,17 @@ Decidido el 20/11/2026, con la auditoría de [`ERROR_HANDLING_AUDIT.md`](../docs
 - **API:** el `422` sin `input` (no devuelve lo que envió el usuario); el `503` cuando falla el almacenamiento; el `500`, en JSON. Cualquier fallo de un servicio externo, incluido un corte a mitad de respuesta, se traduce a un error propio, como el `EmailDeliveryError` de Resend, y en el log solo van su código y su tipo. Nunca salen trazas, valores de configuración ni secretos.
 - **Scripts:** `try/except` alrededor de cada lectura, escritura y apertura de base de datos. El mensaje va a `stderr` y el script sale con `sys.exit(1)`. Ctrl+C sale limpio. Un script que procesa varias cosas cuenta los fallos y sale con `1` si hubo alguno.
 
+### Serialización: lo que se guarda nunca es lo que se devuelve
+
+Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serialization-audit.md`](../docs/serialization-audit.md)).
+
+- **Un modelo de almacenamiento no puede ser `response_model`.** `User`, `Profile`, `Supplier` e `Incident` solo se guardan. Si se devolvieran, un campo interno añadido mañana saldría por la API sin que nadie lo decidiera.
+- **Listado y detalle son schemas distintos** (`…ListItem` y `…Read`) cuando la fila enseña menos que el detalle. Los campos los decide lo que lee el backoffice.
+- **Las rutas públicas no devuelven datos personales.** El registro responde solo con el `id`; el email propio, en `GET /auth/me`.
+- **Las órdenes de inventario llevan `asset_name` y `asset_sku`, no un objeto `asset`.** `asset_id` es un nombre literal del ticket; con el objeto anidado, el mismo ID viajaba dos veces.
+- **`response_model` explícito en todas las rutas**, también `None` donde no hay JSON. Lo vigila `services/api/tests/test_serialization.py`.
+- **Los tipos de `uis/backoffice/types/` cambian en el mismo commit** que el schema al que describen.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):

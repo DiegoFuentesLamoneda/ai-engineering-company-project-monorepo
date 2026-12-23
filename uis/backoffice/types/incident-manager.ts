@@ -1,6 +1,6 @@
 /**
  * Contrato del gestor de incidencias centralizado (services/api, /api/incidents),
- * en TypeScript. Son Incident, IncidentCreate e IncidentSummary de
+ * en TypeScript. Son IncidentRead, IncidentListItem, IncidentCreate e IncidentSummary de
  * services/api/app/domains/incidents/schemas.py: si cambian allí, se cambian aquí.
  *
  * Los valores son los del briefing (docs/contexts/proyectos/centralized-incident-manager.es.md).
@@ -36,12 +36,17 @@ export interface IncidentInput {
   branch: Branch;
 }
 
-export interface Incident extends IncidentInput {
+/** Una fila de GET /api/incidents. Sin updated_at, que solo va en el detalle. */
+export interface IncidentListItem extends IncidentInput {
   /** UUID. */
   id: string;
   status: IncidentManagerStatus;
   /** ISO 8601 con zona horaria. */
   created_at: string;
+}
+
+/** IncidentRead: la incidencia completa que devuelven el alta y el PATCH. */
+export interface Incident extends IncidentListItem {
   updated_at: string;
 }
 

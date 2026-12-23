@@ -1,13 +1,13 @@
 # Auditoría de serialización de la API
 
-Qué devuelve hoy cada endpoint de [`services/api/`](../services/api/), quién lo consume y qué debería devolver. Rama `feature/serialization-audit`, salida de `main`.
+Qué devolvía cada endpoint de [`services/api/`](../services/api/), quién lo consume, qué debería devolver y qué se ha cambiado. Rama `feature/serialization-audit`, salida de `main`.
 
 **Fecha:** 23/12/2026 · **Alcance:** los 31 endpoints que publica `/openapi.json`. Su único consumidor en este repositorio es el backoffice ([`uis/backoffice/`](../uis/backoffice/)).
 
 | Fase | Estado |
 | --- | --- |
 | 1 — Auditoría | ✅ |
-| 2 — Implementación | ⬜ |
+| 2 — Implementación | ✅ |
 | 3 — Verificación | ⬜ |
 
 ## Resultado
@@ -26,12 +26,14 @@ Qué devuelve hoy cada endpoint de [`services/api/`](../services/api/), quién l
 
 Para cada endpoint se han leído tres cosas: su decorador y lo que devuelve el handler, el schema de respuesta, y los componentes del backoffice que usan esa respuesta. «Campos que lee la interfaz» sale de ese código, no de lo que declaran sus tipos.
 
+**Estado actual** en las tablas: ✅ sin cambios necesarios · 🔧 cambiado y cubierto por las pruebas automáticas; pasa a ✅ al comprobarlo en la fase 3.
+
 ## Autenticación — [`auth`](../services/api/app/domains/auth/router.py) y [`password_resets`](../services/api/app/domains/password_resets/router.py)
 
 | Nº | Endpoint | Propósito | Respuesta original | Campos que lee la interfaz | Estado original | Estado actual |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `POST /auth/login` | Iniciar sesión | `Token`: `access_token`, `token_type`, `expires_in` | `access_token` | ✅ | ✅ |
-| 2 | `GET /auth/me` | Cuenta de quien llama | `Me`: `id`, `email`, `role` y el `Profile` entero | `email`, `profile.name`, `profile.phone`, `profile.address` | ⚠️ El perfil anidado añade su `id` y `user_id`, que repite el `id` de la cuenta | ⬜ |
+| 2 | `GET /auth/me` | Cuenta de quien llama | `Me`: `id`, `email`, `role` y el `Profile` entero | `email`, `profile.name`, `profile.phone`, `profile.address` | ⚠️ El perfil anidado añade su `id` y `user_id`, que repite el `id` de la cuenta | 🔧 `Me` con `ProfileRead` |
 | 3 | `POST /auth/forgot-password` | Pedir el enlace | `Message`: `message` | Nada: enseña un texto fijo | ✅ | ✅ |
 | 4 | `POST /auth/reset-password` | Contraseña nueva con el enlace | `Message`: `message` | Nada | ✅ | ✅ |
 | 5 | `POST /auth/change-password` | Cambiarla con sesión iniciada | `Token` | `access_token` | ✅ | ✅ |
@@ -42,13 +44,13 @@ Para cada endpoint se han leído tres cosas: su decorador y lo que devuelve el h
 
 | Nº | Endpoint | Propósito | Respuesta original | Campos que lee la interfaz | Estado original | Estado actual |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | `GET /users` | Listar cuentas (admin) | `list[UserPublic]`: `id`, `email`, `role`, `is_active`, `created_at` | Sin pantalla | ⚠️ El listado reutiliza el modelo de detalle | ⬜ |
-| 7 | `POST /users` | Registrarse (**pública**) | `UserCreated`: `UserPublic` más el `Profile` entero | Nada: `register()` inicia sesión con los datos del formulario | ⚠️ **Devuelve el email**, además del perfil y su `user_id` | ⬜ |
+| 6 | `GET /users` | Listar cuentas (admin) | `list[UserPublic]`: `id`, `email`, `role`, `is_active`, `created_at` | Sin pantalla | ⚠️ El listado reutiliza el modelo de detalle | 🔧 `UserListItem` |
+| 7 | `POST /users` | Registrarse (**pública**) | `UserCreated`: `UserPublic` más el `Profile` entero | Nada: `register()` inicia sesión con los datos del formulario | ⚠️ **Devuelve el email**, además del perfil y su `user_id` | 🔧 `UserCreated`: solo `id` |
 | 8 | `GET /users/{user_id}` | Consultar una cuenta (la propia, o admin) | `UserPublic` | Sin pantalla | ✅ | ✅ |
 | 9 | `PUT /users/{user_id}` | Editar email, contraseña o rol | `UserPublic` | Sin pantalla | ✅ | ✅ |
-| 10 | `DELETE /users/{user_id}` | Borrar cuenta y perfil | `204` sin cuerpo | — | ⚠️ `response_model` sin declarar | ⬜ |
-| 11 | `GET /profiles/me` | Mi perfil | `Profile`: `id`, `user_id`, `name`, `phone`, `address` | Sin llamada: usa `GET /auth/me` | ⚠️ Es el modelo que se guarda; expone la clave `user_id` | ⬜ |
-| 12 | `PUT /profiles/me` | Editar mi perfil | `Profile` | `name`, `phone`, `address` | ⚠️ Igual que el 11 | ⬜ |
+| 10 | `DELETE /users/{user_id}` | Borrar cuenta y perfil | `204` sin cuerpo | — | ⚠️ `response_model` sin declarar | 🔧 `response_model=None` |
+| 11 | `GET /profiles/me` | Mi perfil | `Profile`: `id`, `user_id`, `name`, `phone`, `address` | Sin llamada: usa `GET /auth/me` | ⚠️ Es el modelo que se guarda; expone la clave `user_id` | 🔧 `ProfileRead` |
+| 12 | `PUT /profiles/me` | Editar mi perfil | `Profile` | `name`, `phone`, `address` | ⚠️ Igual que el 11 | 🔧 `ProfileRead` |
 
 El email de los nº 8 y 9 se queda: piden token y solo responden al dueño de la cuenta o a un admin.
 
@@ -56,24 +58,24 @@ El email de los nº 8 y 9 se queda: piden token y solo responden al dueño de la
 
 | Nº | Endpoint | Propósito | Respuesta original | Campos que lee la interfaz | Estado original | Estado actual |
 | --- | --- | --- | --- | --- | --- | --- |
-| 13 | `POST /api/incidents/analyze` | Analizar el CSV de tickets | `AnalysisResponse` | Totales, reglas, categorías, estados, satisfacción y muestras | ⚠️ El handler está anotado como `dict[str, Any]`: el modelo solo lo pone el decorador | ⬜ |
-| 14 | `GET /api/incidents/results/export` | Descargar el último análisis | Fichero `text/csv` | El fichero | ⚠️ `response_model` sin declarar | ⬜ |
-| 15 | `POST /api/incidents` | Registrar una incidencia | `Incident` | `title` | ⚠️ Es el modelo que se guarda | ⬜ |
-| 16 | `GET /api/incidents` | Listar con filtros | `list[Incident]` | `id`, `title`, `description`, `category`, `status`, `origin`, `branch`, `created_at` | ⚠️ Modelo que se guarda; sobra `updated_at` | ⬜ |
+| 13 | `POST /api/incidents/analyze` | Analizar el CSV de tickets | `AnalysisResponse` | Totales, reglas, categorías, estados, satisfacción y muestras | ⚠️ El handler está anotado como `dict[str, Any]`: el modelo solo lo pone el decorador | 🔧 El handler devuelve `AnalysisResponse` |
+| 14 | `GET /api/incidents/results/export` | Descargar el último análisis | Fichero `text/csv` | El fichero | ⚠️ `response_model` sin declarar | 🔧 `response_model=None` |
+| 15 | `POST /api/incidents` | Registrar una incidencia | `Incident` | `title` | ⚠️ Es el modelo que se guarda | 🔧 `IncidentRead` |
+| 16 | `GET /api/incidents` | Listar con filtros | `list[Incident]` | `id`, `title`, `description`, `category`, `status`, `origin`, `branch`, `created_at` | ⚠️ Modelo que se guarda; sobra `updated_at` | 🔧 `IncidentListItem` |
 | 17 | `GET /api/incidents/summary` | Totales del panel | `IncidentSummary` | Todos | ✅ | ✅ |
-| 18 | `GET /api/incidents/{incident_id}` | Consultar una | `Incident` | Sin llamada | ⚠️ Igual que el 15 | ⬜ |
-| 19 | `PATCH /api/incidents/{incident_id}/status` | Cambiar el estado | `Incident` | Sustituye la fila del listado | ⚠️ Igual que el 15 | ⬜ |
+| 18 | `GET /api/incidents/{incident_id}` | Consultar una | `Incident` | Sin llamada | ⚠️ Igual que el 15 | 🔧 `IncidentRead` |
+| 19 | `PATCH /api/incidents/{incident_id}/status` | Cambiar el estado | `Incident` | Sustituye la fila del listado | ⚠️ Igual que el 15 | 🔧 `IncidentRead` |
 
 ## Proveedores — [`suppliers`](../services/api/app/domains/suppliers/router.py)
 
 | Nº | Endpoint | Propósito | Respuesta original | Campos que lee la interfaz | Estado original | Estado actual |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 | `POST /suppliers` | Dar de alta | `Supplier` | Nada: vuelve al listado | ⚠️ Es el modelo que se guarda | ⬜ |
-| 21 | `GET /suppliers` | Listar con filtros | `list[Supplier]` | Todos salvo `notes` | ⚠️ Modelo que se guarda; sobra `notes`, que son observaciones internas | ⬜ |
-| 22 | `GET /suppliers/{supplier_id}` | Consultar uno | `Supplier` | Sin llamada | ⚠️ Igual que el 20 | ⬜ |
-| 23 | `DELETE /suppliers/{supplier_id}` | Borrar y devolver el borrado | `Supplier` | Sin llamada | ⚠️ Igual que el 20 | ⬜ |
-| 24 | `PATCH /suppliers/{supplier_id}/rate` | Cambiar la tarifa | `Supplier` | Sustituye la fila del listado | ⚠️ Igual que el 20 | ⬜ |
-| 25 | `PATCH /suppliers/{supplier_id}/status` | Activar o suspender | `Supplier` | Sustituye la fila del listado | ⚠️ Igual que el 20 | ⬜ |
+| 20 | `POST /suppliers` | Dar de alta | `Supplier` | Nada: vuelve al listado | ⚠️ Es el modelo que se guarda | 🔧 `SupplierRead` |
+| 21 | `GET /suppliers` | Listar con filtros | `list[Supplier]` | Todos salvo `notes` | ⚠️ Modelo que se guarda; sobra `notes`, que son observaciones internas | 🔧 `SupplierListItem` |
+| 22 | `GET /suppliers/{supplier_id}` | Consultar uno | `Supplier` | Sin llamada | ⚠️ Igual que el 20 | 🔧 `SupplierRead` |
+| 23 | `DELETE /suppliers/{supplier_id}` | Borrar y devolver el borrado | `Supplier` | Sin llamada | ⚠️ Igual que el 20 | 🔧 `SupplierRead` |
+| 24 | `PATCH /suppliers/{supplier_id}/rate` | Cambiar la tarifa | `Supplier` | Sustituye la fila del listado | ⚠️ Igual que el 20 | 🔧 `SupplierRead` |
+| 25 | `PATCH /suppliers/{supplier_id}/status` | Activar o suspender | `Supplier` | Sustituye la fila del listado | ⚠️ Igual que el 20 | 🔧 `SupplierRead` |
 
 ## Inventario — [`inventory`](../services/api/app/domains/inventory/router.py)
 
@@ -82,9 +84,9 @@ El email de los nº 8 y 9 se queda: piden token y solo responden al dueño de la
 | 26 | `GET /inventory/products` | Listar activos con stock | `list[AssetRead]` | Todos | ✅ | ✅ |
 | 27 | `POST /inventory/products` | Dar de alta un activo | `AssetRead` | Sin pantalla | ✅ | ✅ |
 | 28 | `GET /inventory/products/{id}` | Consultar un activo | `AssetRead` | `current_stock`, `name`, `office` | ✅ | ✅ |
-| 29 | `POST /inventory/orders/inbound` | Registrar una entrada | `AssetEntryRead` con `asset` anidado | `quantity`, `asset.name`, `asset.sku` | ⚠️ `asset_id` y `asset.id` son el mismo dato; `asset.office` repite `office` | ⬜ |
-| 30 | `POST /inventory/orders/outbound` | Registrar una salida | `AssetExitRead` con `asset` anidado | `quantity`, `exit_type`, `assigned_to`, `asset_id`, `asset.name`, `asset.sku` | ⚠️ Igual que el 29 | ⬜ |
-| 31 | `GET /inventory/orders` | Listar entradas y salidas | `InventoryOrders` con `asset` anidado en cada fila | Los de la orden, `user_uuid`, `asset.name`, `asset.sku` | ⚠️ Igual que el 29, en cada fila; `asset.category` no se lee | ⬜ |
+| 29 | `POST /inventory/orders/inbound` | Registrar una entrada | `AssetEntryRead` con `asset` anidado | `quantity`, `asset.name`, `asset.sku` | ⚠️ `asset_id` y `asset.id` son el mismo dato; `asset.office` repite `office` | 🔧 `AssetEntryRead` plano |
+| 30 | `POST /inventory/orders/outbound` | Registrar una salida | `AssetExitRead` con `asset` anidado | `quantity`, `exit_type`, `assigned_to`, `asset_id`, `asset.name`, `asset.sku` | ⚠️ Igual que el 29 | 🔧 `AssetExitRead` plano |
+| 31 | `GET /inventory/orders` | Listar entradas y salidas | `InventoryOrders` con `asset` anidado en cada fila | Los de la orden, `user_uuid`, `asset.name`, `asset.sku` | ⚠️ Igual que el 29, en cada fila; `asset.category` no se lee | 🔧 Filas planas |
 
 ## Payload de salida objetivo
 
@@ -136,6 +138,20 @@ Ya estaba bien y no cambia. Todos los cuerpos JSON usan un schema propio con `ex
 | `POST /inventory/orders/inbound`, `/outbound` | `AssetEntryCreate`, `AssetExitCreate` | `id`, `created_at`, `user_uuid` (del token) |
 
 `POST /auth/login` recibe el formulario estándar de OAuth2, y `POST /api/incidents/analyze`, un fichero.
+
+## Cambios aplicados
+
+| Dominio | Qué cambia | Nº |
+| --- | --- | --- |
+| [`profiles`](../services/api/app/domains/profiles/schemas.py) | `ProfileRead` para responder; `Profile` queda solo para guardar | 11, 12 |
+| [`auth`](../services/api/app/domains/auth/schemas.py) | `Me` anida `ProfileRead` | 2 |
+| [`users`](../services/api/app/domains/users/schemas.py) | `UserListItem` para el listado; `UserCreated` se queda en el `id` | 6, 7, 10 |
+| [`incidents`](../services/api/app/domains/incidents/schemas.py) | `IncidentListItem` e `IncidentRead`; el análisis devuelve su modelo, no un `dict` | 13–16, 18, 19 |
+| [`suppliers`](../services/api/app/domains/suppliers/schemas.py) | `SupplierListItem` y `SupplierRead` | 20–25 |
+| [`inventory`](../services/api/app/domains/inventory/schemas.py) | Órdenes planas. La consulta del listado lee solo el nombre y el SKU del activo, no la fila entera | 29–31 |
+
+- **El backoffice cambia a la vez.** Sus tipos ([`uis/backoffice/types/`](../uis/backoffice/types/)) describen las respuestas nuevas, así que el compilador avisa si una pantalla lee un campo que ya no llega.
+- **Una prueba vigila el contrato.** [`test_serialization.py`](../services/api/tests/test_serialization.py) falla si una ruta no declara `response_model`, si responde con un modelo de los que se guardan, si aparece un campo secreto o una clave interna, o si una ruta pública devuelve un email. Contra el código anterior a estos cambios, falla.
 
 ## Verificación
 

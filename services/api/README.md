@@ -111,7 +111,7 @@ app/
    ├─ incidents/        análisis del CSV y gestor de incidencias centralizado
    │  ├─ router.py      HTTP: el analizador (`router`) y el gestor (`manager`). Llama al service y elige el código
    │  ├─ service.py     reglas de la subida y el último análisis; alta, filtros, ciclo de vida y resumen del gestor. No importa fastapi
-   │  ├─ schemas.py     Incident, IncidentCreate, StatusUpdate e IncidentSummary (valores del paquete compartido), el 400 del gestor y el contrato del análisis
+   │  ├─ schemas.py     Incident (se guarda), IncidentListItem e IncidentRead (salen), IncidentCreate, StatusUpdate e IncidentSummary (valores del paquete compartido), el 400 del gestor y el contrato del análisis
    │  ├─ validation_errors.py  el 400 del gestor: traduce cada error de validación a campo, código y mensaje en español
    │  ├─ database.py    TinyDB, tablas incidents y seed_imports. Cambio de estado solo si nadie lo cambió antes
    │  ├─ seed.py        inserta el histórico del CSV; lo lanza scripts/seed_incidents.py
@@ -120,7 +120,7 @@ app/
    ├─ suppliers/
    │  ├─ router.py      HTTP: valida la entrada, llama al service, traduce errores a códigos
    │  ├─ service.py     reglas: quién pone updated_at, qué se puede borrar. No importa fastapi
-   │  ├─ schemas.py     modelos Pydantic: entrada y salida separadas, reglas del BRIEFING
+   │  ├─ schemas.py     SupplierCreate (entrada), Supplier (se guarda), SupplierListItem y SupplierRead (salen), reglas del BRIEFING
    │  ├─ database.py    TinyDB. El único módulo que la conoce
    │  ├─ exceptions.py  errores del dominio, sin HTTP
    │  ├─ dependencies.py
@@ -128,14 +128,14 @@ app/
    ├─ users/            cuentas: solo credenciales y rol
    │  ├─ router.py      HTTP: /users. Traduce los errores del service a 403, 404 y 409
    │  ├─ service.py     contraseñas (bcrypt), alta con perfil, permisos: tú mismo o admin
-   │  ├─ schemas.py     UserCreate/UserUpdate (entrada), User (se guarda), UserPublic (sale, sin hash)
+   │  ├─ schemas.py     UserCreate/UserUpdate (entrada), User (se guarda), UserListItem, UserPublic y UserCreated (salen, sin hash)
    │  ├─ database.py    TinyDB. Email único: se comprueba dentro del cerrojo de la escritura
    │  ├─ exceptions.py
    │  └─ dependencies.py
    ├─ profiles/         nombre y contacto, uno por usuario (user_id)
    │  ├─ router.py      HTTP: /profiles/me. El perfil sale del token, nunca de la URL
    │  ├─ service.py     editar solo los campos enviados; null borra
-   │  ├─ schemas.py
+   │  ├─ schemas.py     ProfileUpdate (entrada), Profile (se guarda), ProfileRead (sale, sin claves)
    │  ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
    │  ├─ exceptions.py
    │  └─ dependencies.py
@@ -168,7 +168,7 @@ El enunciado del inventario sitúa los archivos en `services/` (`database.py`, `
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `POST /auth/login` | Formulario OAuth2 (`application/x-www-form-urlencoded`): **el email va en `username`**, y `password`. Devuelve `{"access_token", "token_type": "bearer", "expires_in"}` (segundos) | `200` · `401` si el email o la contraseña no valen · `422` si falta un campo |
-| `GET /auth/me` | Quién soy: `id`, `email`, `role` y el perfil | `200` · `401` |
+| `GET /auth/me` | Quién soy: `id`, `email`, `role` y el perfil (`name`, `phone`, `address`) | `200` · `401` |
 | `POST /auth/forgot-password` | **Pública.** `{"email"}`. Si la cuenta existe y está activa, le manda un enlace que caduca en `NEXOVA_API_RESET_TOKEN_EXPIRE_MINUTES` (30 por defecto). Pedir otro anula el anterior. Como mucho `NEXOVA_API_RESET_REQUESTS_PER_HOUR` enlaces por cuenta y hora (3 por defecto) | `200` **siempre** con "Si esa dirección está registrada, recibirás un enlace en breve." · `422` si no es un email |
 | `POST /auth/reset-password` | **Pública.** `{"token", "new_password"}`. El token es el del enlace | `200` · `400` si el enlace no existe, ha caducado o ya se usó (el mismo mensaje en los tres casos) · `422` si la contraseña no cumple las reglas |
 | `POST /auth/change-password` | Con token. `{"current_password", "new_password"}`. Devuelve un token nuevo, como el login | `200` · `400` si la actual no es correcta o la nueva es igual · `401` · `422` |
@@ -183,8 +183,8 @@ Todas piden token salvo el registro. Quién puede qué: **tu propia cuenta, o cu
 
 | Método y ruta | Quién | Qué hace | Respuestas |
 | --- | --- | --- | --- |
-| `POST /users` | **Pública** | Registro: `email`, `password` y, opcionales, `name`, `phone` y `address`. Crea la cuenta (siempre `user`) y su perfil | `201` con la cuenta, el perfil y la cabecera `Location` · `409` email ya registrado · `422` (también si llega `role`) |
-| `GET /users` | Solo admin | Lista las cuentas, sin hash | `200` · `401` · `403` |
+| `POST /users` | **Pública** | Registro: `email`, `password` y, opcionales, `name`, `phone` y `address`. Crea la cuenta (siempre `user`) y su perfil | `201` con el `id` y la cabecera `Location`: al ser pública, no repite el email ni el perfil · `409` email ya registrado · `422` (también si llega `role`) |
+| `GET /users` | Solo admin | Lista las cuentas: `id`, `email`, `role` e `is_active` | `200` · `401` · `403` |
 | `GET /users/{id}` | Tú o admin | Una cuenta | `200` · `401` · `403` · `404` |
 | `PUT /users/{id}` | Tú o admin | Cambia `email` o `password`; `role`, solo un admin. Solo cambia lo enviado | `200` · `401` · `403` · `404` · `409` · `422` |
 | `DELETE /users/{id}` | Tú o admin | Borra la cuenta y su perfil | `204` · `401` · `403` · `404` |
@@ -231,7 +231,7 @@ Las incidencias que registra el equipo y el histórico del helpdesk (`scripts/se
 | Ruta | Qué hace | Códigos |
 | --- | --- | --- |
 | `POST /api/incidents` | Registra una incidencia. Nace `open`, con `created_at` = `updated_at`. Cabecera `Location` con su URL | `201` · `400` |
-| `GET /api/incidents` | Lista, la más reciente primero. Filtros opcionales y combinables: `?status=`, `?origin=`, `?branch=`, `?category=` (`?category=sla_breach` para las críticas). Sin incidencias, `[]` | `200` · `400` |
+| `GET /api/incidents` | Lista, la más reciente primero, sin `updated_at` (está en el detalle). Filtros opcionales y combinables: `?status=`, `?origin=`, `?branch=`, `?category=` (`?category=sla_breach` para las críticas). Sin incidencias, `[]` | `200` · `400` |
 | `GET /api/incidents/summary` | Totales por estado, categoría, origen y sede. Salen **todos** los valores, en el orden del catálogo, también los que están a 0 | `200` |
 | `GET /api/incidents/{id}` | Una incidencia por su UUID | `200` · `400` · `404` |
 | `PATCH /api/incidents/{id}/status` | Cuerpo `{"status": "..."}`. Solo los cambios que permite el ciclo de vida (`ALLOWED_TRANSITIONS`) | `200` · `400` · `404` · `409` |
@@ -279,7 +279,7 @@ Las rutas son las del enunciado, sin el prefijo `/api` de `incidents`. Antes de 
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `POST /suppliers` | Da de alta un proveedor. `id` y `updated_at` los pone el sistema; si llegan en el cuerpo, se rechaza | `201` con el proveedor y la cabecera `Location` · `422` |
-| `GET /suppliers?country=&category=` | Lista el directorio ordenado por nombre. Los dos filtros son opcionales y se combinan | `200` · `422` si un filtro no es un valor del BRIEFING |
+| `GET /suppliers?country=&category=` | Lista el directorio ordenado por nombre, sin `notes` (están en el detalle). Los dos filtros son opcionales y se combinan | `200` · `422` si un filtro no es un valor del BRIEFING |
 | `GET /suppliers/{id}` | Un proveedor | `200` · `404` |
 | `PATCH /suppliers/{id}/rate` | Cambia `monthly_rate` (`> 0`) y renueva `updated_at` | `200` · `404` · `422` |
 | `PATCH /suppliers/{id}/status` | `active` o `suspended`. No toca `updated_at` | `200` · `404` · `422` |
@@ -298,9 +298,9 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | `GET /inventory/products?office=` | Los activos con su `current_stock`. `office` (Valencia o Miami) es opcional | `200` · `422` si `office` no es una de las dos |
 | `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office`. Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
 | `GET /inventory/products/{id}` | Un activo con su stock actual | `200` · `404` |
-| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office`. El autor sale del token | `201` con la entrada y los datos del activo · `400` oficina distinta a la del activo · `404` · `422` |
+| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office`. El autor sale del token | `201` con la entrada, `asset_name` y `asset_sku` · `400` oficina distinta a la del activo · `404` · `422` |
 | `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
-| `GET /inventory/orders?office=` | Todas las órdenes con los datos del activo, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
+| `GET /inventory/orders?office=` | Todas las órdenes con `asset_name` y `asset_sku`, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
 
 **El stock nunca se escribe.** `current_stock = SUMA(entradas) − SUMA(salidas)` se calcula en cada lectura. No hay columna, ni `PUT` o `PATCH` sobre un activo: la única forma de cambiarlo es registrar una orden, y cada orden guarda el `user_uuid` de quien la registró (el `id` de su cuenta en TinyDB).
 
@@ -319,7 +319,7 @@ Con el servidor arrancado (el `uvicorn` de [Puesta en marcha](#puesta-en-marcha)
 | # | Paso | Resultado esperado |
 | --- | --- | --- |
 | 1 | `GET /suppliers` sin haber pulsado *Authorize* | `401` "Falta el token. Inicia sesión en POST /auth/login." y la cabecera `www-authenticate: Bearer` |
-| 2 | `POST /users` con email, contraseña y nombre | `201` con `role: "user"`, el perfil creado a la vez, la cabecera `location` y **sin** `hashed_password` |
+| 2 | `POST /users` con email, contraseña y nombre | `201` solo con el `id` y la cabecera `location`. El perfil se crea a la vez; se ve en el paso 4 |
 | 3 | *Authorize*: el email en `username` y la contraseña | El candado de cada ruta se cierra |
 | 4 | `GET /auth/me` | `200` con la cuenta y su perfil |
 | 5 | `GET /suppliers` otra vez | `200` con el directorio, igual que antes del candado. El curl ya lleva `Authorization: Bearer …` |
@@ -340,6 +340,8 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 - el token de una cuenta borrada (`401`).
 
 ## Decisiones
+
+- **Lo que se guarda nunca es lo que se devuelve.** Cada dominio tiene un modelo para guardar y otros para responder, y los listados llevan solo lo que enseña la fila. Lo vigila [`tests/test_serialization.py`](./tests/test_serialization.py). El porqué de cada campo, en la [auditoría de serialización](../../docs/serialization-audit.md).
 
 - **La API no calcula.** Toda la validación y las métricas están en `incident_analysis`. Aquí solo se añade lo propio de recibir un fichero por la red: extensión, tamaño y la conversión de bytes a texto.
 - **Se lee en streaming.** FastAPI guarda la subida en un fichero temporal, y el análisis lo lee línea a línea. La memoria no crece con el tamaño del CSV.

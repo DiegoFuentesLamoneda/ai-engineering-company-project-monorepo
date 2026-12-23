@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `AssetExitForm` dividido según el feedback)._
+_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `AssetExitForm` dividido según el feedback; auditoría de serialización, fase 2 de 3)._
 
 ## Entregado
 
@@ -209,7 +209,7 @@ Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PR
 | Fase | Estado |
 | --- | --- |
 | 1 — Auditoría de los 31 endpoints: 10 ya serializados, 21 a medias, ninguno sin serializar. Payload objetivo y decisión por cada relación | ✅ |
-| 2 — Implementación: schemas de salida separados de los que se guardan, `response_model` en todos, registro sin email, listados ajustados y órdenes con el activo en plano. Tipos del backoffice a la vez | ⬜ |
+| 2 — Implementación: schemas de salida separados de los que se guardan, `response_model` en todos, registro sin email, listados ajustados y órdenes con el activo en plano. Tipos del backoffice a la vez | ✅ |
 | 3 — Verificación: pruebas, tres endpoints o más en `/docs`, auditoría en ✅, PR y ficha en la biblioteca | ⬜ |
 
 ## Próximo
