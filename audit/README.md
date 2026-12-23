@@ -7,6 +7,7 @@ Mediciones de Lighthouse de la web pública y del backoffice, antes y después d
 | [`before/`](./before/) | Estado inicial, medido el 23/12/2026 antes de cambiar una sola línea de los frontends |
 | [`after/`](./after/) | Estado final, medido el mismo día con las correcciones aplicadas |
 | `before/with-caddy/` · `after/with-caddy/` | La web, en los dos estados, servida a través de Caddy con compresión, como en el VPS |
+| [`before/vps/`](./before/vps/) · [`after/vps/`](./after/vps/) | Las páginas públicas en el VPS, antes y después de desplegar. Solo `scores.json` |
 
 En cada una: una captura del informe por página y modo, y `scores.json` con las puntuaciones, las métricas y las auditorías que no llegan al 90 %. En `before/` y `after/`, además, `interactions.json` con la respuesta a clics y pulsaciones. La comparativa comentada está en [`REPORT.md`](../REPORT.md).
 

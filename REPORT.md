@@ -47,6 +47,21 @@ La web se ha medido en dos condiciones, porque el resultado depende de si el ser
 
 **Sin compresión no hay mejora, y el formulario empeora 44 ms.** El CSS va ahora dentro del HTML: se ahorra una petición, pero el HTML pesa 26 KB más. Comprimido son solo 5,5 KB y compensa. Cuenta el primer caso, porque el VPS comprime.
 
+### Ya en producción, en el VPS
+
+Desplegado el 23/12/2026 y medido justo antes y justo después contra las direcciones públicas (mediana de 3):
+
+| Página | Modo | Performance | Accesibilidad | FCP | LCP |
+| --- | --- | --- | --- | --- | --- |
+| Web · `/` | móvil | 100 → 100 | 100 → 100 | 911 → **807 ms** | 911 → 908 ms |
+| Web · `/` | escritorio | 100 → 100 | 100 → 100 | 250 → 221 ms | 250 → **221 ms** |
+| Web · `/application.html` | móvil | 100 → 100 | 100 → 100 | 911 → 807 ms | 911 → **807 ms** |
+| Web · `/application.html` | escritorio | 100 → 100 | 100 → 100 | 249 → 221 ms | 249 → **221 ms** |
+| Backoffice · `/login` | móvil | 100 → 100 | 96 → **100** | 960 → 967 ms | 960 → 967 ms |
+| Backoffice · `/login` | escritorio | 100 → 100 | 96 → **100** | 293 → 287 ms | 293 → 287 ms |
+
+El formulario confirma la mejora medida en local. **En la portada en móvil solo mejora el primer pintado:** su LCP queda igual (911 → 908 ms), a diferencia de lo medido en local. Datos completos en [`before`](./audit/before/vps/scores.json) y [`after`](./audit/after/vps/scores.json).
+
 ### Respuesta a las interacciones (INP)
 
 Ocho interacciones con la CPU cuatro veces más lenta; el límite es 200 ms. La más lenta pasa de 88 a 72 ms (filtrar incidencias por sede). Las demás cambian 32 ms como mucho, en los dos sentidos, dentro de lo que varía una pasada a otra. No había un problema de INP y las correcciones no lo han creado. Detalle en [`before`](./audit/before/interactions.json) y [`after`](./audit/after/interactions.json).
@@ -94,6 +109,7 @@ W3 (minificar `validation.js`) no se aplica: exige un paso de compilación nuevo
 ## 5. Límites de estos resultados
 
 - **Son de laboratorio.** No hay datos de visitas reales, y el INP oficial solo sale de ellas.
-- **Faltan por desplegar.** El VPS sigue con la versión anterior, y el paso nuevo de GitHub Pages se ejecutará por primera vez al llegar a `main`.
+- **En el VPS no se han medido las vistas con sesión**, para no crear una cuenta de prueba en producción.
+- **GitHub Pages está pendiente.** Su paso nuevo se ejecutará por primera vez al llegar a `main`.
 - **La primera carga del backoffice sigue pesando 217-314 KB.** La mayor parte es el núcleo de Next.js y React; lo que Lighthouse aún señala ahí no es código del proyecto.
 - **La medición inicial de la web con Caddy se hizo al final**, sobre el código anterior a la auditoría, para comparar las dos versiones en las mismas condiciones.
