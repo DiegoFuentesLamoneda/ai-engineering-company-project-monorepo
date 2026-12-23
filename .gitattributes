@@ -1,0 +1,4 @@
+# Los scripts de shell se ejecutan dentro de contenedores Linux: siempre con
+# saltos de línea LF, también en la copia de trabajo de Windows con
+# core.autocrlf. Con CRLF, sh lee "set -eu\r" y el script falla al arrancar.
+*.sh text eol=lf
