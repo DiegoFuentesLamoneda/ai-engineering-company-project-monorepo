@@ -237,6 +237,7 @@ La app queda en `http://localhost:3000`.
 ```
 app/                         Rutas (App Router)
   layout.tsx                 Layout raíz: html, fuentes y fondo, común a todas las vistas
+  icon.svg                   Icono de la pestaña, el mismo que el de la web pública
   (auth)/                    Vistas sin sesión. El grupo no aparece en la URL
     layout.tsx               Tarjeta centrada con el logotipo y GuestGuard
     login/                   Entrar

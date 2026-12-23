@@ -98,7 +98,7 @@ async function recorrer(escenario, token) {
     const page = await navegador.newPage();
     await page.setViewport(escenario.vista);
     if (escenario.sesion) {
-      await page.goto(`${BACKOFFICE}/favicon.ico`);
+      await page.goto(`${BACKOFFICE}/icon.svg`);
       await page.evaluate((t) => localStorage.setItem("nexova.backoffice.token", t), token);
     }
     await page.goto(escenario.url, { waitUntil: "networkidle0" });

@@ -109,9 +109,11 @@ Lighthouse lo detecta en el pie del [layout protegido](<./uis/backoffice/app/(pr
 
 ### B5. El icono es el de la plantilla
 
-**Causa.** [`app/favicon.ico`](./uis/backoffice/app/favicon.ico) sigue siendo el triángulo de la plantilla de Next.js. Son cuatro tamaños en un archivo de 26 KB, más del triple que todo el CSS de la aplicación (7,7 KB).
+**Causa.** `app/favicon.ico` era el triángulo de la plantilla de Next.js. Eran cuatro tamaños en un archivo de 26 KB, más del triple que todo el CSS de la aplicación (7,7 KB).
 
 **Corrección propuesta.** Usar el [`favicon.svg`](./uis/website/assets/favicon.svg) de la web, que además es la marca de Nexova.
+
+**Resultado: aplicada.** El icono es ahora [`app/icon.svg`](./uis/backoffice/app/icon.svg), de 429 bytes, y Next.js lo enlaza solo. Las tres vistas medidas descargan 25 KB menos (el login, de 242 a 217 KB). Además, la pestaña ya se reconoce como Nexova.
 
 ### W1. La hoja de estilos bloquea el primer pintado
 

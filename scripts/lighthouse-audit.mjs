@@ -74,9 +74,9 @@ async function medir(pagina, modo, token) {
   try {
     const page = await navegador.newPage();
     if (pagina.sesion) {
-      // La sesión vive en localStorage, que es por origen. Se abre el favicon,
+      // La sesión vive en localStorage, que es por origen. Se abre el icono,
       // y no una página, para no dejar los chunks de la aplicación en caché.
-      await page.goto(`${BACKOFFICE}/favicon.ico`);
+      await page.goto(`${BACKOFFICE}/icon.svg`);
       await page.evaluate((t) => localStorage.setItem("nexova.backoffice.token", t), token);
     }
     const opciones = { onlyCategories: CATEGORIAS, disableStorageReset: Boolean(pagina.sesion) };
