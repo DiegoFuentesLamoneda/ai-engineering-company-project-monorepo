@@ -27,9 +27,6 @@ export interface Asset {
   current_stock: number;
 }
 
-/** Los datos del activo que acompañan a cada orden en GET /inventory/orders. */
-export type AssetSummary = Omit<Asset, "current_stock">;
-
 /**
  * Cuerpo de POST /inventory/orders/inbound. Sin user_uuid ni created_at: la
  * API los saca del token y del reloj. La oficina es la del activo.
@@ -60,7 +57,9 @@ interface OrderMeta {
   created_at: string;
   /** UUID de la cuenta que la registró (TinyDB). */
   user_uuid: string;
-  asset: AssetSummary;
+  /** El activo, en plano: la orden solo necesita nombrarlo. */
+  asset_name: string;
+  asset_sku: string;
 }
 
 export type AssetEntry = AssetEntryInput & OrderMeta;

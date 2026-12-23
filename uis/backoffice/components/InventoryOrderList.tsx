@@ -110,8 +110,8 @@ export default function InventoryOrderList() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-medium text-white">{order.asset?.name ?? "—"}</span>
-                    <span className="block font-mono text-xs text-slate-500">{order.asset?.sku ?? "—"}</span>
+                    <span className="font-medium text-white">{order.asset_name ?? "—"}</span>
+                    <span className="block font-mono text-xs text-slate-500">{order.asset_sku ?? "—"}</span>
                   </td>
                   <td
                     className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${

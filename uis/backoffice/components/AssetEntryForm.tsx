@@ -97,7 +97,7 @@ export default function AssetEntryForm() {
 
       // Sin punto final: el proveedor suele acabar en «S.L.».
       setConfirmacion(
-        `Entrada registrada: ${entrada.quantity} × ${entrada.asset.name} (${entrada.asset.sku}) ` +
+        `Entrada registrada: ${entrada.quantity} × ${entrada.asset_name} (${entrada.asset_sku}) ` +
           `en ${OFFICE_LABELS[entrada.office] ?? entrada.office} · Proveedor: ${entrada.supplier}`,
       );
       // Formulario limpio para la siguiente entrega, y el stock al día.

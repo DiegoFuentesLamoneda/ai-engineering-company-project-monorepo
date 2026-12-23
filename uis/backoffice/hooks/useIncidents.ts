@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getIncidents, updateIncidentStatus } from "@/lib/api";
 import type {
-  Incident,
+  IncidentListItem,
   IncidentFilters,
   IncidentManagerStatus,
 } from "@/types/incident-manager";
 
 interface EstadoIncidencias {
-  incidents: Incident[];
+  incidents: IncidentListItem[];
   isLoading: boolean;
   error: string | null;
   /** Vuelve a pedir la lista: el botón «Reintentar». */
@@ -18,12 +18,12 @@ interface EstadoIncidencias {
    * Cambia el estado de una fila al momento y lo confirma con la API. Si la
    * API lo rechaza, la fila vuelve a como estaba y el error se relanza.
    */
-  cambiarEstado: (incident: Incident, destino: IncidentManagerStatus) => Promise<void>;
+  cambiarEstado: (incident: IncidentListItem, destino: IncidentManagerStatus) => Promise<void>;
 }
 
 /** Las incidencias que cumplen los filtros: cargando, error, datos y cancelación. */
 export function useIncidents(filters: IncidentFilters): EstadoIncidencias {
-  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [incidents, setIncidents] = useState<IncidentListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Cada «Reintentar» suma uno y vuelve a lanzar el efecto con los mismos filtros.
@@ -63,14 +63,14 @@ export function useIncidents(filters: IncidentFilters): EstadoIncidencias {
   const recargar = useCallback(() => setIntento((n) => n + 1), []);
 
   const cambiarEstado = useCallback(
-    async (incident: Incident, destino: IncidentManagerStatus) => {
-      const sustituir = (nueva: Incident) =>
+    async (incident: IncidentListItem, destino: IncidentManagerStatus) => {
+      const sustituir = (nueva: IncidentListItem) =>
         setIncidents((anteriores) => anteriores.map((i) => (i.id === nueva.id ? nueva : i)));
 
       // Optimista: la fila cambia ya, sin esperar a la red.
       sustituir({ ...incident, status: destino });
       try {
-        // La respuesta trae el updated_at nuevo: es la versión buena.
+        // La respuesta trae la fila entera: es la versión buena.
         sustituir(await updateIncidentStatus(incident.id, destino));
       } catch (e) {
         // Rechazado: la fila vuelve exactamente a como estaba.
