@@ -202,6 +202,16 @@ Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`*
 | 5 — Pantallas del backoffice: «Reintentar» en candidaturas, resumen del proceso, proveedores, notas y perfil (F5); `?.` y valores por defecto en hooks, listas, ficha y paneles de incidencias (F2, F4, F9); mensajes propios en el formulario de candidatura (F8); `finally` en login, registro y nueva contraseña sin perder el bloqueo tras un envío correcto (F10); enlace «Mi cuenta» si `getMe` falla (F11). Typecheck, lint y build en verde | ✅ |
 | 6 — Verificación y cierre (20/11/2026): 375 pruebas, typecheck, lint y build en verde; skill de etiquetas sin hallazgos; Playwright fuera del repo contra una API aislada, 13/13 escenarios de error (red caída, `404`, carga lenta, «Reintentar» que recupera, 404 de ruta), capturas `error-handling-*` en [`docs/screenshots/`](../docs/screenshots/); estrategia por capa en [`techContext.md`](./techContext.md); ficha en la biblioteca y PR hacia `feature/incident-manager`: [#12](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/12), abierta el 20/11/2026. Apilada sobre #11: hasta que se fusione, su diff incluye los commits del gestor de incidencias. Fusionada en `main` el 02/12/2026 | ✅ |
 
+## Auditoría de serialización de la API — en curso
+
+Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PRs #16 y #17, que siguen abiertas. El enunciado lo pegó Diego el 23/12/2026. PR hacia `main` con el título literal `feat: serialization audit and implementation`. Todo el detalle, en [`docs/serialization-audit.md`](../docs/serialization-audit.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Auditoría de los 31 endpoints: 10 ya serializados, 21 a medias, ninguno sin serializar. Payload objetivo y decisión por cada relación | ✅ |
+| 2 — Implementación: schemas de salida separados de los que se guardan, `response_model` en todos, registro sin email, listados ajustados y órdenes con el activo en plano. Tipos del backoffice a la vez | ⬜ |
+| 3 — Verificación: pruebas, tres endpoints o más en `/docs`, auditoría en ✅, PR y ficha en la biblioteca | ⬜ |
+
 ## Próximo
 
 Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
