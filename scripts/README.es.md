@@ -13,6 +13,8 @@ Esta carpeta contiene **scripts auxiliares** del monorepo: automatizaciones de d
 | [`lighthouse-audit.mjs`](./lighthouse-audit.mjs) | Mide con Lighthouse la web y el backoffice, y guarda puntuaciones y capturas. Requisitos y uso en [`audit/README.md`](../audit/README.md) |
 | [`interaction-audit.mjs`](./interaction-audit.mjs) | Mide cuánto tardan la web y el backoffice en responder a clics y pulsaciones reales (INP). Mismos requisitos |
 | [`seed_incidents.py`](./seed_incidents.py) | Carga en el gestor de incidencias el histórico de ese mismo CSV (`origin: customer`, `branch: central`). Lista en consola las filas rechazadas y se puede repetir sin duplicar |
+| [`seed_performance.py`](./seed_performance.py) | Rellena una copia local de la API con muchos datos inventados, para medir. Nunca toca los datos reales |
+| [`measure_api.py`](./measure_api.py) | Mide cada endpoint con pocos y con muchos datos e imprime la tabla de [`CACHING_REPORT.md`](../CACHING_REPORT.md) |
 | [`sync_contexts.py`](./sync_contexts.py) | Sincroniza `docs/contexts/` desde el syllabus del curso |
 
 ### `analyze.py`
@@ -49,6 +51,22 @@ uv run --project services/api python scripts/seed_incidents.py
   El `ticket_id` no se guarda en la incidencia.
 - **Filas rechazadas:** se listan todas, con su línea y su `ticket_id`, nunca con el email.
 
+
+### `measure_api.py` y `seed_performance.py`
+
+Desde la raíz del repositorio, con Docker arrancado. El segundo comando ya carga los datos y tarda medio minuto:
+
+```bash
+docker run -d --name nexova-perf-db -e POSTGRES_PASSWORD=perf -p 127.0.0.1:5433:5432 postgres:16-alpine
+uv run --project services/api python scripts/measure_api.py
+docker rm -f nexova-perf-db
+```
+
+- **Datos:** `base` (como los de hoy) y `volume` (5.000 incidencias, 2.000 activos, 20.000 órdenes). Con `--size` se
+  mide solo uno. Los ficheros van a `services/api/storage/perf/`, que git ignora.
+- **No toca los datos reales:** ni lee el `.env` ni las variables `NEXOVA_API_*`, y se niega a usar un Postgres que no
+  esté en esta máquina.
+- **Tiempos:** los del log `api.timing` de la propia API, que arranca aparte en el puerto 8010.
 
 ## Errores
 

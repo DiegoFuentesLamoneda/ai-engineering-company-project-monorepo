@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento y auditoría de serialización terminadas, pendientes de aprobación en las PRs #16, #17 y #18)._
+_Última actualización: 24 de diciembre de 2026 (en curso, el proyecto de caché en `feature/caching-optimisation`; hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento y auditoría de serialización terminadas, pendientes de aprobación en las PRs #16, #17 y #18)._
 
 ## Entregado
 
@@ -243,6 +243,15 @@ Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PR
 ## Rama `integration/pending-reviews`
 
 Junta las PRs #16, #17 y #18, que siguen abiertas, con sus conflictos ya resueltos. No tiene PR ni se entrega: es la base del siguiente proyecto, porque la #18 salió de `main` y no contenía las otras dos. Cómo se encadenan los proyectos, en el punto 9 de [`AGENTS.md`](../AGENTS.md).
+
+## Optimización de rendimiento: caché — en curso
+
+Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. El informe es [`CACHING_REPORT.md`](../CACHING_REPORT.md).
+
+- [x] **Medir:** middleware `api.timing`, seeder de volumen, medición de antes y tabla con los 31 endpoints.
+- [ ] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` y `GET /inventory/products`, y volver a medir.
+- [ ] **Backoffice:** lazy loading en dos componentes y un `useMemo`, con su medición.
+- [ ] **Cierre:** informe completo, PR y ficha en la biblioteca.
 
 ## Próximo
 

@@ -42,24 +42,26 @@ from .errors import (
     validation_error_handler,
 )
 from .mailer import build_mailer
+from .timing import TimingMiddleware
 
 
 def configure_logging() -> None:
-    """Que los mensajes INFO de la API (`nexova.*`) salgan en la consola.
+    """Que los mensajes INFO de la API (`nexova.*` y `api.timing`) salgan en la consola.
 
     Uvicorn solo configura sus propios loggers. Sin esto, los de la API se
     quedan en el nivel por defecto de Python (WARNING): se ve cuándo falla un
     envío de email, pero no cuándo sale bien, y al diagnosticar «no me llega
     el correo» no hay forma de saber si llegó a salir.
     """
-    logger = logging.getLogger("nexova")
-    logger.setLevel(logging.INFO)
-    if not logger.handlers:  # --reload vuelve a importar: un solo handler
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(levelname)-9s %(name)s - %(message)s"))
-        logger.addHandler(handler)
-        # Ya escribe aquí; sin esto, un handler en la raíz lo duplicaría.
-        logger.propagate = False
+    for name in ("nexova", "api.timing"):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
+        if not logger.handlers:  # --reload vuelve a importar: un solo handler
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("%(levelname)-9s %(name)s - %(message)s"))
+            logger.addHandler(handler)
+            # Ya escribe aquí; sin esto, un handler en la raíz lo duplicaría.
+            logger.propagate = False
 
 
 @asynccontextmanager
@@ -130,6 +132,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Para que el frontend pueda leer el nombre del fichero descargado.
         expose_headers=["Content-Disposition"],
     )
+
+    # El último: queda por fuera de todos y mide la petición entera.
+    app.add_middleware(TimingMiddleware)
 
     # Errores previstos con su código (ver errors.py). Las rutas del gestor de
     # incidencias siguen con su 400 propio: lo resuelven antes de llegar aquí.

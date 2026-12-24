@@ -276,6 +276,12 @@ Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serializatio
 - **`response_model` explícito en todas las rutas**, también `None` donde no hay JSON. Lo vigila `services/api/tests/test_serialization.py`.
 - **Los tipos de `uis/backoffice/types/` cambian en el mismo commit** que el schema al que describen.
 
+### Rendimiento de la API: se mide antes de cachear
+
+- **Cada petición deja su tiempo en el log `api.timing`** (`services/api/app/timing.py`), sin la query string, que puede llevar datos. Es ASGI puro y el middleware más externo, para contar también los errores.
+- **Las mediciones van contra datos inventados y un Postgres local:** `scripts/seed_performance.py` rechaza cualquier host que no sea esta máquina y no lee el `.env`. Nunca se rellena Supabase para medir.
+- **El Postgres local no enseña la red:** leer los activos cuesta 4 ms en local y 140 ms contra Supabase con los mismos 6 activos.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):

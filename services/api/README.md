@@ -101,6 +101,7 @@ app/
 ├─ config.py            configuración tipada, validada al arrancar
 ├─ dependencies.py      dependencias transversales (get_settings)
 ├─ mailer.py            envío de emails: Resend si hay API key, el log si no. El único que habla con Resend
+├─ timing.py            cuánto tarda cada petición, en el log `api.timing`: `GET /suppliers → 200 | 6.1ms`
 ├─ seed.py              `uv run seed`: carga los proveedores del BRIEFING
 ├─ create_admin.py      `uv run create-admin`: el primer admin
 └─ domains/
