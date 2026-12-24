@@ -89,6 +89,8 @@ services:
       NEXOVA_API_EMAIL_FROM: ${NEXOVA_API_EMAIL_FROM:-}
       NEXOVA_API_FRONTEND_URL: ${NEXOVA_API_FRONTEND_URL:?Falta NEXOVA_API_FRONTEND_URL en .env}
       NEXOVA_API_CORS_ORIGINS: ${NEXOVA_API_CORS_ORIGINS:?Falta NEXOVA_API_CORS_ORIGINS en .env}
+      # Con valor por defecto: un .env anterior a la telemetría sigue sirviendo.
+      TELEMETRY_ENDPOINT: ${TELEMETRY_ENDPOINT:-http://localhost:8000/telemetry/events}
     volumes:
       # El código de la API y el del paquete compartido, del host: --reload
       # recoge cada cambio. Los datos de TinyDB (storage/) también llegan por

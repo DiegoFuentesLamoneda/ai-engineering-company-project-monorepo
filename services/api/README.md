@@ -11,6 +11,7 @@ Los dominios de negocio:
 | [`incidents`](./app/domains/incidents/) | Analiza la exportación CSV del helpdesk de soporte (Roberto Díaz). La validación y las métricas son las del paquete [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/), las mismas que usa el script [`scripts/analyze.py`](../../scripts/analyze.py). También es el gestor de incidencias centralizado: alta, consulta con filtros, cambio de estado por el ciclo de vida y resumen | `POST /api/incidents/analyze` · `GET /api/incidents/results/export` · el gestor en `/api/incidents` (ver abajo) |
 | [`suppliers`](./app/domains/suppliers/) | Directorio oficial de proveedores externos (Patricia Solís). Persistido en TinyDB, con las reglas del [BRIEFING](../../docs/contexts/proyectos/supplier-directory.es.md) | `/suppliers` (ver abajo) |
 | [`inventory`](./app/domains/inventory/) | Inventario de equipos y materiales de las oficinas de Valencia y Miami (ticket NXV-0201, Sergio Molina). Persistido en Supabase con SQLModel. El stock se calcula siempre a partir de las órdenes de entrada y salida; nunca se guarda | `/inventory` (ver abajo) |
+| [`telemetry`](./app/domains/telemetry/) | Recibe los eventos de uso del backoffice. **Hoy es un stub**: valida el formato y lo apunta en el log, sin guardar nada | `POST /telemetry/events` (ver abajo) |
 
 ## Puesta en marcha
 
@@ -86,6 +87,7 @@ Se lee del entorno **una sola vez, al arrancar** ([`app/config.py`](./app/config
 | `NEXOVA_API_RESET_REQUESTS_PER_HOUR` | `3` | Enlaces de restablecimiento por cuenta y hora, de 1 a 20. Las solicitudes de más reciben el mismo `200`, pero no envían email |
 | `NEXOVA_API_PASSWORD_RESETS_DB_PATH` | `storage/password_resets.json` (dentro de esta carpeta) | Fichero de TinyDB de los tokens de restablecimiento y su registro de auditoría |
 | `NEXOVA_API_DATABASE_URL` | — (obligatoria para arrancar) | **Secreta**: lleva la contraseña. Postgres de Supabase para el inventario: el `DATABASE_URL` del enunciado. Se copia del panel de Supabase en *Connect → Direct → Transaction pooler*, tipo URI, cambiando `[YOUR-PASSWORD]` por la contraseña **sin los corchetes**. Va en `.env`, nunca en el código |
+| `TELEMETRY_ENDPOINT` | `http://localhost:8000/telemetry/events` | URL que recibe los eventos de telemetría. Declarada y todavía sin uso. No lleva el prefijo `NEXOVA_API_` porque el nombre lo fija el enunciado |
 
 Los tres secretos (el del JWT, la API key de Resend y la URL de Supabase) van en `.env`, que no se versiona. [`.env.example`](./.env.example) es la plantilla: lleva las variables, sin el valor, y el comando para generar uno. El seeder no necesita el secreto, porque no firma tokens. Las demás variables no son secretas y se pueden cambiar para una sesión con `$env:NEXOVA_API_MAX_UPLOAD_MB = "5"`.
 
@@ -151,6 +153,9 @@ app/
    │  ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
    │  ├─ exceptions.py
    │  └─ dependencies.py
+   ├─ telemetry/        recepción de eventos (stub)
+   │  ├─ router.py      POST /telemetry/events: cuenta, apunta en el log y responde. No guarda
+   │  └─ schemas.py     TelemetryEvent, el sobre del plan. Lo reutilizará la ruta definitiva
    └─ inventory/        inventario (NXV-0201), en Supabase
       ├─ router.py      HTTP: APIRouter(prefix="/inventory"), las 6 rutas. Traduce los errores a 400, 404 y 409
       ├─ service.py     el stock (una consulta para todos los activos) y las reglas del ticket. Devuelve schemas, nunca filas
@@ -323,6 +328,17 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | Rutas | Petición con el stock de la semilla | Salida de 99 portátiles | `allocation` sin `assigned_to` |
 | --- | --- | --- | --- |
 | ![Rutas de /inventory](../../docs/screenshots/inventory-docs-routes.png) | ![GET /inventory/products](../../docs/screenshots/inventory-products-seeded.png) | ![400 sin stock](../../docs/screenshots/inventory-outbound-400.png) | ![422 sin assigned_to](../../docs/screenshots/inventory-outbound-422.png) |
+
+## Rutas de `telemetry`
+
+| Método y ruta | Qué hace | Respuestas |
+| --- | --- | --- |
+| `POST /telemetry/events` | **Pública.** `{"events": [...]}`, hasta 50 eventos. Cada uno lleva los ocho campos del [sobre](../../docs/telemetry/telemetry-plan.md#5-el-sobre-de-los-eventos-event-envelope). Apunta en el log cuántos llegan y de qué tipo | `200` con `{"received": N}` · `422` si algún evento no cumple el sobre: cae el lote entero |
+
+- **Es temporal.** Sirve para ver los eventos fluir antes de construir el almacén. Entonces cambiará lo que hace la ruta, no su dirección ni [`TelemetryEvent`](./app/domains/telemetry/schemas.py).
+- **Es pública** porque un login fallido o una sesión caducada ocurren sin token.
+- **No comprueba todavía `properties`** contra el allowlist de [`event-schemas.json`](../../docs/telemetry/event-schemas.json), ni limita la frecuencia.
+- **Si el modelo se separa del contrato, falla una prueba:** compara los 27 tipos y los ocho campos con el JSON Schema.
 
 ## Verificación manual en `/docs`
 

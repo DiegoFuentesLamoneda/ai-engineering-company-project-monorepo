@@ -34,6 +34,7 @@ from .domains.profiles.database import ProfileRepository
 from .domains.profiles.router import router as profiles_router
 from .domains.suppliers.database import SupplierRepository
 from .domains.suppliers.router import router as suppliers_router
+from .domains.telemetry.router import router as telemetry_router
 from .domains.users.database import UserRepository
 from .domains.users.router import router as users_router
 from .errors import (
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(incident_manager_router)
     app.include_router(suppliers_router)
     app.include_router(inventory_router)
+    app.include_router(telemetry_router)
     return app
 
 

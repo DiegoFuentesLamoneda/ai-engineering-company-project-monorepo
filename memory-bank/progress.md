@@ -264,6 +264,15 @@ Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proye
 - [x] **Entrega y riesgos:** 8 eventos en stream y 19 en batch, 7 que no se pueden perder, límites de frecuencia, exclusiones y plazos de conservación aprobados por Diego.
 - [x] **Cierre:** PR hacia `main`: [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20), abierta el 24/12/2026. Incluye las #16 a #19 mientras sigan abiertas.
 
+## Captura de telemetría — en curso
+
+Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto «Telemetría de tu compañía – Captura en el frontend».
+
+- [x] **Stub:** `POST /telemetry/events` valida el sobre, lo apunta en el log y responde `{"received": N}`, sin guardar. `TELEMETRY_ENDPOINT` declarada en la API. 456 pruebas.
+- [ ] **Servicio** de telemetría del backoffice, con `track()` como única entrada.
+- [ ] **Instrumentación** de los obligatorios, el piso técnico y el resto de eventos.
+- [ ] **Cierre:** Web Vitals, verificación en Network y PR `feat: telemetry event capture`.
+
 ## Próximo
 
 Contenedorización (infra-40) en revisión. Después: instrumentar la telemetría (6), empezando por los requisitos previos que están en la deuda técnica, pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
@@ -277,7 +286,7 @@ Contenedorización (infra-40) en revisión. Después: instrumentar la telemetrí
 | Asunto | Estado |
 | --- | --- |
 | **Datos que faltan en el inventario para la telemetría** | Aprobados por Diego el 24/12/2026, sin implementar: `Asset.product_category`, `Asset.programme_id`, `Asset.min_stock` (valor inicial 6) y `AssetEntry.unit_cost`. Sin ellos, los eventos obligatorios salen incompletos o no se pueden emitir. Van antes de instrumentar y cambian tablas que ya existen, así que `create_all` no basta: ver «Migraciones con Alembic» |
-| **Infraestructura que pide el plan de telemetría** | Sin implementar: ruta que recibe los eventos, cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
+| **Infraestructura que pide el plan de telemetría** | La ruta que recibe los eventos existe como stub, sin guardar ni limitar la frecuencia. Sin implementar: cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
 | **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
