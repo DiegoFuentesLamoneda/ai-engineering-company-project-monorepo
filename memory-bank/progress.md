@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (en curso, el proyecto de caché en `feature/caching-optimisation`; hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento y auditoría de serialización terminadas, pendientes de aprobación en las PRs #16, #17 y #18)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización y caché terminadas, pendientes de aprobación en las PRs #16, #17, #18 y #19)._
 
 ## Entregado
 
@@ -21,6 +21,7 @@ _Última actualización: 24 de diciembre de 2026 (en curso, el proyecto de cach�
 | 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
 | Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
 | Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
+| Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -244,14 +245,14 @@ Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PR
 
 Junta las PRs #16, #17 y #18, que siguen abiertas, con sus conflictos ya resueltos. No tiene PR ni se entrega: es la base del siguiente proyecto, porque la #18 salió de `main` y no contenía las otras dos. Cómo se encadenan los proyectos, en el punto 9 de [`AGENTS.md`](../AGENTS.md).
 
-## Optimización de rendimiento: caché — en curso
+## Optimización de rendimiento: caché — entregado (#19)
 
 Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. El informe es [`CACHING_REPORT.md`](../CACHING_REPORT.md).
 
 - [x] **Medir:** middleware `api.timing`, seeder de volumen, medición de antes y tabla con los 31 endpoints.
 - [x] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` (39 → 1,8 ms) y `GET /inventory/products` (23,5 → 3,3 ms).
 - [x] **Backoffice:** `React.lazy` en el informe del CSV (−4,6 KB) y el formulario de tarifa (−0,4 KB), y `useMemo` + `memo` en la tabla de incidencias (filtrar: 244 → 60 ms; cambiar un estado: 379 → 3 ms, con 5.000 filas).
-- [ ] **Cierre:** informe completo, PR y ficha en la biblioteca.
+- [x] **Cierre:** informe completo, ficha en la biblioteca y PR hacia `main`: [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19), abierta el 24/12/2026. Incluye las #16, #17 y #18 mientras sigan abiertas.
 
 ## Próximo
 
