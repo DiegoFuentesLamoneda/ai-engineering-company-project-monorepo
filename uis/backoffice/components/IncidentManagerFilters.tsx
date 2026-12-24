@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useFilterTelemetry } from "@/hooks/useFilterTelemetry";
 import {
   BRANCH_LABELS,
   BRANCH_VALUES,
@@ -138,8 +139,10 @@ export default function IncidentManagerFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const telemetria = useFilterTelemetry("incidents");
 
   function actualizar(clave: Clave, valor: string) {
+    telemetria.chosen(clave, valor);
     const params = new URLSearchParams(searchParams.toString());
     if (valor) params.set(clave, valor);
     else params.delete(clave);

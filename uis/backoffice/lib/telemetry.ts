@@ -44,6 +44,9 @@ let flushTimer: number | null = null;
 const waiting = new Set<WaitingBatch>();
 let listening = false;
 
+/** El plan los quiere sin usuario: la sesión ya basta para lo que responden. */
+const ANONYMOUS_EVENTS = new Set(["session_expired"]);
+
 /**
  * Apunta un evento. Los nombres y las propiedades que admite cada uno están
  * en docs/telemetry/event-schemas.json.
@@ -58,7 +61,7 @@ export function track(eventType: string, properties: Record<string, unknown>): v
       eventId: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
       sessionId: getSessionId(),
-      userId: getUserId(),
+      userId: ANONYMOUS_EVENTS.has(eventType) ? null : getUserId(),
       event_type: eventType,
       schemaVersion: TELEMETRY_SCHEMA_VERSION,
       requestId: currentRequestId(),
@@ -66,7 +69,12 @@ export function track(eventType: string, properties: Record<string, unknown>): v
     });
     listenToPageHide();
 
-    if (queue.length >= MAX_BATCH_SIZE) {
+    if (document.visibilityState === "hidden") {
+      // La página se está cerrando y el aviso de listenToPageHide puede haber
+      // pasado ya. Se espera a que acabe este turno para juntar los eventos
+      // que se apunten a la vez.
+      queueMicrotask(sendPendingWithBeacon);
+    } else if (queue.length >= MAX_BATCH_SIZE) {
       flush();
     } else {
       // El plazo cuenta desde el primer evento de la cola. Si cada evento lo

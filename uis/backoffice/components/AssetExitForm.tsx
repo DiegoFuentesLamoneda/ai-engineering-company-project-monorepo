@@ -30,7 +30,7 @@ export default function AssetExitForm() {
   }
 
   return (
-    <form onSubmit={form.enviar} noValidate className="space-y-5">
+    <form onSubmit={form.enviar} onChange={form.alCambiar} noValidate className="space-y-5">
       <OrderConfirmation texto={form.confirmacion} />
 
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">

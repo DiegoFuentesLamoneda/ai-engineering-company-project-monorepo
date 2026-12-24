@@ -1,6 +1,6 @@
 # Plan de telemetría de Nexova
 
-Qué eventos va a emitir la plataforma interna de Nexova, para qué sirve cada uno y dónde se capturan. Es un documento de diseño: no hay nada instrumentado todavía. Quien lo implemente debería poder hacerlo sin preguntar.
+Qué eventos va a emitir la plataforma interna de Nexova, para qué sirve cada uno y dónde se capturan. Es el documento de diseño: quien lo implemente debería poder hacerlo sin preguntar. Lo que emite el backoffice ya está instrumentado (qué archivo captura cada evento, en [su README](../../uis/backoffice/README.md#telemetría-qué-se-captura-y-dónde)); lo que emite la API, todavía no.
 
 | | |
 | --- | --- |
@@ -24,14 +24,14 @@ El BRIEFING habla de material de formación. El inventario que existe se constru
 | `OutboundOrder` | `AssetExit` | Directa |
 | `office`: `valencia`, `miami` | `"Valencia"`, `"Miami"` | Pasar a minúsculas |
 | `currency`: `EUR`, `USD` | No se guarda en el inventario | Se deduce de la oficina: Valencia `EUR`, Miami `USD`. Nunca se convierte |
-| `product_category`: `training_kit`, `certification`, `onboarding_equipment` | `category`: `hardware`, `peripherals`, `office_supplies`, `training_materials` | **No se puede deducir**: `training_materials` puede ser un kit o un certificado |
-| `programme_id` | No existe | **Falta el dato** |
-| Costo unitario | No existe | **Falta el dato** |
-| Mínimo configurado | No existe. La interfaz pinta «stock bajo» con una constante, `LOW_STOCK_MAX = 5` en [`inventory.ts`](../../uis/backoffice/lib/inventory.ts) | **Falta el dato** |
+| `product_category`: `training_kit`, `certification`, `onboarding_equipment` | `category`: `hardware`, `peripherals`, `office_supplies`, `training_materials` | No se puede deducir: `training_materials` puede ser un kit o un certificado. Lo guarda `Asset.product_category` (R1) |
+| `programme_id` | `Asset.programme_id` (R2) | Directa. Los equipos de incorporación llevan `onboarding` (decisión de Diego, 24/12/2026) |
+| Costo unitario | `AssetEntry.unit_cost` (R4) | Directa |
+| Mínimo configurado | `Asset.min_stock` (R3). La interfaz sigue pintando «stock bajo» con una constante, `LOW_STOCK_MAX = 5` en [`inventory.ts`](../../uis/backoffice/lib/inventory.ts) | Directa |
 
 ### Requisitos previos
 
-Sin estos cuatro datos no se pueden emitir completas las métricas obligatorias. Son cambios del modelo de inventario: van **antes** de instrumentar y no forman parte de este plan. Los cuatro cambios están aprobados (24/12/2026).
+Sin estos cuatro datos no se pueden emitir completas las métricas obligatorias. Son cambios del modelo de inventario: van **antes** de instrumentar y no forman parte de este plan. Los cuatro cambios están aprobados (24/12/2026) y hechos en el código; en Supabase entran con [`services/api/sql/`](../../services/api/sql/).
 
 | # | Cambio | Qué bloquea si no se hace |
 | --- | --- | --- |
@@ -333,7 +333,7 @@ Códigos de `order_validation_failed.errors`, que son los mismos para el formula
 
 #### 1. `inbound_order_created`
 
-Una entrada de material se ha guardado. **Lo emite:** la API. **`userId`:** siempre.
+Una entrada de material se ha guardado. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -352,7 +352,7 @@ Una entrada de material se ha guardado. **Lo emite:** la API. **`userId`:** siem
 
 #### 2. `outbound_order_created`
 
-Una salida de material se ha guardado. **Lo emite:** la API. **`userId`:** siempre.
+Una salida de material se ha guardado. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -371,7 +371,7 @@ Una salida de material se ha guardado. **Lo emite:** la API. **`userId`:** siemp
 
 #### 3. `stock_threshold_triggered`
 
-Una salida ha dejado el stock por debajo del mínimo, y antes de ella no lo estaba. **Lo emite:** la API. **`userId`:** siempre.
+Una salida ha dejado el stock por debajo del mínimo, y antes de ella no lo estaba. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -391,7 +391,7 @@ Una salida ha dejado el stock por debajo del mínimo, y antes de ella no lo esta
 
 #### 4. `direct_stock_edit_rejected`
 
-La API ha rechazado un intento de fijar el stock fuera de una orden. **Lo emite:** la API. **`userId`:** si hay sesión.
+La API ha rechazado un intento de fijar el stock fuera de una orden. **Lo emite:** el backoffice. **`userId`:** si hay sesión.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -411,7 +411,7 @@ La API ha rechazado un intento de fijar el stock fuera de una orden. **Lo emite:
 
 #### 5. `kit_cost_variance_detected`
 
-El costo unitario de una entrada se aparta más del umbral respecto al histórico del mismo material y proveedor. **Lo emite:** la API. **`userId`:** siempre.
+El costo unitario de una entrada se aparta más del umbral respecto al histórico del mismo material y proveedor. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -434,7 +434,7 @@ El costo unitario de una entrada se aparta más del umbral respecto al históric
 
 #### 6. `order_validation_failed`
 
-Un envío de orden no ha pasado la validación. Un evento por intento, no por campo. **Lo emite:** la API o el backoffice, nunca los dos por el mismo intento. **`userId`:** si hay sesión.
+Un envío de orden no ha pasado la validación. Un evento por intento, no por campo. **Lo emite:** el backoffice, tanto si lo frena el formulario como si lo rechaza la API. **`userId`:** si hay sesión.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -454,7 +454,7 @@ Un envío de orden no ha pasado la validación. Un evento por intento, no por ca
 
 #### 7. `order_rejected`
 
-La orden era válida, pero una regla de negocio la ha impedido. **Lo emite:** la API. **`userId`:** siempre.
+La orden era válida, pero una regla de negocio la ha impedido. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
@@ -828,7 +828,9 @@ Batch quiere decir «sin prisa», no «sin importancia». Un lote guardado en me
 | Los cinco obligatorios | El BRIEFING los exige de punta a punta. Además, `stock_threshold_triggered` solo se emite al cruzar el mínimo: si se pierde, no hay un segundo aviso |
 | `incident_status_changed` · `supplier_rate_updated` | La base de datos guarda solo el último valor. El evento es la única copia del historial |
 
-Estos siete se escriben en una cola en disco antes de responder a la petición, dentro del volumen `api-storage` que ya sobrevive a los despliegues. Se borran de ella cuando el almacén confirma que los tiene. Si la escritura falla, la operación sigue y queda anotado en el log. En el resto, perder un lote por un reinicio es aceptable: son tendencias.
+**Los cinco obligatorios los emite el backoffice, no la API** (decisión de Diego, 24/12/2026): el encargo de la captura pide que todo pase por `track()`. La API calcula el cruce del mínimo y la desviación de costo, y los devuelve en la respuesta de la orden. Tiene dos consecuencias: una orden registrada sin pasar por el backoffice no deja evento, y si falla el envío tras los reintentos, el evento se pierde. La orden sigue en la base de datos, así que el recuento se puede reconstruir. La cola en disco queda para cuando los emita la API.
+
+Con la API como emisora, estos siete se escriben en una cola en disco antes de responder a la petición, dentro del volumen `api-storage` que ya sobrevive a los despliegues. Se borran de ella cuando el almacén confirma que los tiene. Si la escritura falla, la operación sigue y queda anotado en el log. En el resto, perder un lote por un reinicio es aceptable: son tendencias.
 
 ### Límites de frecuencia
 

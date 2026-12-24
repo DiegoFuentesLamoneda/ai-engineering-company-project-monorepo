@@ -128,3 +128,13 @@ export function parseQuantity(texto: string): number | null {
   const n = Number(texto);
   return n > 0 ? n : null;
 }
+
+/**
+ * Un costo válido: mayor que cero, con dos decimales como mucho. Admite la
+ * coma, que es como se escribe en España.
+ */
+export function parseUnitCost(texto: string): number | null {
+  if (!/^\d{1,8}([.,]\d{1,2})?$/.test(texto.trim())) return null;
+  const n = Number(texto.trim().replace(",", "."));
+  return n > 0 ? n : null;
+}

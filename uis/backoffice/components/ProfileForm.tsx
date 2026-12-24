@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import FormField, { FormAlert, SUBMIT_CLASS } from "@/components/FormField";
 import LoadError from "@/components/LoadError";
 import {
@@ -69,6 +70,7 @@ export default function ProfileForm() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("profile_edit");
   // Cada «Reintentar» suma uno y vuelve a pedir el perfil.
   const [intento, setIntento] = useState(0);
 
@@ -116,6 +118,7 @@ export default function ProfileForm() {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
       setAviso(null);
+      telemetria.failed();
       return;
     }
 
@@ -123,6 +126,8 @@ export default function ProfileForm() {
     if (Object.keys(cambios).length === 0) {
       setErrorGeneral(null);
       setAviso("No hay cambios que guardar.");
+      // Lo ha dejado como estaba y lo sabe: no es un abandono.
+      telemetria.completed();
       return;
     }
 
@@ -132,12 +137,14 @@ export default function ProfileForm() {
 
     try {
       const perfil = await updateMyProfile(cambios);
+      telemetria.completed();
       // Se muestra lo que ha guardado la API (sin espacios sobrantes, por ejemplo).
       setGuardado(aValores(perfil));
       setValores(aValores(perfil));
       setAviso("Cambios guardados.");
       notifyProfileChange(perfil);
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se han podido guardar los cambios. Inténtalo de nuevo.");
         return;
@@ -174,6 +181,7 @@ export default function ProfileForm() {
   return (
     <form
       onSubmit={enviar}
+      onChange={telemetria.onChange}
       noValidate
       className="max-w-lg space-y-5 rounded-lg border border-marca-800 bg-marca-900 p-6"
     >

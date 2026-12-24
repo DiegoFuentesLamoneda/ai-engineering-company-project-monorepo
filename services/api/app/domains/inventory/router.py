@@ -40,9 +40,9 @@ from .exceptions import AssetNotFoundError, DuplicateSkuError, InsufficientStock
 from .schemas import (
     AssetCreate,
     AssetEntryCreate,
-    AssetEntryRead,
+    AssetEntryCreated,
     AssetExitCreate,
-    AssetExitRead,
+    AssetExitCreated,
     AssetRead,
     InventoryOrders,
     Office,
@@ -130,14 +130,14 @@ def get_product(id: int, db: Db) -> AssetRead:  # noqa: A002 — `{id}`, literal
 
 @router.post(
     "/orders/inbound",
-    response_model=AssetEntryRead,
+    response_model=AssetEntryCreated,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una entrada de activos (compra o entrega recibida)",
     responses={**NOT_FOUND, **BUSINESS_RULE},
 )
 def register_inbound(
     data: AssetEntryCreate, db: Db, cache: AssetsCache, caller: CurrentUser
-) -> AssetEntryRead:
+) -> AssetEntryCreated:
     # El autor sale del token, nunca del cuerpo: nadie registra en nombre de otro.
     try:
         with cache.invalidated_after():
@@ -150,14 +150,14 @@ def register_inbound(
 
 @router.post(
     "/orders/outbound",
-    response_model=AssetExitRead,
+    response_model=AssetExitCreated,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una salida de activos (asignación o consumo)",
     responses={**NOT_FOUND, **BUSINESS_RULE},
 )
 def register_outbound(
     data: AssetExitCreate, db: Db, cache: AssetsCache, caller: CurrentUser
-) -> AssetExitRead:
+) -> AssetExitCreated:
     try:
         with cache.invalidated_after():
             return service.register_exit(db, data, user_uuid=str(caller.id))

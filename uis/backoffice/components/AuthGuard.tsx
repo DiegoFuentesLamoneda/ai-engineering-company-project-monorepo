@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import InlineScript from "@/components/InlineScript";
 import { LOGIN_PATH, loginUrl } from "@/lib/auth-routes";
 import {
-  clearToken,
   getToken,
   HIDE_WITHOUT_SESSION_SCRIPT,
   lastSessionEnd,
   sessionTimeLeft,
 } from "@/lib/session";
+import { endSession } from "@/lib/session-end";
 import { useSession } from "@/lib/useSession";
 
 /** El máximo que admite setTimeout (unos 24 días); más, y dispara al momento. */
@@ -54,7 +54,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       if (contenido.current) contenido.current.hidden = false;
       const restante = sessionTimeLeft();
       if (restante === null) return;
-      const temporizador = window.setTimeout(() => clearToken(), Math.min(restante, MAX_TIMEOUT));
+      const temporizador = window.setTimeout(
+        () => endSession("token_expired"),
+        Math.min(restante, MAX_TIMEOUT),
+      );
       return () => window.clearTimeout(temporizador);
     }
 
@@ -66,6 +69,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     // Un token guardado que ya no vale (caducado o mal formado) también es
     // una sesión que terminó, aunque se abriera la página con él.
     const caducada = habiaSesion.current || lastSessionEnd() === "ended" || getToken() !== null;
+    endSession("token_expired");
     const aqui = window.location.pathname + window.location.search;
     // replace y no push: "atrás" desde /login no debe volver a esta página.
     router.replace(loginUrl(aqui, window.location.origin, caducada));

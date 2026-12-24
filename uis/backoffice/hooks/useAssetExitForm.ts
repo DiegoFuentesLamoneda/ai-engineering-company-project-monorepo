@@ -5,9 +5,17 @@ import { useSearchParams } from "next/navigation";
 import { parseQuantity } from "@/components/InventoryFormParts";
 import { useAssetStock } from "@/hooks/useAssetStock";
 import { useAssets } from "@/hooks/useAssets";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError } from "@/lib/api";
 import { createAssetExit, getAsset } from "@/lib/inventory";
 import { EXIT_TYPE_LABELS } from "@/lib/labels";
+import {
+  type FieldProblem,
+  numberProblem,
+  trackExitCreated,
+  trackOrderFailed,
+  trackOrderValidationFailed,
+} from "@/lib/telemetry-inventory";
 import type { ExitType } from "@/types/inventory";
 
 export type CampoSalida = "asset_id" | "quantity" | "exit_type" | "assigned_to";
@@ -45,6 +53,7 @@ export function useAssetExitForm() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("outbound_order_create");
 
   // Un ?asset= que no está en la lista se queda sin elegir.
   const elegido = assets.find((a) => String(a.id) === assetId);
@@ -102,6 +111,13 @@ export function useAssetExitForm() {
     if (!elegido || unidades === null || !tipo || Object.keys(erroresLocales).length > 0) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      const problemas: FieldProblem[] = [];
+      if (!elegido) problemas.push({ field: "asset_id", code: "missing" });
+      if (unidades === null) problemas.push(numberProblem("quantity", cantidad));
+      if (!tipo) problemas.push({ field: "exit_type", code: "missing" });
+      if (erroresLocales.assigned_to) problemas.push({ field: "assigned_to", code: "missing" });
+      trackOrderValidationFailed("outbound", "client", elegido, unidades, problemas);
+      telemetria.failed();
       return;
     }
 
@@ -118,6 +134,9 @@ export function useAssetExitForm() {
         assigned_to: tipo === "allocation" ? empleado.trim() : null,
         office: elegido.office,
       });
+
+      trackExitCreated(elegido, salida);
+      telemetria.completed();
 
       // El stock que queda, leído de la API. Si esa lectura falla, la salida
       // ya está guardada: se confirma igual, sin la cifra.
@@ -142,10 +161,12 @@ export function useAssetExitForm() {
       setEmpleado("");
       recargar();
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido registrar la salida. Inténtalo de nuevo.");
         return;
       }
+      trackOrderFailed("outbound", elegido, unidades, e);
 
       if (e.status === 400) {
         // Stock insuficiente: «Insufficient stock for asset '…'. Available: …,
@@ -199,5 +220,7 @@ export function useAssetExitForm() {
     cambiarTipo,
     cambiarEmpleado,
     enviar,
+    /** Para el onChange del <form>: apunta que se ha empezado a rellenar. */
+    alCambiar: telemetria.onChange,
   };
 }

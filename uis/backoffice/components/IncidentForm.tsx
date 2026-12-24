@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError, createIncident } from "@/lib/api";
 import {
   BRANCH_LABELS,
@@ -133,6 +134,7 @@ export default function IncidentForm() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [registrada, setRegistrada] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("incident_create");
 
   // Si la reporta personal de una oficina, la sede es la de esa oficina: se
   // resalta para que no se quede en la primera de la lista sin pensarlo.
@@ -164,6 +166,7 @@ export default function IncidentForm() {
     ) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      telemetria.failed();
       return;
     }
 
@@ -181,10 +184,12 @@ export default function IncidentForm() {
 
     try {
       const incidencia = await createIncident(input);
+      telemetria.completed();
       // Formulario limpio para la siguiente y confirmación con lo registrado.
       setValores(VALORES_INICIALES);
       setRegistrada(incidencia.title);
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido registrar la incidencia. Inténtalo de nuevo.");
         return;
@@ -213,7 +218,7 @@ export default function IncidentForm() {
     : "Si no corresponde a una oficina concreta, usa Central.";
 
   return (
-    <form onSubmit={enviar} noValidate>
+    <form onSubmit={enviar} onChange={telemetria.onChange} noValidate>
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="title" className={CLASE_ETIQUETA}>

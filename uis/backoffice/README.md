@@ -160,7 +160,7 @@ Miami. El stock nunca se escribe: es el neto de entradas menos salidas, y lo cal
 | Ruta | Qué hace | Endpoint |
 | --- | --- | --- |
 | `/inventory/products` | Activos con su stock en color, la leyenda de los umbrales y, en cada fila, «+ Entrada» y «− Salida» con el activo ya elegido | `GET /inventory/products` |
-| `/inventory/orders/inbound` | Registrar una entrada de activos (entrega recibida). Confirmación y formulario limpio al guardar; el error de la API, en un aviso | `POST /inventory/orders/inbound` |
+| `/inventory/orders/inbound` | Registrar una entrada de activos (entrega recibida), con su costo unitario en la moneda de la oficina. Confirmación y formulario limpio al guardar; el error de la API, en un aviso | `POST /inventory/orders/inbound` |
 | `/inventory/orders/outbound` | Registrar una salida (asignación o consumo). Muestra el stock del activo elegido antes de escribir la cantidad, avisa si se supera y enseña el `400` junto a la cantidad | `GET /inventory/products/{id}` · `POST /inventory/orders/outbound` |
 | `/inventory/orders` | Historial de solo lectura: tipo, activo, cantidad, detalle, oficina, fecha y `user_uuid` | `GET /inventory/orders` |
 
@@ -263,9 +263,11 @@ app/                         Rutas (App Router)
     inventory/orders/outbound/  Registrar una salida de activos
     account/profile/         Mi perfil
     account/change-password/ Cambiar la contraseña con la actual
+instrumentation-client.ts    Escucha los errores no gestionados antes de que arranque React
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  TelemetryListener.tsx      Pantallas vistas y tiempos de carga; no pinta nada
   PendingNumber.tsx          El «–» que guarda el sitio de una cifra mientras se pide
   InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
@@ -308,11 +310,18 @@ hooks/                       Lógica de datos reutilizable
   useAssets.ts               Activos con su stock: la tabla y los desplegables
   useAssetStock.ts           Stock del activo elegido, pedido a la API al cambiar la selección
   useAssetExitForm.ts        Formulario de salida: valores, validación, envío y respuesta a cada error
+  useFormTelemetry.ts        Sigue un formulario: empezado, fallido, completado o abandonado
+  useFilterTelemetry.ts      Apunta los filtros y las búsquedas de un listado
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
   session.ts                 Token en localStorage, caducidad y cuenta leídas del JWT, sessionId de la pestaña y aviso entre pestañas
   telemetry.ts               track(): única entrada de la telemetría. Cola, lotes, reintentos y sendBeacon
+  telemetry-inventory.ts     Eventos de inventario: de la respuesta de la API a las propiedades del plan
+  telemetry-forms.ts         Formularios empezados y abandonados
+  telemetry-errors.ts        Errores no gestionados, con huella y sin mensaje
+  telemetry-routes.ts        Nombre de cada pantalla sin IDs, y su sección
+  session-end.ts             Cierra una sesión caducada o rechazada, y lo apunta antes de borrar el token
   request-id.ts              Identificador de la petición a la que pertenece un evento
   useSession.ts              Hook: ¿hay sesión válida? (useSyncExternalStore)
   auth-routes.ts             Rutas de acceso y validación de ?next=
@@ -384,6 +393,28 @@ reintenta a los 2, 4 y 8 s y después descarta el lote: medir nunca puede estorb
 Es el único `fetch` fuera de `lib/api.ts`, porque ahí un fallo de la telemetría podría cerrar la
 sesión o contarse a sí mismo. Los nombres y propiedades válidos están en
 [`event-schemas.json`](../../docs/telemetry/event-schemas.json).
+
+### Telemetría: qué se captura y dónde
+
+Quince eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados con ● son los obligatorios del BRIEFING.
+
+| Evento | Cuándo | Quién lo captura |
+| --- | --- | --- |
+| ● `inbound_order_created` · ● `kit_cost_variance_detected` | La API confirma una entrada | [`AssetEntryForm`](./components/AssetEntryForm.tsx) |
+| ● `outbound_order_created` · ● `stock_threshold_triggered` | La API confirma una salida | [`useAssetExitForm`](./hooks/useAssetExitForm.ts) |
+| ● `direct_stock_edit_rejected` | La API rechaza escribir `current_stock` | [`lib/inventory.ts`](./lib/inventory.ts) |
+| `order_validation_failed` · `order_rejected` | Una orden no pasa el formulario o la rechaza la API | Los dos formularios de órdenes |
+| `page_viewed` · `page_load_recorded` | Se abre una pantalla · carga desde cero (LCP y TTFB) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `frontend_error_captured` | `window.onerror`, promesa sin capturar o error al pintar | [`instrumentation-client.ts`](./instrumentation-client.ts), [`error.tsx`](./app/error.tsx) y [`global-error.tsx`](./app/global-error.tsx) |
+| `api_request_failed` | Una API no da una respuesta utilizable. Un 4xx o un 5xx no cuenta: es de la API | [`lib/api.ts`](./lib/api.ts) |
+| `session_expired` | La sesión acaba sin que nadie la cierre | [`lib/session-end.ts`](./lib/session-end.ts) |
+| `form_started` · `form_abandoned` | Se empieza un formulario · se deja a medias | [`useFormTelemetry`](./hooks/useFormTelemetry.ts) |
+| `list_filtered` | Se filtra o se busca en un listado, sin el texto buscado | [`useFilterTelemetry`](./hooks/useFilterTelemetry.ts) |
+
+- **El inventario se traduce en un solo archivo**, [`lib/telemetry-inventory.ts`](./lib/telemetry-inventory.ts): el proveedor y el empleado no salen nunca.
+- **Un material sin categoría no emite, y sin programa no emite órdenes creadas**: el plan exige esos datos. Hoy solo le pasa al papel, que no es material de formación ni de incorporación.
+- **De un error viaja una huella, no el mensaje**, que podría llevar el nombre de un candidato.
+- **`direct_stock_edit_rejected` casi nunca saltará**: ninguna pantalla deja editar el stock.
 
 **Etiquetas de dominio separadas.** `lib/labels.ts` traduce los valores de la API a las
 etiquetas del `CONTEXT` de Nexova. Los valores crudos (`in_progress`, `offer_presented`) nunca

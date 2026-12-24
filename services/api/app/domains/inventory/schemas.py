@@ -19,10 +19,13 @@ Lo que no los cumple es un 422 y no llega a la base de datos.
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from .models import DEFAULT_MIN_STOCK
 
 
 class Category(StrEnum):
@@ -30,6 +33,14 @@ class Category(StrEnum):
     PERIPHERALS = "peripherals"
     OFFICE_SUPPLIES = "office_supplies"
     TRAINING_MATERIALS = "training_materials"
+
+
+class ProductCategory(StrEnum):
+    """Tipo de material del BRIEFING de telemetría. El material de oficina no tiene."""
+
+    TRAINING_KIT = "training_kit"
+    CERTIFICATION = "certification"
+    ONBOARDING_EQUIPMENT = "onboarding_equipment"
 
 
 class Office(StrEnum):
@@ -51,6 +62,14 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 Quantity = Annotated[int, Field(gt=0, description="Unidades. Mayor que cero")]
 
 
+# Identificador de programa, como `ventas-b2b`: minúsculas, cifras y guiones.
+# El mismo formato que exige `docs/telemetry/event-schemas.json`.
+ProgrammeId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)]
+
+# Decimal, no float: 0.1 + 0.2 en float no da 0.3, y esto es dinero.
+UnitCost = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
+
+
 # --- Activos -----------------------------------------------------------------
 
 
@@ -65,6 +84,13 @@ class AssetCreate(BaseModel):
     sku: NonEmptyStr = Field(examples=["NXV-IT-001"])
     category: Category
     office: Office
+    product_category: ProductCategory | None = Field(
+        default=None, description="Tipo de material para las métricas. Vacío en el material de oficina"
+    )
+    programme_id: ProgrammeId | None = Field(
+        default=None, description="Programa o área del material", examples=["ventas-b2b"]
+    )
+    min_stock: int = Field(default=DEFAULT_MIN_STOCK, ge=1, description="Por debajo de esto hay que reponer")
 
 
 class AssetRead(BaseModel):
@@ -75,6 +101,9 @@ class AssetRead(BaseModel):
     sku: str
     category: Category
     office: Office
+    product_category: ProductCategory | None
+    programme_id: str | None
+    min_stock: int
     current_stock: int
 
 
@@ -93,6 +122,13 @@ class AssetEntryCreate(BaseModel):
     quantity: Quantity
     supplier: NonEmptyStr = Field(examples=["TechDistrib Valencia S.L."])
     office: Office = Field(description="Oficina receptora. La misma que la del activo")
+    # Opcional para no romper el contrato del ticket NXV-0201, que no lo pide.
+    # El formulario del backoffice sí lo exige.
+    unit_cost: UnitCost | None = Field(
+        default=None,
+        description="Costo por unidad en la moneda de la oficina: EUR en Valencia, USD en Miami",
+        examples=[12.5],
+    )
 
 
 class AssetExitCreate(BaseModel):
@@ -152,6 +188,37 @@ class AssetExitRead(BaseModel):
     office: Office
     created_at: datetime
     user_uuid: str
+
+
+# --- Lo que se calcula al registrar una orden ---------------------------------
+#
+# Solo van en la respuesta del POST. El backoffice los convierte en eventos de
+# telemetría; la lista de órdenes no los necesita y no los calcula.
+
+
+class CostVariance(BaseModel):
+    """El costo de una entrada se aparta de lo que ese proveedor solía cobrar."""
+
+    baseline_unit_cost: float = Field(description="Media de las entradas anteriores")
+    variance_pct: float = Field(description="Desviación en %. Positiva si sube")
+    threshold_pct: float = Field(description="Umbral aplicado")
+    baseline_orders: int = Field(description="Cuántas entradas forman la media")
+
+
+class StockAlert(BaseModel):
+    """Una salida ha dejado el stock por debajo del mínimo, y antes no lo estaba."""
+
+    stock_after: int
+    min_stock: int
+
+
+class AssetEntryCreated(AssetEntryRead):
+    unit_cost: float | None
+    cost_variance: CostVariance | None = Field(description="Nulo si el costo es el habitual o no hay con qué comparar")
+
+
+class AssetExitCreated(AssetExitRead):
+    stock_alert: StockAlert | None = Field(description="Nulo si la salida no cruza el mínimo")
 
 
 class InventoryOrders(BaseModel):

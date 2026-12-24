@@ -94,8 +94,8 @@ Lo fija el briefing [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md
 | `InboundOrder` · `OutboundOrder` | `AssetEntry` · `AssetExit` | Ninguna |
 | `office`: `valencia`, `miami` | `"Valencia"`, `"Miami"` | Minúsculas |
 | `currency`: `EUR`, `USD` | No se guarda | Se deduce de la oficina. Nunca se convierte |
-| `product_category`: `training_kit`, `certification`, `onboarding_equipment` | No existe todavía | **No equivale a `category`**: `training_materials` puede ser un kit o un certificado |
-| `programme_id` | No existe todavía | Programa o área al que pertenece el material |
+| `product_category`: `training_kit`, `certification`, `onboarding_equipment` | `Asset.product_category` | **No equivale a `category`**: `training_materials` puede ser un kit o un certificado |
+| `programme_id` | `Asset.programme_id` | Programa o área al que pertenece el material. Los equipos, `onboarding` (decisión de Diego, 24/12/2026) |
 
 ### Vocabulario de tickets de soporte — analizador de incidencias
 

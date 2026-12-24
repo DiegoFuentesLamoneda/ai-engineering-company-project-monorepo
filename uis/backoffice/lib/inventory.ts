@@ -1,9 +1,10 @@
-import { nexovaRequest } from "@/lib/api";
+import { ApiError, nexovaRequest } from "@/lib/api";
+import { trackDirectStockEditRejected } from "@/lib/telemetry-inventory";
 import type {
   Asset,
-  AssetEntry,
+  AssetEntryCreated,
   AssetEntryInput,
-  AssetExit,
+  AssetExitCreated,
   AssetExitInput,
   InventoryOrders,
 } from "@/types/inventory";
@@ -22,24 +23,42 @@ import type {
  * - un 401 cierra la sesión y la guardia lleva a /login.
  */
 
+/**
+ * nexovaRequest() más un aviso: el stock solo cambia con órdenes. Si alguien
+ * añade una pantalla que lo escriba a mano, la API la frena y queda apuntado.
+ */
+async function inventoryRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  try {
+    return await nexovaRequest<T>(path, options);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 405 || e.status === 422) && typeof options.body === "string") {
+      const body: unknown = JSON.parse(options.body);
+      if (typeof body === "object" && body !== null && "current_stock" in body) {
+        trackDirectStockEditRejected(options.method ?? "POST", path, e.status, body.current_stock);
+      }
+    }
+    throw e;
+  }
+}
+
 // --- Activos ---
 
 /** Todos los activos con su current_stock. */
 export async function getAssets(): Promise<Asset[]> {
-  const activos = await nexovaRequest<Asset[]>("/inventory/products");
+  const activos = await inventoryRequest<Asset[]>("/inventory/products");
   return activos ?? [];
 }
 
 /** Un activo con su stock de este momento. 404 si no existe. */
 export function getAsset(id: number): Promise<Asset> {
-  return nexovaRequest<Asset>(`/inventory/products/${id}`);
+  return inventoryRequest<Asset>(`/inventory/products/${id}`);
 }
 
 // --- Órdenes ---
 
 /** Registra una entrada (entrega recibida). El stock sube al momento. */
-export function createAssetEntry(input: AssetEntryInput): Promise<AssetEntry> {
-  return nexovaRequest<AssetEntry>("/inventory/orders/inbound", {
+export function createAssetEntry(input: AssetEntryInput): Promise<AssetEntryCreated> {
+  return inventoryRequest<AssetEntryCreated>("/inventory/orders/inbound", {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -50,8 +69,8 @@ export function createAssetEntry(input: AssetEntryInput): Promise<AssetEntry> {
  * responde 400 con «Insufficient stock for asset '…'. Available: …,
  * requested: ….» y no escribe nada.
  */
-export function createAssetExit(input: AssetExitInput): Promise<AssetExit> {
-  return nexovaRequest<AssetExit>("/inventory/orders/outbound", {
+export function createAssetExit(input: AssetExitInput): Promise<AssetExitCreated> {
+  return inventoryRequest<AssetExitCreated>("/inventory/orders/outbound", {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -59,7 +78,7 @@ export function createAssetExit(input: AssetExitInput): Promise<AssetExit> {
 
 /** Todas las entradas y salidas, cada una con los datos de su activo. */
 export async function getInventoryOrders(): Promise<InventoryOrders> {
-  const ordenes = await nexovaRequest<InventoryOrders>("/inventory/orders");
+  const ordenes = await inventoryRequest<InventoryOrders>("/inventory/orders");
   return { entries: ordenes?.entries ?? [], exits: ordenes?.exits ?? [] };
 }
 

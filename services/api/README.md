@@ -313,10 +313,10 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `GET /inventory/products?office=` | Los activos con su `current_stock`. `office` (Valencia o Miami) es opcional | `200` · `422` si `office` no es una de las dos |
-| `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office`. Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
+| `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office` y, opcionales, `product_category`, `programme_id` y `min_stock` (6 si no se envía). Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
 | `GET /inventory/products/{id}` | Un activo con su stock actual | `200` · `404` |
-| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office`. El autor sale del token | `201` con la entrada, `asset_name` y `asset_sku` · `400` oficina distinta a la del activo · `404` · `422` |
-| `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
+| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office` y, opcional, `unit_cost`. El autor sale del token | `201` con la entrada, `asset_name`, `asset_sku` y `cost_variance` · `400` oficina distinta a la del activo · `404` · `422` |
+| `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` con la salida y `stock_alert` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
 | `GET /inventory/orders?office=` | Todas las órdenes con `asset_name` y `asset_sku`, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
 
 **El stock nunca se escribe.** `current_stock = SUMA(entradas) − SUMA(salidas)` se calcula en cada lectura. No hay columna, ni `PUT` o `PATCH` sobre un activo: la única forma de cambiarlo es registrar una orden, y cada orden guarda el `user_uuid` de quien la registró (el `id` de su cuenta en TinyDB).
@@ -328,6 +328,20 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | Rutas | Petición con el stock de la semilla | Salida de 99 portátiles | `allocation` sin `assigned_to` |
 | --- | --- | --- | --- |
 | ![Rutas de /inventory](../../docs/screenshots/inventory-docs-routes.png) | ![GET /inventory/products](../../docs/screenshots/inventory-products-seeded.png) | ![400 sin stock](../../docs/screenshots/inventory-outbound-400.png) | ![422 sin assigned_to](../../docs/screenshots/inventory-outbound-422.png) |
+
+**Dos avisos en la respuesta de una orden**, para que el backoffice emita las métricas del [plan de telemetría](../../docs/telemetry/telemetry-plan.md). Son nulos si no hay nada que avisar:
+
+- `cost_variance`, en una entrada: el costo se aparta más de un 10 % del histórico del mismo material y proveedor.
+- `stock_alert`, en una salida: el stock acaba de bajar del mínimo del activo. Si ya estaba por debajo, no se repite.
+
+### Cambios en la base de datos ([`sql/`](./sql/))
+
+Se ejecutan a mano, una vez y en orden, en el SQL Editor de Supabase. **El 001 va antes de arrancar esta versión de la API**: sin él, el inventario da error. Los dos se pueden repetir sin efecto y están probados contra Postgres 16 con el esquema anterior.
+
+| Script | Qué hace |
+| --- | --- |
+| [`001_telemetry_inventory_columns.sql`](./sql/001_telemetry_inventory_columns.sql) | Añade cuatro columnas. No cambia ninguna fila, y la versión anterior de la API sigue funcionando |
+| [`002_telemetry_inventory_values.sql`](./sql/002_telemetry_inventory_values.sql) | Clasifica los activos del ticket. Solo rellena huecos |
 
 ## Rutas de `telemetry`
 
@@ -450,7 +464,6 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 - **Cambiar la contraseña con `PUT /users/{id}` no queda en la auditoría.** Solo se auditan las tres rutas de AUTH-03. `PUT /users/{id}` es la gestión de cuentas de AUTH-01 (la propia persona o un admin) y queda fuera del ticket.
 - **La purga de 90 días solo ocurre al escribir.** Si nadie usa las tres rutas en meses, las entradas viejas siguen en el fichero hasta la siguiente solicitud.
 - **`/docs` sigue anunciando un `422` en las rutas del gestor, que nunca sale.** FastAPI lo añade a toda ruta con parámetros, y la clase de ruta lo convierte en `400` antes de responder. Quitarlo del OpenAPI obliga a reescribir el esquema generado; no compensa para una línea de documentación.
-- **`create_all` crea tablas, no las modifica.** Si mañana se añade una columna a `Asset`, la tabla de Supabase no la recibe al arrancar. Con datos que conservar, hacen falta migraciones (Alembic). Hoy basta con borrar las tablas y volver a sembrar.
+- **`create_all` crea tablas, no las modifica.** Si mañana se añade una columna a `Asset`, la tabla de Supabase no la recibe al arrancar. Con datos que conservar, hacen falta migraciones (Alembic). Hoy los cambios son scripts sueltos en [`sql/`](./sql/), que se ejecutan a mano.
 - **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel con *Restore*, sin perder datos. Hasta entonces, la API no arranca.
-- **El inventario no tiene pantalla en el backoffice.** El ticket pide la API; se usa desde `/docs`.
 - **Todas las cuentas tienen los mismos permisos sobre proveedores e incidencias.** El candado pide estar identificado, no un rol. Dar o quitar permisos por rol (que solo un `manager` cambie tarifas, por ejemplo) es una decisión de negocio que el enunciado no fija.

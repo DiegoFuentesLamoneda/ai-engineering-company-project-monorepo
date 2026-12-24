@@ -269,13 +269,14 @@ Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proye
 Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto «Telemetría de tu compañía – Captura en el frontend».
 
 - [x] **Stub:** `POST /telemetry/events` valida el sobre, lo apunta en el log y responde `{"received": N}`, sin guardar. `TELEMETRY_ENDPOINT` declarada en la API.
-- [x] **Servicio:** [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts), con `track()` como única entrada. Lotes de 10 s o 20 eventos, `sendBeacon` y tres reintentos, comprobado en Chrome. Ningún componente lo llama todavía. 457 pruebas en la API.
-- [ ] **Instrumentación** de los obligatorios, el piso técnico y el resto de eventos.
-- [ ] **Cierre:** Web Vitals, verificación en Network y PR `feat: telemetry event capture`.
+- [x] **Servicio:** [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts), con `track()` como única entrada. Lotes de 10 s o 20 eventos, `sendBeacon` y tres reintentos, comprobado en Chrome.
+- [x] **Instrumentación:** 15 eventos, con los 5 obligatorios y el piso técnico; dónde se captura cada uno, en el [README del backoffice](../uis/backoffice/README.md#telemetría-qué-se-captura-y-dónde). Recorrido en Chrome: 109 eventos en 24 lotes, todos con 200, válidos contra el esquema y sin datos personales. 466 pruebas en la API.
+- [ ] **Base de datos de Supabase:** ejecutar [`001`](../services/api/sql/001_telemetry_inventory_columns.sql) antes de arrancar esta versión, y después [`002`](../services/api/sql/002_telemetry_inventory_values.sql). Probados solo en un Postgres local.
+- [ ] **Cierre:** Web Vitals, eventos de login, captura de Network y PR `feat: telemetry event capture`.
 
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: instrumentar la telemetría (6), empezando por los requisitos previos que están en la deuda técnica, pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: cerrar la captura de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -285,7 +286,7 @@ Contenedorización (infra-40) en revisión. Después: instrumentar la telemetrí
 
 | Asunto | Estado |
 | --- | --- |
-| **Datos que faltan en el inventario para la telemetría** | Aprobados por Diego el 24/12/2026, sin implementar: `Asset.product_category`, `Asset.programme_id`, `Asset.min_stock` (valor inicial 6) y `AssetEntry.unit_cost`. Sin ellos, los eventos obligatorios salen incompletos o no se pueden emitir. Van antes de instrumentar y cambian tablas que ya existen, así que `create_all` no basta: ver «Migraciones con Alembic» |
+| **Datos que faltan en el inventario para la telemetría** | Hechos en el código (`product_category`, `programme_id`, `min_stock` y `unit_cost`). Falta ejecutar los scripts de [`services/api/sql/`](../services/api/sql/) en Supabase. Los colores del stock siguen con la constante de la interfaz, no con `min_stock` |
 | **Infraestructura que pide el plan de telemetría** | La ruta que recibe los eventos existe como stub, sin guardar ni limitar la frecuencia. Sin implementar: cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
 | **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |

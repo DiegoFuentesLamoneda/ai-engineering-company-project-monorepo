@@ -772,7 +772,7 @@
       "x-hypothesis": "cuánto material se produce o compra, para qué programa y con qué costo",
       "x-decision": "planificar la producción de material según la demanda esperada de matrículas (Elena)",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "No. supplier es texto libre y puede llevar el nombre de un contacto: no se envía. Se llega a él por order_id. El costo no es personal, pero es confidencial.",
       "x-delivery": {
@@ -862,7 +862,7 @@
       "x-hypothesis": "qué programas consumen más material y a qué ritmo",
       "x-decision": "anticipar la reposición antes de una ola grande de matrículas (Elena)",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "Sí en el origen: assigned_to es el nombre de quien recibe el material. No se envía, ni siquiera cifrado.",
       "x-delivery": {
@@ -955,7 +955,7 @@
       "x-hypothesis": "con qué frecuencia un programa se queda sin material disponible",
       "x-decision": "ajustar el umbral mínimo o acelerar la reimpresión de ese material",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "No.",
       "x-delivery": {
@@ -1076,7 +1076,7 @@
       "x-hypothesis": "si el personal intenta saltarse el control de trazabilidad del material",
       "x-decision": "reforzar capacitación o permisos en la oficina donde ocurre con más frecuencia (Patricia)",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "El cuerpo de la petición puede traer cualquier cosa: solo se leen current_stock, office y asset_id.",
       "x-delivery": {
@@ -1187,7 +1187,7 @@
       "x-hypothesis": "cuándo un proveedor sube precios de forma anómala",
       "x-decision": "alertar a Elena y a Laura para renegociar o buscar un proveedor alterno",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "No. El proveedor se consulta por order_id, igual que en inbound_order_created.",
       "x-delivery": {
@@ -1340,7 +1340,6 @@
       "x-hypothesis": "qué productos y qué campos acumulan más errores al registrar órdenes",
       "x-decision": "rediseñar ese campo o corregir la ficha de ese producto",
       "x-emitted-by": [
-        "api",
         "backoffice"
       ],
       "x-pii": "Sí en el origen: assigned_to y supplier. Se envía qué campo falló y por qué, nunca su contenido.",
@@ -1468,7 +1467,7 @@
       "x-hypothesis": "cuánta demanda no se pudo atender por falta de material",
       "x-decision": "subir el mínimo de ese producto o traspasar material entre oficinas",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
       "x-pii": "No. assigned_to y supplier no se envían.",
       "x-delivery": {
