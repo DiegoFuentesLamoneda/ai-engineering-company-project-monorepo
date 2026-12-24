@@ -84,6 +84,19 @@ Lo fija el ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](.
 | `allocation` · `consumption` | Asignación a un empleado · Consumo |
 | Nivel de stock: 0 · 1 a 5 · 6 o más | Sin stock (rojo) · Stock bajo (ámbar) · Disponible (verde) |
 
+### Vocabulario de telemetría — inventario visto desde los eventos
+
+Lo fija el briefing [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md). Nombra las mismas cosas que el ticket NXV-0201 con otras palabras. **Estos nombres se usan solo en los eventos**; el código sigue con los suyos:
+
+| En los eventos | En el código | Diferencia |
+| --- | --- | --- |
+| `Product` · `product_id` | `Asset` · `Asset.id` | Ninguna |
+| `InboundOrder` · `OutboundOrder` | `AssetEntry` · `AssetExit` | Ninguna |
+| `office`: `valencia`, `miami` | `"Valencia"`, `"Miami"` | Minúsculas |
+| `currency`: `EUR`, `USD` | No se guarda | Se deduce de la oficina. Nunca se convierte |
+| `product_category`: `training_kit`, `certification`, `onboarding_equipment` | No existe todavía | **No equivale a `category`**: `training_materials` puede ser un kit o un certificado |
+| `programme_id` | No existe todavía | Programa o área al que pertenece el material |
+
 ### Vocabulario de tickets de soporte — analizador de incidencias
 
 Lo fija el briefing [`incidents-file-analysis.es.md`](../docs/contexts/proyectos/incidents-file-analysis.es.md). Interlocutor: **Roberto Díaz** (Customer Support Lead). Los valores se usan literalmente:

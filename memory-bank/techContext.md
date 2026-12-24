@@ -178,7 +178,7 @@ Decidido el 14/12/2026, con «Hito 5 — Backoffice: Interfaz de Gestión de Inv
 - **`lib/inventory.ts` reúne las llamadas a `/inventory`, pero el `fetch` sigue solo en `lib/api.ts`.** El enunciado pide un módulo propio para el inventario; `lib/api.ts` exporta `nexovaRequest()` y el módulo lo usa. Así no se duplican el token, la traducción de errores ni el cierre de sesión ante un `401`, que es justo lo que la decisión «Una sola puerta a la API por aplicación» quería evitar.
 - **Sin `NEXT_PUBLIC_INVENTORY_API_URL`.** El enunciado la propone, pero el inventario está en la misma API que todo lo demás: se usa `NEXT_PUBLIC_NEXOVA_API_URL`. Dos variables con el mismo valor se acaban desincronizando (decisión de Diego).
 - **Rutas sin `/backoffice/` delante** (`/inventory/products`, `/inventory/orders/…`): el backoffice es su propia aplicación y sus rutas empiezan en `/`.
-- **Umbrales de stock en `lib/inventory.ts`**: 0 sin stock, 1 a 5 bajo, 6 o más disponible. Uno para todas las categorías, para que operaciones lo entienda de un vistazo (decisión de Diego). El color siempre va con texto.
+- **Umbrales de stock en `lib/inventory.ts`**: 0 sin stock, 1 a 5 bajo, 6 o más disponible. Uno para todas las categorías, para que operaciones lo entienda de un vistazo (decisión de Diego). El color siempre va con texto. **Se sustituirá** por un mínimo por producto, `min_stock`, con 6 como valor inicial (aprobado el 24/12/2026 con el plan de telemetría). Hasta que se implemente, vale esta constante.
 - **El stock de una salida se pide a la API al elegir el activo** (`GET /inventory/products/{id}`), no se toma de la lista, que puede estar desfasada. El aviso de cantidad no bloquea el envío: quien decide es la API, y su `400` sale junto al campo de cantidad.
 - **La oficina de una orden no se pregunta: es la del activo**, por la decisión A del backend.
 
@@ -294,6 +294,17 @@ Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serializatio
 - **Para diferir un componente pequeño, `React.lazy` + `Suspense`, no `next/dynamic`:** su código propio pesa unos 3 KB y llegó a dejar `/suppliers` peor que antes.
 - **`SupplierRateForm` e `IncidentResults` solo se importan con `lazy`.** Un `import` normal desde la misma pantalla los devolvería a la descarga inicial.
 - **Lo que recibe `IncidentRow` tiene que ser estable** (`useCallback`): una función nueva en cada render repinta todas las filas.
+
+### Telemetría: diseñada, sin instrumentar
+
+Decidido el 24/12/2026. El detalle, en [`docs/telemetry/telemetry-plan.md`](../docs/telemetry/telemetry-plan.md); el contrato, en [`event-schemas.json`](../docs/telemetry/event-schemas.json).
+
+- **Un evento entra solo si hay una decisión detrás.** Lo que no completa «capturamos X para saber Y y decidir Z» queda fuera: cuesta almacenarlo y nadie lo mira.
+- **En los eventos manda el vocabulario del BRIEFING** (`product_id`, `office` en minúsculas), aunque el código diga `Asset`. Quien lee los datos es negocio, no el equipo técnico.
+- **Los esquemas son cerrados** (`additionalProperties: false`): un campo personal añadido por descuido se rechaza en vez de guardarse.
+- **Urgencia y pérdida son preguntas distintas.** Stream o batch depende de si alguien puede actuar ahora. Aparte, siete eventos pasan por una cola en disco porque no hay otra copia o porque son obligatorios.
+- **Nada de datos personales en claro:** ni nombres, ni emails, ni texto de los buscadores, ni IP. La cuenta de un login fallido viaja como HMAC, porque un hash sin clave se revierte probando emails conocidos.
+- **Conservación:** 90 días lo técnico; 24 meses negocio e inventario, con `userId` borrado a los 90 días.
 
 ### CI acotada por rutas
 

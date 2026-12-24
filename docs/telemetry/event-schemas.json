@@ -1,0 +1,3130 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nexova.example/schemas/telemetry-event.json",
+  "title": "Evento de telemetría de Nexova",
+  "description": "Valida un evento completo: el envelope y las propiedades permitidas de su event_type. Las claves x-* documentan el evento y no validan nada. El porqué de cada decisión está en telemetry-plan.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "timestamp",
+    "sessionId",
+    "userId",
+    "event_type",
+    "schemaVersion",
+    "requestId",
+    "properties"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "UUID del evento. Quien recibe descarta los repetidos.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "timestamp": {
+      "description": "Cuándo ocurrió, no cuándo se envió. ISO 8601 en UTC con milisegundos.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "sessionId": {
+      "description": "UUID de la visita al backoffice. Nulo si la petición no viene de él.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "userId": {
+      "description": "UUID de la cuenta. Nulo si no hay sesión válida.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "event_type": {
+      "description": "Nombre del evento, con el formato entidad_acción.",
+      "type": "string",
+      "enum": [
+        "inbound_order_created",
+        "outbound_order_created",
+        "stock_threshold_triggered",
+        "direct_stock_edit_rejected",
+        "kit_cost_variance_detected",
+        "order_validation_failed",
+        "order_rejected",
+        "product_created",
+        "supplier_rate_updated",
+        "incident_file_analyzed",
+        "incident_file_rejected",
+        "incident_status_changed",
+        "login_succeeded",
+        "login_failed",
+        "session_expired",
+        "access_denied",
+        "password_reset_requested",
+        "api_latency_recorded",
+        "page_load_recorded",
+        "cache_lookup_recorded",
+        "frontend_error_captured",
+        "api_error_recorded",
+        "api_request_failed",
+        "page_viewed",
+        "form_started",
+        "form_abandoned",
+        "list_filtered"
+      ]
+    },
+    "schemaVersion": {
+      "description": "Versión del esquema de ese evento. Hoy, todos en 1.0.0.",
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "requestId": {
+      "description": "UUID de la petición HTTP que lo causó. Nulo si no hubo petición.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "properties": {
+      "description": "Solo las propiedades permitidas de ese event_type.",
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "inbound_order_created"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/inbound_order_created"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "outbound_order_created"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/outbound_order_created"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "stock_threshold_triggered"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/stock_threshold_triggered"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "direct_stock_edit_rejected"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/direct_stock_edit_rejected"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "kit_cost_variance_detected"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/kit_cost_variance_detected"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "order_validation_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/order_validation_failed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "order_rejected"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/order_rejected"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "product_created"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/product_created"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "supplier_rate_updated"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/supplier_rate_updated"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "incident_file_analyzed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/incident_file_analyzed"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "incident_file_rejected"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/incident_file_rejected"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "incident_status_changed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/incident_status_changed"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "login_succeeded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/login_succeeded"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "login_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/login_failed"
+          },
+          "userId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "session_expired"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/session_expired"
+          },
+          "userId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "access_denied"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/access_denied"
+          },
+          "userId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "password_reset_requested"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/password_reset_requested"
+          },
+          "userId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "api_latency_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/api_latency_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "page_load_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/page_load_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "cache_lookup_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/cache_lookup_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "frontend_error_captured"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/frontend_error_captured"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "api_error_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/api_error_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "api_request_failed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/api_request_failed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "page_viewed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/page_viewed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "form_started"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/form_started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "form_abandoned"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/form_abandoned"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "list_filtered"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/list_filtered"
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "officeCurrencyMatch": {
+      "description": "Valencia factura en EUR y Miami en USD. Si no hay oficina, no hay moneda.",
+      "oneOf": [
+        {
+          "properties": {
+            "office": {
+              "const": "valencia"
+            },
+            "currency": {
+              "const": "EUR"
+            }
+          }
+        },
+        {
+          "properties": {
+            "office": {
+              "const": "miami"
+            },
+            "currency": {
+              "const": "USD"
+            }
+          }
+        },
+        {
+          "properties": {
+            "office": {
+              "const": null
+            },
+            "currency": {
+              "const": null
+            }
+          }
+        }
+      ]
+    },
+    "inbound_order_created": {
+      "title": "inbound_order_created",
+      "description": "Una entrada de material se ha guardado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "unit_cost"
+      ],
+      "properties": {
+        "order_id": {
+          "description": "id de la orden en su tabla. Permite abrirla para ver el resto",
+          "type": "integer",
+          "minimum": 1
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": "string",
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment"
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades de la orden",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "unit_cost": {
+          "description": "Costo por unidad en currency, con dos decimales como mucho (R4)",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "mandatory",
+      "x-hypothesis": "cuánto material se produce o compra, para qué programa y con qué costo",
+      "x-decision": "planificar la producción de material según la demanda esperada de matrículas (Elena)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No. supplier es texto libre y puede llevar el nombre de un contacto: no se envía. Se llega a él por order_id. El costo no es personal, pero es confidencial.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "La producción de material se planifica por semanas. Saber hoy o mañana que llegó un lote no cambia el plan",
+        "durable": true
+      }
+    },
+    "outbound_order_created": {
+      "title": "outbound_order_created",
+      "description": "Una salida de material se ha guardado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "exit_type"
+      ],
+      "properties": {
+        "order_id": {
+          "description": "id de la orden en su tabla. Permite abrirla para ver el resto",
+          "type": "integer",
+          "minimum": 1
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": "string",
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment"
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades de la orden",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "exit_type": {
+          "description": "Asignado a alguien o consumido",
+          "type": "string",
+          "enum": [
+            "allocation",
+            "consumption"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "mandatory",
+      "x-hypothesis": "qué programas consumen más material y a qué ritmo",
+      "x-decision": "anticipar la reposición antes de una ola grande de matrículas (Elena)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "Sí en el origen: assigned_to es el nombre de quien recibe el material. No se envía, ni siquiera cifrado.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "El ritmo de consumo solo se ve acumulando días. La reposición urgente ya la avisa `stock_threshold_triggered`",
+        "durable": true
+      }
+    },
+    "stock_threshold_triggered": {
+      "title": "stock_threshold_triggered",
+      "description": "Una salida ha dejado el stock por debajo del mínimo, y antes de ella no lo estaba.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "stock_after",
+        "min_stock"
+      ],
+      "properties": {
+        "order_id": {
+          "description": "id de la orden en su tabla. Permite abrirla para ver el resto",
+          "type": "integer",
+          "minimum": 1
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": "string",
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment"
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades de la salida que cruzó el mínimo",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "stock_after": {
+          "description": "Stock tras la salida",
+          "type": "integer",
+          "minimum": 0
+        },
+        "min_stock": {
+          "description": "Mínimo configurado en ese momento (R3)",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "mandatory",
+      "x-hypothesis": "con qué frecuencia un programa se queda sin material disponible",
+      "x-decision": "ajustar el umbral mínimo o acelerar la reimpresión de ese material",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Reponer tarda, y mientras tanto siguen saliendo unidades. Si el aviso llega tarde, el siguiente alumno se queda sin material",
+        "durable": true
+      }
+    },
+    "direct_stock_edit_rejected": {
+      "title": "direct_stock_edit_rejected",
+      "description": "La API ha rechazado un intento de fijar el stock fuera de una orden.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "method",
+        "route",
+        "status_code"
+      ],
+      "properties": {
+        "office": {
+          "description": "Oficina del producto, si se puede saber",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "valencia",
+            "miami",
+            null
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment",
+            null
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Valor de stock que se intentó fijar. Nulo si no era un entero",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "EUR",
+            "USD",
+            null
+          ]
+        },
+        "method": {
+          "description": "Método de la petición",
+          "type": "string",
+          "enum": [
+            "POST",
+            "PUT",
+            "PATCH"
+          ]
+        },
+        "route": {
+          "description": "Plantilla de la ruta",
+          "type": "string",
+          "pattern": "^(unmatched|/[A-Za-z0-9_{}./-]*)$",
+          "maxLength": 120
+        },
+        "status_code": {
+          "description": "Código con el que se rechazó",
+          "type": "integer",
+          "enum": [
+            405,
+            422
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "mandatory",
+      "x-hypothesis": "si el personal intenta saltarse el control de trazabilidad del material",
+      "x-decision": "reforzar capacitación o permisos en la oficina donde ocurre con más frecuencia (Patricia)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "El cuerpo de la petición puede traer cualquier cosa: solo se leen current_stock, office y asset_id.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "El intento ya fue rechazado y no hay daño que frenar. La decisión, capacitar o ajustar permisos, depende de cuántas veces ocurre en cada oficina",
+        "durable": true,
+        "rate_limit": "60 por minuto en total, contando todas las peticiones"
+      }
+    },
+    "kit_cost_variance_detected": {
+      "title": "kit_cost_variance_detected",
+      "description": "El costo unitario de una entrada se aparta más del umbral respecto al histórico del mismo material y proveedor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "unit_cost",
+        "baseline_unit_cost",
+        "variance_pct",
+        "threshold_pct",
+        "baseline_orders"
+      ],
+      "properties": {
+        "order_id": {
+          "description": "id de la orden en su tabla. Permite abrirla para ver el resto",
+          "type": "integer",
+          "minimum": 1
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": "string",
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment"
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades de la orden",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "unit_cost": {
+          "description": "Costo por unidad en currency, con dos decimales como mucho (R4)",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "baseline_unit_cost": {
+          "description": "Media histórica con la que se compara",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "variance_pct": {
+          "description": "Desviación en %, con un decimal. Positiva si sube, negativa si baja",
+          "type": "number"
+        },
+        "threshold_pct": {
+          "description": "Umbral aplicado. Empieza en 10",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "baseline_orders": {
+          "description": "Cuántas entradas previas forman la media. Con una o dos, tomar el aviso con cautela",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "mandatory",
+      "x-hypothesis": "cuándo un proveedor sube precios de forma anómala",
+      "x-decision": "alertar a Elena y a Laura para renegociar o buscar un proveedor alterno",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No. El proveedor se consulta por order_id, igual que en inbound_order_created.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Reclamar un precio es más fácil antes de pagar la factura y de hacer el siguiente pedido",
+        "durable": true
+      }
+    },
+    "order_validation_failed": {
+      "title": "order_validation_failed",
+      "description": "Un envío de orden no ha pasado la validación. Un evento por intento, no por campo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_type",
+        "source",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency",
+        "errors"
+      ],
+      "properties": {
+        "order_type": {
+          "description": "Entrada o salida",
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "source": {
+          "description": "Quién lo frenó. client: el formulario, sin llamar a la API",
+          "type": "string",
+          "enum": [
+            "client",
+            "api"
+          ]
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "valencia",
+            "miami",
+            null
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment",
+            null
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades de la orden. Nulo si el valor no era un entero de 1 o más: el motivo va en errors",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "EUR",
+            "USD",
+            null
+          ]
+        },
+        "errors": {
+          "description": "Lista de {field, code}. Nunca el valor escrito",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "code"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "asset_id",
+                  "quantity",
+                  "supplier",
+                  "exit_type",
+                  "assigned_to",
+                  "office",
+                  "other"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "invalid",
+                  "out_of_range",
+                  "too_long",
+                  "unexpected"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "qué productos y qué campos acumulan más errores al registrar órdenes",
+      "x-decision": "rediseñar ese campo o corregir la ficha de ese producto",
+      "x-emitted-by": [
+        "api",
+        "backoffice"
+      ],
+      "x-pii": "Sí en el origen: assigned_to y supplier. Se envía qué campo falló y por qué, nunca su contenido.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Rediseñar un campo pide ver un patrón, no un caso",
+        "durable": false
+      }
+    },
+    "order_rejected": {
+      "title": "order_rejected",
+      "description": "La orden era válida, pero una regla de negocio la ha impedido.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_type",
+        "reason",
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id",
+        "quantity",
+        "currency"
+      ],
+      "properties": {
+        "order_type": {
+          "description": "Entrada o salida",
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "reason": {
+          "description": "Regla que la impidió",
+          "type": "string",
+          "enum": [
+            "insufficient_stock",
+            "office_mismatch",
+            "product_not_found"
+          ]
+        },
+        "office": {
+          "description": "Oficina de la orden, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1)",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment",
+            null
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "quantity": {
+          "description": "Unidades pedidas",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "Moneda de la oficina. Sin conversión",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "available_stock": {
+          "description": "Stock disponible. Solo con insufficient_stock",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/officeCurrencyMatch"
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "insufficient_stock"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "available_stock"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "available_stock"
+              ]
+            }
+          }
+        }
+      ],
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "cuánta demanda no se pudo atender por falta de material",
+      "x-decision": "subir el mínimo de ese producto o traspasar material entre oficinas",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No. assigned_to y supplier no se envían.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Quien registra la orden ya ve el motivo en pantalla. Subir el mínimo o traspasar material se decide con varios casos",
+        "durable": false
+      }
+    },
+    "product_created": {
+      "title": "product_created",
+      "description": "Se ha dado de alta un producto.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "office",
+        "product_id",
+        "product_category",
+        "programme_id"
+      ],
+      "properties": {
+        "office": {
+          "description": "Oficina del producto, en minúsculas",
+          "type": "string",
+          "enum": [
+            "valencia",
+            "miami"
+          ]
+        },
+        "product_id": {
+          "description": "Asset.id",
+          "type": "integer",
+          "minimum": 1
+        },
+        "product_category": {
+          "description": "Tipo de material (R1). Nulo en material sin categoría del BRIEFING",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "training_kit",
+            "certification",
+            "onboarding_equipment",
+            null
+          ]
+        },
+        "programme_id": {
+          "description": "Programa o área del material (R2), por ejemplo ventas-b2b. Nulo en material sin categoría del BRIEFING",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        }
+      },
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "con qué frecuencia se dan altas, que hoy solo se pueden hacer desde la documentación de la API",
+      "x-decision": "construir o no una pantalla de alta en el backoffice",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No. El nombre y el SKU no se envían: se consultan por product_id.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Decide si construir una pantalla: es una decisión de planificación",
+        "durable": false
+      }
+    },
+    "supplier_rate_updated": {
+      "title": "supplier_rate_updated",
+      "description": "Ha cambiado la tarifa mensual de un proveedor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supplier_id",
+        "supplier_category",
+        "currency",
+        "previous_rate",
+        "new_rate"
+      ],
+      "properties": {
+        "supplier_id": {
+          "description": "id del directorio de proveedores",
+          "type": "integer",
+          "minimum": 1
+        },
+        "supplier_category": {
+          "description": "Categoría del directorio",
+          "type": "string",
+          "enum": [
+            "job_boards",
+            "ats_software",
+            "assessment_tools",
+            "training_platforms",
+            "payroll_and_hr_software",
+            "video_interview",
+            "background_check",
+            "office_and_facilities",
+            "it_and_software_licenses"
+          ]
+        },
+        "currency": {
+          "description": "Moneda de la tarifa",
+          "type": "string",
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "previous_rate": {
+          "description": "Tarifa anterior",
+          "type": "number",
+          "minimum": 0
+        },
+        "new_rate": {
+          "description": "Tarifa nueva",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "cuánto y cada cuánto suben las tarifas, un historial que hoy se pierde porque cada cambio sobrescribe el anterior",
+      "x-decision": "renegociar o sustituir a ese proveedor",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No. Las tarifas son confidenciales: mismo acceso restringido que los costos.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "El cambio lo hace alguien de la casa, que ya lo conoce. Lo valioso es el historial",
+        "durable": true
+      }
+    },
+    "incident_file_analyzed": {
+      "title": "incident_file_analyzed",
+      "description": "El analizador ha procesado un CSV.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_records",
+        "valid_records",
+        "invalid_records",
+        "file_size_bytes"
+      ],
+      "properties": {
+        "total_records": {
+          "description": "Filas leídas",
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_records": {
+          "description": "Filas válidas",
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_records": {
+          "description": "Filas con errores",
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_size_bytes": {
+          "description": "Tamaño del archivo",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "si Soporte usa el analizador y qué proporción de filas llega con errores",
+      "x-decision": "corregir la exportación de origen o retirar la herramienta (Roberto Díaz)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "Sí en el origen: el CSV contiene datos de clientes y el nombre del archivo es texto libre. Solo salen los recuentos.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "El uso de la herramienta se valora por meses",
+        "durable": false
+      }
+    },
+    "incident_file_rejected": {
+      "title": "incident_file_rejected",
+      "description": "El analizador ha rechazado el archivo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "description": "Motivo. invalid_content: vacío, solo cabecera o faltan columnas",
+          "type": "string",
+          "enum": [
+            "unsupported_type",
+            "invalid_encoding",
+            "too_large",
+            "invalid_content"
+          ]
+        },
+        "file_size_bytes": {
+          "description": "Tamaño, si se conoce",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "por qué motivo se rechazan archivos (tipo, tamaño o contenido)",
+      "x-decision": "cambiar el límite de tamaño o las instrucciones de la pantalla",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "El nombre del archivo no se envía.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "La persona ya ve el error. Cambiar el límite o las instrucciones pide ver qué motivo se repite",
+        "durable": false
+      }
+    },
+    "incident_status_changed": {
+      "title": "incident_status_changed",
+      "description": "Una incidencia ha pasado de un estado a otro.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "incident_id",
+        "category",
+        "branch",
+        "from_status",
+        "to_status",
+        "seconds_in_previous_status"
+      ],
+      "properties": {
+        "incident_id": {
+          "description": "id de la incidencia",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "category": {
+          "description": "Categoría",
+          "type": "string",
+          "enum": [
+            "technical_failure",
+            "process_error",
+            "client_complaint",
+            "candidate_issue",
+            "staff_issue",
+            "sla_breach",
+            "data_quality",
+            "other"
+          ]
+        },
+        "branch": {
+          "description": "Sede. No es office: tiene cuatro valores",
+          "type": "string",
+          "enum": [
+            "central",
+            "valencia_operations",
+            "miami_office",
+            "remote"
+          ]
+        },
+        "from_status": {
+          "description": "Estado anterior",
+          "type": "string",
+          "enum": [
+            "open",
+            "in_progress"
+          ]
+        },
+        "to_status": {
+          "description": "Estado nuevo",
+          "type": "string",
+          "enum": [
+            "in_progress",
+            "resolved",
+            "discarded"
+          ]
+        },
+        "seconds_in_previous_status": {
+          "description": "Tiempo en el estado anterior: ahora menos el updated_at previo",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "x-category": "business",
+      "x-classification": "identified",
+      "x-hypothesis": "cuánto pasa una incidencia en cada estado, algo que hoy se pierde porque solo se guarda el último cambio",
+      "x-decision": "qué categoría y qué sede reforzar para resolver antes (Sergio Molina pidió medir los tiempos de resolución)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "Sí en el origen: título y descripción son texto libre sobre personas. No se envían.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Los tiempos de resolución se comparan por periodos",
+        "durable": true
+      }
+    },
+    "login_succeeded": {
+      "title": "login_succeeded",
+      "description": "La API ha entregado un token.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "description": "Rol de la cuenta",
+          "type": "string",
+          "enum": [
+            "admin",
+            "manager",
+            "user"
+          ]
+        }
+      },
+      "x-category": "authentication",
+      "x-classification": "identified",
+      "x-hypothesis": "cuántas personas entran cada día y qué parte de los intentos falla",
+      "x-decision": "priorizar la formación en la herramienta donde no se está adoptando",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "El email no se envía: basta userId.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "La adopción se mira por semanas",
+        "durable": false
+      }
+    },
+    "login_failed": {
+      "title": "login_failed",
+      "description": "La API ha rechazado las credenciales.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "account_hash"
+      ],
+      "properties": {
+        "reason": {
+          "description": "Causa real. La respuesta a la persona sigue sin decirla",
+          "type": "string",
+          "enum": [
+            "unknown_account",
+            "wrong_password",
+            "inactive_account"
+          ]
+        },
+        "account_hash": {
+          "description": "HMAC-SHA256 del email normalizado, en hexadecimal",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        }
+      },
+      "x-category": "authentication",
+      "x-classification": "identified",
+      "x-hypothesis": "si los fallos son despistes repartidos o una ráfaga contra una cuenta",
+      "x-decision": "limitar los intentos de login por cuenta, que hoy no tienen límite",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "Sí: el email. Se sustituye por account_hash. La contraseña no se lee.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Una ráfaga contra una cuenta es un posible ataque en marcha, y hoy el login no limita los intentos",
+        "durable": false,
+        "rate_limit": "20 por minuto y `account_hash`, y 200 por minuto en total"
+      }
+    },
+    "session_expired": {
+      "title": "session_expired",
+      "description": "La sesión ha terminado sin que la persona la cerrara.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trigger",
+        "route",
+        "had_open_form"
+      ],
+      "properties": {
+        "trigger": {
+          "description": "Temporizador del token o 401 de la API",
+          "type": "string",
+          "enum": [
+            "token_expired",
+            "rejected_by_api"
+          ]
+        },
+        "route": {
+          "description": "Pantalla en la que estaba",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "had_open_form": {
+          "description": "Si había un formulario empezado",
+          "type": "boolean"
+        }
+      },
+      "x-category": "authentication",
+      "x-classification": "identified",
+      "x-hypothesis": "cuántas veces los 30 minutos de sesión cortan a alguien a mitad de una tarea",
+      "x-decision": "alargar la sesión o renovarla en segundo plano",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "No. El token no se envía.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Alargar la sesión se decide con la proporción de cortes, no con uno",
+        "durable": false
+      }
+    },
+    "access_denied": {
+      "title": "access_denied",
+      "description": "Una cuenta con sesión ha recibido un 403.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "route",
+        "role"
+      ],
+      "properties": {
+        "method": {
+          "description": "Método",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "route": {
+          "description": "Plantilla de la ruta, sin identificadores",
+          "type": "string",
+          "pattern": "^(unmatched|/[A-Za-z0-9_{}./-]*)$",
+          "maxLength": 120
+        },
+        "role": {
+          "description": "Rol de quien lo intentó",
+          "type": "string",
+          "enum": [
+            "admin",
+            "manager",
+            "user"
+          ]
+        }
+      },
+      "x-category": "authentication",
+      "x-classification": "identified",
+      "x-hypothesis": "si alguien intenta acceder a cuentas ajenas o si a un rol le falta un permiso legítimo",
+      "x-decision": "investigar la cuenta o corregir el rol",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "La ruta real lleva el identificador de otra cuenta: se envía la plantilla.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Si una cuenta está comprometida, cada minuto cuenta para bloquearla",
+        "durable": false,
+        "rate_limit": "20 por minuto y `userId`"
+      }
+    },
+    "password_reset_requested": {
+      "title": "password_reset_requested",
+      "description": "Alguien ha pedido un enlace de restablecimiento.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "description": "Si se envió el correo",
+          "type": "string",
+          "enum": [
+            "sent",
+            "not_sent"
+          ]
+        },
+        "reason": {
+          "description": "Motivo. Obligatoria con not_sent, prohibida con sent",
+          "type": "string",
+          "enum": [
+            "unknown_account",
+            "inactive_account",
+            "rate_limited",
+            "delivery_failed"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not_sent"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        }
+      ],
+      "x-category": "authentication",
+      "x-classification": "identified",
+      "x-hypothesis": "cuántas peticiones no terminan en un correo enviado y por qué",
+      "x-decision": "revisar el servicio de correo o el límite de peticiones",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "El email y el enlace no se envían.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Si el correo no sale, hay personas que no pueden entrar a trabajar en ese momento",
+        "durable": false
+      }
+    },
+    "api_latency_recorded": {
+      "title": "api_latency_recorded",
+      "description": "La API ha terminado de responder una petición.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "route",
+        "status_code",
+        "duration_ms"
+      ],
+      "properties": {
+        "method": {
+          "description": "Método",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "route": {
+          "description": "Plantilla de la ruta; unmatched si no existe",
+          "type": "string",
+          "pattern": "^(unmatched|/[A-Za-z0-9_{}./-]*)$",
+          "maxLength": 120
+        },
+        "status_code": {
+          "description": "Código de respuesta",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "duration_ms": {
+          "description": "Duración en milisegundos, con un decimal",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "x-category": "performance",
+      "x-classification": "identified",
+      "x-hypothesis": "qué rutas superan un tiempo aceptable con uso real",
+      "x-decision": "qué consulta optimizar primero",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "La URL real puede llevar identificadores o texto buscado: se envía la plantilla, sin query.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Elegir qué consulta optimizar pide percentiles de varios días",
+        "durable": false
+      }
+    },
+    "page_load_recorded": {
+      "title": "page_load_recorded",
+      "description": "Una pantalla ha cargado desde cero. Los cambios de pantalla dentro de la aplicación no cuentan.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route",
+        "lcp_ms"
+      ],
+      "properties": {
+        "route": {
+          "description": "Plantilla de la pantalla",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "lcp_ms": {
+          "description": "Largest Contentful Paint: cuándo aparece el contenido principal",
+          "type": "number",
+          "minimum": 0
+        },
+        "ttfb_ms": {
+          "description": "Time to First Byte, si el navegador lo da. Separa servidor de navegador",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "x-category": "performance",
+      "x-classification": "identified",
+      "x-hypothesis": "qué pantallas tardan más en los equipos reales del personal",
+      "x-decision": "qué pantalla aligerar primero",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "No se envían ni el navegador ni la IP.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Igual que la latencia: sirve la distribución, no una carga suelta",
+        "durable": false
+      }
+    },
+    "cache_lookup_recorded": {
+      "title": "cache_lookup_recorded",
+      "description": "Se ha consultado una caché de la API.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cache_name",
+        "result"
+      ],
+      "properties": {
+        "cache_name": {
+          "description": "Qué caché",
+          "type": "string",
+          "enum": [
+            "incident_summary",
+            "assets"
+          ]
+        },
+        "result": {
+          "description": "Si evitó ir al almacenamiento",
+          "type": "string",
+          "enum": [
+            "hit",
+            "miss"
+          ]
+        }
+      },
+      "x-category": "performance",
+      "x-classification": "identified",
+      "x-hypothesis": "qué proporción de lecturas evita la base de datos",
+      "x-decision": "ajustar o retirar los tiempos de caché actuales (60 s en el resumen de incidencias y 30 s en los productos)",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "No.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Una proporción de aciertos solo tiene sentido acumulada",
+        "durable": false
+      }
+    },
+    "frontend_error_captured": {
+      "title": "frontend_error_captured",
+      "description": "El backoffice ha fallado con un error no gestionado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "route",
+        "error_name",
+        "fingerprint"
+      ],
+      "properties": {
+        "source": {
+          "description": "render: error.tsx o global-error.tsx. Los otros dos, eventos del navegador",
+          "type": "string",
+          "enum": [
+            "render",
+            "window_error",
+            "unhandled_rejection"
+          ]
+        },
+        "route": {
+          "description": "Pantalla",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "error_name": {
+          "description": "Clase del error, por ejemplo TypeError",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$",
+          "maxLength": 80
+        },
+        "fingerprint": {
+          "description": "SHA-256 de error_name más el archivo, la línea y la columna de la primera traza. Agrupa repeticiones",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "digest": {
+          "description": "Código de Next.js. Solo en errores del servidor",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "maxLength": 64
+        },
+        "release": {
+          "description": "Commit desplegado. Se omite si el despliegue no lo expone",
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "maxLength": 40
+        }
+      },
+      "x-category": "errors",
+      "x-classification": "identified",
+      "x-hypothesis": "qué pantallas se rompen, algo que hoy solo sabe quien lo sufre",
+      "x-decision": "qué corregir primero o si revertir un despliegue",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "Posible: el mensaje y la traza pueden incluir datos de la pantalla. No se envían; se agrupa por fingerprint.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Tras un despliegue, decide si se revierte. Cada minuto de espera es una pantalla rota para todos",
+        "durable": false,
+        "rate_limit": "1 por `fingerprint` y minuto en cada pestaña, y 20 por carga de página"
+      }
+    },
+    "api_error_recorded": {
+      "title": "api_error_recorded",
+      "description": "La API ha respondido con un 500 o un 503.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "route",
+        "status_code",
+        "exception_type"
+      ],
+      "properties": {
+        "method": {
+          "description": "Método",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "route": {
+          "description": "Plantilla de la ruta",
+          "type": "string",
+          "pattern": "^(unmatched|/[A-Za-z0-9_{}./-]*)$",
+          "maxLength": 120
+        },
+        "status_code": {
+          "description": "500: fallo nuestro. 503: almacenamiento no disponible",
+          "type": "integer",
+          "enum": [
+            500,
+            503
+          ]
+        },
+        "exception_type": {
+          "description": "Clase de la excepción",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$",
+          "maxLength": 80
+        },
+        "release": {
+          "description": "Commit desplegado. Se omite si el despliegue no lo expone",
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "maxLength": 40
+        }
+      },
+      "x-category": "errors",
+      "x-classification": "identified",
+      "x-hypothesis": "cuándo falla el servidor y si la causa es nuestra (500) o del almacenamiento (503)",
+      "x-decision": "revertir el despliegue o actuar sobre la base de datos",
+      "x-emitted-by": [
+        "api"
+      ],
+      "x-pii": "Posible: el mensaje de la excepción puede llevar datos. No se envía; está en el log, con el mismo requestId.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "El servidor está fallando ahora: hay que revertir o actuar sobre la base de datos",
+        "durable": false,
+        "rate_limit": "10 por minuto para la misma ruta y `exception_type`"
+      }
+    },
+    "api_request_failed": {
+      "title": "api_request_failed",
+      "description": "El navegador no ha obtenido una respuesta utilizable.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "method",
+        "route",
+        "reason"
+      ],
+      "properties": {
+        "target": {
+          "description": "A qué API iba",
+          "type": "string",
+          "enum": [
+            "nexova_api",
+            "candidates_api"
+          ]
+        },
+        "method": {
+          "description": "Método",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "route": {
+          "description": "Pantalla desde la que se llamó, no la URL llamada",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "reason": {
+          "description": "Por qué no sirvió",
+          "type": "string",
+          "enum": [
+            "no_connection",
+            "unreadable_response",
+            "missing_config"
+          ]
+        }
+      },
+      "x-category": "errors",
+      "x-classification": "identified",
+      "x-hypothesis": "cuántas peticiones no llegan al servidor, que por definición no puede registrarlas",
+      "x-decision": "actuar sobre la red o el despliegue en vez de buscar el fallo en el código",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "La URL llamada puede llevar el identificador de un candidato: se envía la pantalla.",
+      "x-delivery": {
+        "mode": "stream",
+        "reason": "Una caída de red o de despliegue hay que atenderla mientras dura",
+        "durable": false,
+        "rate_limit": "1 cada 30 s para el mismo `target` y `reason`, en cada pestaña"
+      }
+    },
+    "page_viewed": {
+      "title": "page_viewed",
+      "description": "Se ha abierto una pantalla.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route",
+        "section"
+      ],
+      "properties": {
+        "route": {
+          "description": "Plantilla de la ruta",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "section": {
+          "description": "Sección del menú a la que pertenece",
+          "type": "string",
+          "enum": [
+            "dashboard",
+            "candidates",
+            "incidents",
+            "suppliers",
+            "inventory",
+            "account",
+            "auth",
+            "other"
+          ]
+        },
+        "previous_route": {
+          "description": "Pantalla anterior. Se omite en la primera",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        }
+      },
+      "x-category": "navigation",
+      "x-classification": "identified",
+      "x-hypothesis": "qué secciones visitan más los operadores y cuáles nadie abre",
+      "x-decision": "reordenar el menú y elegir en qué sección invertir",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "La URL real lleva el identificador de la candidatura o un token: se envía la plantilla, sin query.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Reordenar el menú es una decisión de meses",
+        "durable": false,
+        "rate_limit": "La misma pantalla dos veces en menos de 1 s cuenta una. Un cambio de filtros en la URL no es otra visita"
+      }
+    },
+    "form_started": {
+      "title": "form_started",
+      "description": "Primer cambio en un campo del formulario desde que se abrió.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form_id"
+      ],
+      "properties": {
+        "form_id": {
+          "description": "Qué formulario",
+          "type": "string",
+          "enum": [
+            "candidate_create",
+            "candidate_edit",
+            "incident_create",
+            "supplier_create",
+            "inbound_order_create",
+            "outbound_order_create",
+            "profile_edit"
+          ]
+        }
+      },
+      "x-category": "navigation",
+      "x-classification": "identified",
+      "x-hypothesis": "cuántos formularios se empiezan, el total sin el cual un número de abandonos no dice nada",
+      "x-decision": "qué formulario rediseñar según su tasa y no según su volumen",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "No. No se envía ningún valor.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Es el divisor de una tasa: solo sirve acumulado",
+        "durable": false,
+        "rate_limit": "1 vez por apertura del formulario"
+      }
+    },
+    "form_abandoned": {
+      "title": "form_abandoned",
+      "description": "Se ha dejado un formulario empezado sin completarlo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form_id",
+        "reason",
+        "duration_seconds",
+        "failed_attempts"
+      ],
+      "properties": {
+        "form_id": {
+          "description": "Qué formulario",
+          "type": "string",
+          "enum": [
+            "candidate_create",
+            "candidate_edit",
+            "incident_create",
+            "supplier_create",
+            "inbound_order_create",
+            "outbound_order_create",
+            "profile_edit"
+          ]
+        },
+        "reason": {
+          "description": "Cómo se dejó",
+          "type": "string",
+          "enum": [
+            "navigation",
+            "tab_closed",
+            "session_expired"
+          ]
+        },
+        "duration_seconds": {
+          "description": "Segundos desde form_started",
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_attempts": {
+          "description": "Envíos fallidos antes de dejarlo",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "x-category": "navigation",
+      "x-classification": "identified",
+      "x-hypothesis": "en qué formulario se deja la tarea a medias y si fue por cambiar de pantalla, cerrar la pestaña o caducar la sesión",
+      "x-decision": "simplificar el formulario o de guardar un borrador",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "No. No se envía ningún valor.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Rediseñar un formulario pide una tasa estable",
+        "durable": false,
+        "rate_limit": "1 vez por apertura del formulario"
+      }
+    },
+    "list_filtered": {
+      "title": "list_filtered",
+      "description": "Se ha aplicado un filtro en un listado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "list_id",
+        "filter_name"
+      ],
+      "properties": {
+        "list_id": {
+          "description": "Qué listado",
+          "type": "string",
+          "enum": [
+            "candidates",
+            "incidents",
+            "suppliers"
+          ]
+        },
+        "filter_name": {
+          "description": "Qué filtro",
+          "type": "string",
+          "enum": [
+            "search",
+            "status",
+            "stage",
+            "origin",
+            "branch",
+            "category",
+            "country"
+          ]
+        },
+        "filter_value": {
+          "description": "Opción elegida. Se omite siempre con search",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "maxLength": 40
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "filter_name": {
+                "const": "search"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "filter_value"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "filter_value"
+            ]
+          }
+        }
+      ],
+      "x-category": "navigation",
+      "x-classification": "identified",
+      "x-hypothesis": "qué filtros se usan de verdad",
+      "x-decision": "dejar aplicado por defecto el más usado y retirar los que nadie toca",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "Sí en el origen: el buscador recibe nombres de personas. Con search solo se envía que se usó.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Elegir un filtro por defecto pide ver el uso de semanas",
+        "durable": false,
+        "rate_limit": "Buscador: debounce de 1 s desde la última tecla. Desplegables: al elegir, y volver a «Todos» no emite"
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000001",
+      "timestamp": "2027-01-11T09:00:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "inbound_order_created",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 20,
+        "currency": "EUR",
+        "order_id": 31,
+        "unit_cost": 12.5
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000002",
+      "timestamp": "2027-01-11T09:01:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "outbound_order_created",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 5,
+        "currency": "EUR",
+        "order_id": 18,
+        "exit_type": "allocation"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000003",
+      "timestamp": "2027-01-11T09:02:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "stock_threshold_triggered",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 5,
+        "currency": "EUR",
+        "order_id": 18,
+        "stock_after": 4,
+        "min_stock": 6
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000004",
+      "timestamp": "2027-01-11T09:03:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "direct_stock_edit_rejected",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 50,
+        "currency": "EUR",
+        "method": "PATCH",
+        "route": "/inventory/products/{id}",
+        "status_code": 405
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000005",
+      "timestamp": "2027-01-11T09:04:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "kit_cost_variance_detected",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 20,
+        "currency": "EUR",
+        "order_id": 32,
+        "unit_cost": 15,
+        "baseline_unit_cost": 12.5,
+        "variance_pct": 20.0,
+        "threshold_pct": 10,
+        "baseline_orders": 4
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000006",
+      "timestamp": "2027-01-11T09:05:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "order_validation_failed",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": null,
+        "currency": "EUR",
+        "order_type": "outbound",
+        "source": "client",
+        "errors": [
+          {
+            "field": "quantity",
+            "code": "out_of_range"
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000007",
+      "timestamp": "2027-01-11T09:06:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "order_rejected",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b",
+        "quantity": 20,
+        "currency": "EUR",
+        "order_type": "outbound",
+        "reason": "insufficient_stock",
+        "available_stock": 3
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000008",
+      "timestamp": "2027-01-11T09:07:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "product_created",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "office": "valencia",
+        "product_id": 7,
+        "product_category": "training_kit",
+        "programme_id": "ventas-b2b"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000009",
+      "timestamp": "2027-01-11T09:08:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "supplier_rate_updated",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "supplier_id": 3,
+        "supplier_category": "job_boards",
+        "currency": "EUR",
+        "previous_rate": 400,
+        "new_rate": 460
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000a",
+      "timestamp": "2027-01-11T09:09:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "incident_file_analyzed",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "total_records": 100,
+        "valid_records": 92,
+        "invalid_records": 8,
+        "file_size_bytes": 18400
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000b",
+      "timestamp": "2027-01-11T09:10:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "incident_file_rejected",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "reason": "too_large",
+        "file_size_bytes": 12000000
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000c",
+      "timestamp": "2027-01-11T09:11:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "incident_status_changed",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "incident_id": "3f0c2b9e-6d5a-4e0b-9a53-1c2d3e4f5a6b",
+        "category": "sla_breach",
+        "branch": "miami_office",
+        "from_status": "open",
+        "to_status": "in_progress",
+        "seconds_in_previous_status": 5400
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000d",
+      "timestamp": "2027-01-11T09:12:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "login_succeeded",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "role": "user"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000e",
+      "timestamp": "2027-01-11T09:13:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": null,
+      "event_type": "login_failed",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "reason": "wrong_password",
+        "account_hash": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000f",
+      "timestamp": "2027-01-11T09:14:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": null,
+      "event_type": "session_expired",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "trigger": "token_expired",
+        "route": "/inventory/orders/outbound",
+        "had_open_form": true
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000010",
+      "timestamp": "2027-01-11T09:15:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "access_denied",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "method": "GET",
+        "route": "/users/{user_id}",
+        "role": "user"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000011",
+      "timestamp": "2027-01-11T09:16:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": null,
+      "event_type": "password_reset_requested",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "outcome": "not_sent",
+        "reason": "rate_limited"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000012",
+      "timestamp": "2027-01-11T09:17:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "api_latency_recorded",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "method": "GET",
+        "route": "/inventory/products",
+        "status_code": 200,
+        "duration_ms": 41.3
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000013",
+      "timestamp": "2027-01-11T09:18:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "page_load_recorded",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "route": "/inventory/products",
+        "lcp_ms": 1240,
+        "ttfb_ms": 180
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000014",
+      "timestamp": "2027-01-11T09:19:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "cache_lookup_recorded",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "cache_name": "assets",
+        "result": "hit"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000015",
+      "timestamp": "2027-01-11T09:20:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "frontend_error_captured",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "source": "render",
+        "route": "/incidents",
+        "error_name": "TypeError",
+        "fingerprint": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+        "release": "5dbe2bc"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000016",
+      "timestamp": "2027-01-11T09:21:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "api_error_recorded",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "method": "GET",
+        "route": "/inventory/orders",
+        "status_code": 503,
+        "exception_type": "OperationalError",
+        "release": "5dbe2bc"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000017",
+      "timestamp": "2027-01-11T09:22:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "api_request_failed",
+      "schemaVersion": "1.0.0",
+      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "properties": {
+        "target": "nexova_api",
+        "method": "POST",
+        "route": "/inventory/orders/inbound",
+        "reason": "no_connection"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000018",
+      "timestamp": "2027-01-11T09:23:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "page_viewed",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "route": "/candidates/[id]",
+        "section": "candidates",
+        "previous_route": "/candidates"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-000000000019",
+      "timestamp": "2027-01-11T09:24:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "form_started",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "form_id": "outbound_order_create"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000001a",
+      "timestamp": "2027-01-11T09:25:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "form_abandoned",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "form_id": "outbound_order_create",
+        "reason": "navigation",
+        "duration_seconds": 74,
+        "failed_attempts": 2
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000001b",
+      "timestamp": "2027-01-11T09:26:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "list_filtered",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "list_id": "incidents",
+        "filter_name": "category",
+        "filter_value": "sla_breach"
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización y caché terminadas, pendientes de aprobación en las PRs #16, #17, #18 y #19)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización y caché terminadas, pendientes de aprobación en las PRs #16, #17, #18 y #19; plan de telemetría terminado, pendiente de PR)._
 
 ## Entregado
 
@@ -22,6 +22,7 @@ _Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
 | Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
 | Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
+| 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | Pendiente de PR |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -254,9 +255,17 @@ Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. 
 - [x] **Backoffice:** `React.lazy` en el informe del CSV (−4,6 KB) y el formulario de tarifa (−0,4 KB), y `useMemo` + `memo` en la tabla de incidencias (filtrar: 244 → 60 ms; cambiar un estado: 379 → 3 ms, con 5.000 filas).
 - [x] **Cierre:** informe completo, ficha en la biblioteca y PR hacia `main`: [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19), abierta el 24/12/2026. Incluye las #16, #17 y #18 mientras sigan abiertas.
 
+## Plan de telemetría — entregado, sin instrumentar
+
+Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proyecto «Diseño del plan de telemetría de tu compañía»; el contexto es [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md). **Solo documentación: no hay ningún evento capturado todavía.**
+
+- [x] **Descubrimiento:** flujo de inventario, catálogo de 27 eventos y vocabulario del BRIEFING llevado al código.
+- [x] **Esquemas:** sobre común y propiedades de cada evento, en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) y en [`event-schemas.json`](../docs/telemetry/event-schemas.json), con un ejemplo válido de cada uno.
+- [x] **Entrega y riesgos:** 8 eventos en stream y 19 en batch, 7 que no se pueden perder, límites de frecuencia, exclusiones y plazos de conservación aprobados por Diego.
+
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: instrumentar la telemetría (6), empezando por los requisitos previos que están en la deuda técnica, pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -266,6 +275,9 @@ Contenedorización (infra-40) en revisión. Después: telemetría (6), pipelines
 
 | Asunto | Estado |
 | --- | --- |
+| **Datos que faltan en el inventario para la telemetría** | Aprobados por Diego el 24/12/2026, sin implementar: `Asset.product_category`, `Asset.programme_id`, `Asset.min_stock` (valor inicial 6) y `AssetEntry.unit_cost`. Sin ellos, los eventos obligatorios salen incompletos o no se pueden emitir. Van antes de instrumentar y cambian tablas que ya existen, así que `create_all` no basta: ver «Migraciones con Alembic» |
+| **Infraestructura que pide el plan de telemetría** | Sin implementar: ruta que recibe los eventos, cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
+| **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
 | **Migraciones con Alembic** | Aplazado. Desde el inventario hay Postgres, pero `create_all` solo crea las tablas que faltan: no añade una columna a una tabla existente. Hoy basta con borrar las tablas y volver a sembrar. Alembic entra cuando haya datos que no se puedan perder |
