@@ -139,76 +139,77 @@ Los retos de IA en Nexova incluyen búsqueda semántica sobre una base de datos 
 
 ---
 
-> **Enunciado del hito en curso.** El syllabus sí publica un contexto por empresa para este hito —[`docs/contexts/05-backend-development.es.md`](./docs/contexts/05-backend-development.es.md), ticket NXV-0201, la API de inventario—, y ese documento es la especificación del proyecto de implementación que cierra el hito. Este apéndice recoge el **primer** encargo del hito, la propuesta de arquitectura, para el que el syllabus no publica contexto por empresa. Las decisiones de implementación se documentan aparte, en [`AGENTS.md`](./AGENTS.md), [`memory-bank/`](./memory-bank/) y [`docs/ARCHITECTURE_PROPOSAL.md`](./docs/ARCHITECTURE_PROPOSAL.md).
+> **Enunciado del hito en curso.** Copia sin cambios de [`docs/contexts/06a-telemetry.es.md`](./docs/contexts/06a-telemetry.es.md), el contexto que publica el syllabus para los proyectos de telemetría. Las decisiones de diseño se documentan aparte, en [`docs/telemetry/telemetry-plan.md`](./docs/telemetry/telemetry-plan.md), [`AGENTS.md`](./AGENTS.md) y [`memory-bank/`](./memory-bank/).
 
-## Hito 5: Propuesta de arquitectura de backend
-
-## Tu empresa
-
-Acabas de completar el cuarto hito: el sitio corporativo de tu empresa ya está desplegado, estructurado y gestionado con agentes de IA. Ahora el equipo de ingeniería tiene que dar el siguiente paso: construir el backend.
-
-Antes de escribir una sola línea de código, tu CTO quiere asegurarse de que el equipo tenga claridad arquitectónica. Nadie va a comenzar a programar sin un criterio compartido sobre cómo organizar el proyecto. Por eso te ha pedido a ti que redactes el primer borrador del documento de arquitectura.
-
-Llevas cuatro hitos trabajando con esta empresa. Conoces su sector, sus operaciones, los datos que maneja, los usuarios que va a tener y los flujos críticos de su negocio. Y acabas de aprender que no existe una arquitectura universalmente correcta: la elección depende de la naturaleza del sistema y de las necesidades del negocio.
-
-**Stack fijado para lo que viene: Next.js en el frontend, FastAPI en el backend.**
+## Proyectos de Telemetría (Plan · Captura · Almacenamiento · Reporte)
 
 ---
 
-## El encargo
+## 1. Tu compañía
 
-> **Mensaje de tu CTO**
->
-> Hola, antes de que el equipo empiece a configurar el entorno y los primeros endpoints, necesito que me mandes un documento con tus consideraciones sobre cómo deberíamos estructurar el backend.
->
-> No necesito código todavía. Necesito entender tu razonamiento: qué patrón arquitectónico propones, por qué encaja con lo que estamos construyendo, cómo organizarías los módulos y dominios del proyecto, y qué decisiones técnicas iniciales tomarías.
->
-> Basa tu análisis en lo que sabemos de la empresa y en lo que has aprendido sobre arquitecturas de backend. Si detectas riesgos o puntos donde podría haber confusión en el equipo, inclúyelos también.
->
-> Antes de redactar, te recomiendo que investigues cómo se estructuran habitualmente los proyectos en FastAPI y cómo se organiza una aplicación cuando el frontend y el backend son sistemas separados. Eso te va a dar contexto concreto para fundamentar tus decisiones.
->
-> Necesito el documento antes del inicio del próximo sprint. Un Markdown está bien.
->
-> — Sergio Molina, CTO
+Nexova es una consultora de RRHH con tres líneas de negocio: headhunting, outsourcing de soporte al cliente, y formación corporativa. A diferencia de una cadena de restaurantes o un operador logístico, Nexova no vende productos físicos — pero sí gestiona un inventario real y crítico para el negocio: **el material de formación y certificación** que Elena (L&D) produce y distribuye a clientes, candidatos y a los propios consultores de Nexova, y los **kits de incorporación** (laptops, credenciales, manuales) que Patricia (RRHH) entrega a cada nueva contratación, incluyendo los 30 agentes de soporte outsourced de Roberto.
+
+El sistema de inventario controla ese material: cuántos kits de cada programa existen, cuántos se han entregado, y cuándo hace falta reponer.
+
+Tu Plan de Telemetría, tu captura, tu almacenamiento y tu reporte técnico giran alrededor de ese sistema. Más adelante, esta misma telemetría alimentará el dashboard de L&D de Elena y el reporte ejecutivo semanal de Laura.
 
 ---
 
-## Lo que hay que construir
+## 2. Entidades del sistema de inventario en Nexova
 
-- Crear el archivo `ARCHITECTURE_PROPOSAL.md` dentro del directorio `/docs` del repositorio transversal.
-- Identificar y justificar el **patrón arquitectónico** más adecuado para la empresa (MVC, arquitectura en capas, serverless u otro). La justificación debe estar vinculada a las características reales de la empresa, no a una preferencia genérica.
-- Proponer y describir la **estructura de carpetas y módulos** del proyecto backend, explicando el criterio de separación utilizado: por dominio o por responsabilidad.
-- Incluir una sección sobre cómo organizarías los **endpoints y routers** de FastAPI según los dominios identificados. No es necesario escribir código: basta con describir qué rutas existirían y bajo qué criterio se agruparían.
-- Investigar cómo se estructuran habitualmente los proyectos en FastAPI (convenciones de carpetas, separación de routers, modelos y configuración) y documentar en la propuesta cómo esa estructura estándar influye en tus decisiones.
-- Investigar cómo se organiza una aplicación cuando el frontend y el backend son sistemas separados (separación de repositorios o monorepo, comunicación por API, variables de entorno, CORS) y reflejar esas consideraciones en el documento.
-- Incluir una sección de **riesgos o puntos de atención** con al menos dos consideraciones sobre lo que podría salir mal si el equipo no sigue la estructura propuesta.
-
-> **Importante:** el entregable de este proyecto es un documento Markdown, no código funcional. No se evaluará si FastAPI está instalado ni si el proyecto arranca. Se evaluará la calidad del razonamiento técnico documentado.
+| Entidad         | En Nexova significa...                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Product`      | Un ítem de material formativo o de incorporación: ej. `kit de certificación en ventas B2B`, `manual de onboarding — soporte`, `credencial de acceso`, `laptop de asignación temporal`. Cada producto tiene una categoría (`training_kit`, `certification`, `onboarding_equipment`) y pertenece a un programa o área. |
+| `InboundOrder`  | Una orden de entrada: llegada de un nuevo lote de material desde un proveedor (imprenta, plataforma de e-learning, proveedor de hardware). |
+| `OutboundOrder` | Una orden de salida: entrega de un kit o certificado a un cliente, candidato, consultor o agente de soporte. |
+| `office`        | Valencia o Miami.                                                                                            |
+| `programme`     | El programa de formación o certificación al que pertenece el material (ej. `ventas-b2b`, `liderazgo-basico`). |
 
 ---
 
-## Criterios de aceptación
+## 3. Métricas obligatorias de telemetría
 
-- El patrón arquitectónico elegido está justificado con argumentos vinculados a la naturaleza del negocio y del sistema, no por preferencia genérica.
-- La estructura de carpetas propuesta es coherente con el patrón elegido y refleja una separación clara de responsabilidades o dominios.
-- La organización de routers y endpoints es reconocible como una aplicación FastAPI válida (rutas agrupadas por dominio, no todas en un único archivo).
-- Las decisiones técnicas documentadas son concretas, justificadas y no contradicen los contenidos del curso.
-- La propuesta refleja investigación real sobre la estructura estándar de proyectos FastAPI: las convenciones identificadas están presentes en la estructura propuesta y se menciona explícitamente su origen.
-- El documento aborda cómo frontend y backend coexisten como sistemas separados: se identifican al menos las implicaciones de comunicación por API y la gestión de CORS o variables de entorno.
+Estas son las métricas que Nexova necesita medir **desde ya**, sin importar qué más identifiques en tu propio catálogo. Van directamente al piso de tu Plan de Telemetría (Fase 1) y deben estar instrumentadas de punta a punta al final de la serie de proyectos.
 
-> No se evalúa el uso de frameworks, librerías ni herramientas que no hayan sido cubiertas hasta este punto del curso.
+> Estas métricas alimentarán, más adelante en el curso, el dashboard de L&D de Elena (matrículas por programa, tasa de finalización) y el reporte ejecutivo semanal de Laura. Diséñalas pensando en que se agregarán por oficina y por programa.
+
+| `event_type`                     | Se dispara cuando...                                                                       | Hipótesis de negocio                                                                                  | Decisión que habilita                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `inbound_order_created`            | Llega un nuevo lote de material de formación o de incorporación desde un proveedor            | Necesitamos saber cuánto material se produce/compra, para qué programa y con qué costo                     | Planificar la producción de material según demanda esperada de matrículas (Elena)                  |
+| `outbound_order_created`           | Se entrega un kit o certificado a un cliente, candidato, consultor o agente                    | Necesitamos saber qué programas consumen más material y a qué ritmo                                        | Anticipar necesidades de reposición antes de una ola grande de matrículas (Elena)                   |
+| `stock_threshold_triggered`        | El stock de un ítem de material cae por debajo del mínimo configurado                          | Necesitamos saber con qué frecuencia un programa se queda sin material disponible                          | Ajustar el umbral mínimo o acelerar la reimpresión/reproducción de ese material                     |
+| `direct_stock_edit_rejected`       | Un usuario intenta modificar el stock directamente (fuera de una orden) y el sistema lo rechaza | Necesitamos saber si el personal intenta saltarse el control de trazabilidad del material                  | Reforzar capacitación o permisos en la oficina donde esto ocurre con más frecuencia (Patricia)       |
+| `kit_cost_variance_detected`       | El costo unitario de una orden de entrada varía más de un umbral (ej. 10%) respecto al histórico del mismo material/proveedor | Necesitamos saber cuándo un proveedor de material sube precios de forma anómala                            | Alertar a Elena y a Laura para renegociar o buscar proveedor alterno                                |
+
+**Campos mínimos en `properties` para los eventos de inventario** (además del envelope estándar): `office` (`valencia`/`miami`), `product_id`, `product_category` (`training_kit`/`certification`/`onboarding_equipment`), `programme_id`, `quantity`, `currency` (`EUR`/`USD`).
+
+⚠️ No incluyas nombres de candidatos, clientes ni consultores en `properties` — usa solo el identificador del programa o del kit, nunca datos personales.
 
 ---
 
-## Qué viene después en este hito
+## 4. Cómo estas métricas conectan con el futuro
 
-El proyecto de implementación: la **API de inventario** especificada en el ticket NXV-0201 —entradas y salidas de activos, stock calculado, todas las rutas bajo `/inventory`—. Especificación completa de entidades y campos en [`docs/contexts/05-backend-development.es.md`](./docs/contexts/05-backend-development.es.md).
+Estas métricas no son solo para el reporte técnico de hoy. A medida que avance el curso, estos mismos datos se van a reutilizar para automatizaciones y para reportes a nivel ejecutivo — con un nivel de agregación y de pulido bastante mayor al que estás construyendo ahora mismo. Diséñalas como si alguien más, más adelante, fuera a depender de ellas sin poder preguntarte cómo funcionan.
 
 ---
 
-## Entrega
+## 5. Datos semilla sugeridos
 
-Haz push del repositorio a GitHub y comparte el enlace según las instrucciones de tu instructor.
+Genera al menos:
+
+- 6–8 ítems de material distintos, cubriendo las 3 categorías (`training_kit`, `certification`, `onboarding_equipment`)
+- Al menos 3 programas distintos
+- 12–15 órdenes de entrada distribuidas entre Valencia y Miami
+- 12–15 órdenes de salida (entregas)
+- Al menos 2 casos que disparen `stock_threshold_triggered` y 1 caso de `kit_cost_variance_detected`
+
+---
+
+## 6. Restricciones de negocio
+
+- Los montos deben registrarse en la moneda de la oficina (`EUR` para Valencia, `USD` para Miami) — no conviertas monedas en la capa de telemetría.
+- El stock nunca se modifica directamente: toda modificación pasa por `InboundOrder` u `OutboundOrder`, trazable a un usuario.
+- No mezcles el idioma de la interfaz (español/inglés) con la oficina — son dimensiones independientes.
 
 ---
 
