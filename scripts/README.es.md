@@ -15,6 +15,7 @@ Esta carpeta contiene **scripts auxiliares** del monorepo: automatizaciones de d
 | [`seed_incidents.py`](./seed_incidents.py) | Carga en el gestor de incidencias el histórico de ese mismo CSV (`origin: customer`, `branch: central`). Lista en consola las filas rechazadas y se puede repetir sin duplicar |
 | [`seed_performance.py`](./seed_performance.py) | Rellena una copia local de la API con muchos datos inventados, para medir. Nunca toca los datos reales |
 | [`measure_api.py`](./measure_api.py) | Mide cada endpoint con pocos y con muchos datos e imprime la tabla de [`CACHING_REPORT.md`](../CACHING_REPORT.md) |
+| [`measure_frontend.mjs`](./measure_frontend.mjs) | Mide cuánto JavaScript descarga el backoffice y cuánto tarda React en pintar |
 | [`sync_contexts.py`](./sync_contexts.py) | Sincroniza `docs/contexts/` desde el syllabus del curso |
 
 ### `analyze.py`
@@ -67,6 +68,33 @@ docker rm -f nexova-perf-db
 - **No toca los datos reales:** ni lee el `.env` ni las variables `NEXOVA_API_*`, y se niega a usar un Postgres que no
   esté en esta máquina.
 - **Tiempos:** los del log `api.timing` de la propia API, que arranca aparte en el puerto 8010.
+
+### `measure_frontend.mjs`
+
+Mide el backoffice **compilado** contra una API con los datos `volume`. Tarda menos de un minuto.
+
+1. Con el Postgres de pruebas del apartado anterior en marcha, cargar los datos y dejar una API abierta en el puerto 8010:
+
+   ```bash
+   uv run --project services/api python -c "import sys; sys.path.insert(0, 'scripts'); from seed_performance import seed, PERF_ROOT; from measure_api import start_api; seed('volume'); start_api('volume', PERF_ROOT / 'volume' / 'api.log').wait()"
+   ```
+
+2. Compilar con los tiempos de React activados y arrancar, desde `uis/backoffice`:
+
+   ```bash
+   export NEXT_PUBLIC_NEXOVA_API_URL=/nexova-api NEXOVA_API_INTERNAL_URL=http://127.0.0.1:8010
+   npx next build --profile
+   npx next start -p 3011
+   ```
+
+3. Medir, desde la raíz y en otra terminal:
+
+   ```bash
+   LH_DIR=<carpeta con puppeteer-core> CHROME_PATH=<ruta de Chrome> node scripts/measure_frontend.mjs
+   ```
+
+- **`LH_DIR` y `CHROME_PATH`:** los mismos que en [`audit/README.md`](../audit/README.md).
+- **Al terminar**, compilar otra vez con `npm run build`: la versión `--profile` es solo para medir.
 
 ## Errores
 

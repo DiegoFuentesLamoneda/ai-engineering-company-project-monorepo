@@ -250,7 +250,7 @@ Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. 
 
 - [x] **Medir:** middleware `api.timing`, seeder de volumen, medición de antes y tabla con los 31 endpoints.
 - [x] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` (39 → 1,8 ms) y `GET /inventory/products` (23,5 → 3,3 ms).
-- [ ] **Backoffice:** lazy loading en dos componentes y un `useMemo`, con su medición.
+- [x] **Backoffice:** `React.lazy` en el informe del CSV (−4,6 KB) y el formulario de tarifa (−0,4 KB), y `useMemo` + `memo` en la tabla de incidencias (filtrar: 244 → 60 ms; cambiar un estado: 379 → 3 ms, con 5.000 filas).
 - [ ] **Cierre:** informe completo, PR y ficha en la biblioteca.
 
 ## Próximo

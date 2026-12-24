@@ -1,17 +1,13 @@
 "use client";
 
+import { useCallback, useMemo } from "react";
 import Link from "next/link";
-import IncidentStatusControl from "@/components/IncidentStatusControl";
+import IncidentRow from "@/components/IncidentRow";
 import LoadError from "@/components/LoadError";
 import { useIncidentFilters } from "@/hooks/useIncidentFilters";
 import { useIncidents } from "@/hooks/useIncidents";
-import { formatearFechaHora } from "@/lib/format";
-import {
-  BRANCH_LABELS,
-  MANAGER_CATEGORY_LABELS,
-  ORIGIN_LABELS,
-  SLA_BREACH_CATEGORY,
-} from "@/lib/labels";
+import { SLA_BREACH_CATEGORY } from "@/lib/labels";
+import type { IncidentListItem, IncidentManagerStatus } from "@/types/incident-manager";
 
 const CLASE_CABECERA = "sticky top-0 z-10 bg-marca-800 px-4 py-3 font-medium";
 
@@ -33,10 +29,25 @@ export default function IncidentManagerList({ onEstadoCambiado }: Props) {
   const { incidents, isLoading, error, recargar, cambiarEstado } = useIncidents(filtros);
   const hayFiltros = Object.values(filtros).some(Boolean);
 
-  async function cambiarYAvisar(...args: Parameters<typeof cambiarEstado>) {
-    await cambiarEstado(...args);
-    onEstadoCambiado?.();
-  }
+  const cambiarYAvisar = useCallback(
+    async (incident: IncidentListItem, destino: IncidentManagerStatus) => {
+      await cambiarEstado(incident, destino);
+      onEstadoCambiado?.();
+    },
+    [cambiarEstado, onEstadoCambiado],
+  );
+
+  // Al filtrar, este componente se pinta una vez más con las incidencias de
+  // antes, justo antes de pasar a «Cargando…»: useMemo evita construir miles de
+  // filas que van a desaparecer. Al cambiar un estado la lista sí es otra, y ahí
+  // quien ahorra es el memo de IncidentRow. Medido en CACHING_REPORT.md.
+  const filas = useMemo(
+    () =>
+      incidents.map((incident) => (
+        <IncidentRow key={incident.id} incident={incident} onCambiar={cambiarYAvisar} />
+      )),
+    [incidents, cambiarYAvisar],
+  );
 
   if (isLoading) return <IncidentListLoading />;
 
@@ -101,43 +112,7 @@ export default function IncidentManagerList({ onEstadoCambiado }: Props) {
               <th className={CLASE_CABECERA}>Estado</th>
             </tr>
           </thead>
-          <tbody>
-            {incidents.map((incident) => {
-              const critica = incident.category === SLA_BREACH_CATEGORY;
-              return (
-                <tr
-                  key={incident.id}
-                  className="border-t border-marca-800 align-top text-slate-200 hover:bg-marca-800"
-                >
-                  <td className="max-w-md px-4 py-3">
-                    <span className="font-medium text-white">{incident.title}</span>
-                    <span className="mt-0.5 line-clamp-2 block text-xs text-slate-400">
-                      {incident.description}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        critica
-                          ? "inline-block rounded border border-red-500 bg-red-950 px-1.5 py-0.5 text-xs font-medium text-red-100"
-                          : undefined
-                      }
-                    >
-                      {MANAGER_CATEGORY_LABELS[incident.category]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">{ORIGIN_LABELS[incident.origin]}</td>
-                  <td className="px-4 py-3">{BRANCH_LABELS[incident.branch]}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-400">
-                    {formatearFechaHora(incident.created_at)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <IncidentStatusControl incident={incident} onCambiar={cambiarYAvisar} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
+          <tbody>{filas}</tbody>
         </table>
       </div>
     </>

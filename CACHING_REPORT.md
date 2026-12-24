@@ -2,8 +2,6 @@
 
 Qué se guarda en caché en Nexova, qué no y por qué. Primero se mide y luego se decide.
 
-> **En curso.** Está hecha la parte de la API. Falta la del frontend.
-
 ## 1. Cómo se ha medido
 
 - **Con qué:** el middleware [`timing.py`](./services/api/app/timing.py) escribe en el log una línea por petición: `GET /suppliers → 200 | 6.1ms`.
@@ -132,7 +130,50 @@ Todo esto está probado en [`test_cache.py`](./services/api/tests/test_cache.py)
 - **`functools.lru_cache`** no caduca: un cambio hecho en el panel de Supabase no se vería hasta reiniciar la API.
 - **Redis** se comparte entre procesos, pero la API corre en uno solo. Sería otro servicio que mantener y otro viaje de red. Hará falta el día que haya varios workers: entonces una escritura solo vaciaría la caché del suyo.
 
-## 4. Intercambio: frescura contra rendimiento
+## 4. Decisiones en el frontend
+
+**Con qué se ha medido:** [`measure_frontend.mjs`](./scripts/measure_frontend.mjs), con el backoffice compilado y los mismos datos de volumen. Los KB son los comprimidos, como en la pestaña Network. Los milisegundos son los que da el Profiler de React DevTools: la mediana de 5 pasadas.
+
+### Lazy loading: dos componentes que solo aparecen tras una acción
+
+| Componente | Cuándo se descarga | JS al abrir la pantalla | Al usarlo |
+| --- | --- | ---: | ---: |
+| [`IncidentResults`](./uis/backoffice/components/IncidentResults.tsx), el informe del CSV | Al subir un fichero | 194,9 → **190,3 KB** | 5,4 KB |
+| [`SupplierRateForm`](./uis/backoffice/components/SupplierRateForm.tsx), el formulario de tarifa | Al ir a pulsar «Cambiar» | 190,4 → **190,0 KB** | 1,5 KB |
+
+- **Por qué estos dos:** no se ven al abrir la pantalla. El informe no existe hasta que se sube un CSV, y quien solo consulta el directorio de proveedores no cambia ninguna tarifa.
+- **La mejora es pequeña:** un 2 % en el informe y un 0,2 % en la tarifa, que no se nota. Casi todo el JavaScript es React y Next.js, y el backoffice no usa ninguna librería pesada (gráficos, editores) que diferir. No conviene repetirlo en más componentes de este tamaño.
+- **Sin espera añadida:** el informe se pide a la vez que la API analiza el CSV, y el formulario, al poner el ratón o el foco en «Cambiar». Si aún no ha llegado, se ve un aviso de carga.
+
+**Por qué `React.lazy` y no `next/dynamic`.** Se probaron los dos. `next/dynamic` añade código propio, y en componentes tan pequeños pesa casi lo mismo que se ahorra, o más:
+
+| Pantalla | Antes | `next/dynamic` | `React.lazy` |
+| --- | ---: | ---: | ---: |
+| `/incidents/analyze` | 194,9 KB | 193,8 KB | **190,3 KB** |
+| `/suppliers` | 190,4 KB | 192,4 KB (**peor**) | **190,0 KB** |
+
+### `useMemo`: las filas del gestor de incidencias
+
+Al cambiar un filtro, React volvía a construir la tabla entera con los datos **viejos**, justo antes de quitarla para enseñar «Cargando…». [`IncidentManagerList`](./uis/backoffice/components/IncidentManagerList.tsx) guarda ahora las filas con `useMemo`. Sus dependencias son la lista de incidencias y la función que cambia el estado: si no cambia ninguna, las filas son las mismas.
+
+El `useMemo` no ayuda al cambiar el estado de una incidencia, porque ahí la lista sí es otra. Por eso cada fila ([`IncidentRow`](./uis/backoffice/components/IncidentRow.tsx)) lleva además `memo`, y solo se repinta la que cambia. Tiempo de React con 5.000 incidencias, midiendo cada pieza por separado:
+
+| Acción | Antes | Solo `useMemo` | Solo `memo` | Los dos |
+| --- | ---: | ---: | ---: | ---: |
+| Filtrar por sede | 243,8 ms | 59,3 ms | 61,0 ms | **59,9 ms** |
+| Cambiar un estado | 379,0 ms | 393,0 ms | 3,4 ms | **3,4 ms** |
+
+- **Los 60 ms que quedan al filtrar** son pintar la lista nueva: trabajo necesario. Los quitaría la paginación.
+- **`memo` solo casi bastaría.** El `useMemo` evita además comparar las 5.000 filas una a una, que son 1 o 2 ms. Se queda porque cuesta poco y no depende de que cada fila siga llevando su `memo`.
+- **Con los datos de hoy no se nota:** con unas 100 incidencias, la tabla es 50 veces más pequeña.
+
+### Lo que se midió o miró y se dejó como estaba
+
+- **El desplegable de activos (2.000 opciones).** Parecía el candidato claro, pero escribir una letra en su formulario cuesta 0,6 ms. Un `useMemo` ahí no arregla nada.
+- **El contador de incidencias críticas.** Un filtro trivial sobre una lista ya cargada.
+- **Las notas de una candidatura.** Se ven siempre: diferirlas solo añadiría una espera.
+
+## 5. Intercambio: frescura contra rendimiento
 
 **El caso: el stock.** Con 30 s de caché, la lista puede enseñar 5 portátiles cuando queda 1.
 
@@ -141,7 +182,9 @@ Todo esto está probado en [`test_cache.py`](./services/api/tests/test_cache.py)
 - **¿Por qué 30 s?** Cubre pasar de la lista a un formulario y volver. Con 5 s casi nunca acertaría; con 10 minutos, un cambio hecho en Supabase parecería un error.
 - **¿Por qué 60 s en el resumen?** Son totales para la dirección: nadie actúa sobre una incidencia concreta mirándolos.
 
-## 5. Qué no se cacheó y por qué
+**El del frontend: menos descarga a cambio de una petición más tarde.** Si la red falla justo al pulsar «Cambiar», el formulario no llega. Se ha probado: si falla la precarga, se vuelve a pedir al pulsar; si falla también esa, sale la pantalla de error con «Reintentar», y puede hacer falta recargar la página. También puede pasarle a quien tenga la página abierta durante un despliegue.
+
+## 6. Qué no se cacheó y por qué
 
 - **`GET /inventory/orders`, el más lento (258 ms).** Lleva a quién se asignó cada activo, y su problema es devolver 20.000 filas de una vez. Le toca paginación.
 - **`GET /api/incidents` (65 ms).** Lo mismo: 1,5 MB por respuesta. Con cuatro filtros combinables, además, habría cientos de claves que casi nunca se repiten.

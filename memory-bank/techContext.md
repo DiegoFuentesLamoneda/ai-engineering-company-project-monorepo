@@ -289,6 +289,12 @@ Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serializatio
 - **La clave no lleva al usuario**, así que no entra nada que dependa de quién pregunta.
 - **Vale para un solo proceso**, como corre hoy. Con varios workers habría que pasar a Redis.
 
+### Rendimiento del backoffice: medir también lo que se difiere
+
+- **Para diferir un componente pequeño, `React.lazy` + `Suspense`, no `next/dynamic`:** su código propio pesa unos 3 KB y llegó a dejar `/suppliers` peor que antes.
+- **`SupplierRateForm` e `IncidentResults` solo se importan con `lazy`.** Un `import` normal desde la misma pantalla los devolvería a la descarga inicial.
+- **Lo que recibe `IncidentRow` tiene que ser estable** (`useCallback`): una función nueva en cada render repinta todas las filas.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):

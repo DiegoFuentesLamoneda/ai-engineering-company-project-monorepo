@@ -284,9 +284,11 @@ components/
   Incident*.tsx              Análisis del CSV de incidencias (subida, resultado, descarga)
   IncidentForm.tsx           Alta de incidencia en el gestor
   IncidentManager*.tsx       Gestor de incidencias: contenedor, filtros y tabla
+  IncidentRow.tsx            Una fila de la tabla; con memo, solo se repinta la que cambia
   IncidentSummaryPanel.tsx   Totales del gestor; si fallan, un aviso y la lista sigue
   IncidentStatusControl.tsx  Estado de una incidencia y cambio al siguiente
   Supplier*.tsx              Filtros, tabla, edición por fila y alta de proveedores
+  SupplierRateForm.tsx       Formulario de tarifa; se descarga al ir a pulsar «Cambiar»
   AssetList.tsx              Tabla de activos con el stock en color y las acciones por fila
   StockBadge.tsx             Stock con su nivel (color y texto) y la leyenda de los umbrales
   AssetEntryForm.tsx         Formulario de entrada de activos
@@ -550,6 +552,10 @@ estática y no necesita `<Suspense>`.
 
 **Las pantallas de recuperación son solo sin sesión.** Con sesión, `GuestGuard` lleva al panel:
 quien ha entrado cambia la contraseña desde su cuenta, sabiendo la actual.
+
+**Lo que solo aparece tras una acción se descarga entonces.** El informe del CSV y el formulario de
+tarifa van con `React.lazy`. Cuánto ahorran, y por qué no `next/dynamic`, en
+[`CACHING_REPORT.md`](../../CACHING_REPORT.md).
 
 ### Inventario
 
