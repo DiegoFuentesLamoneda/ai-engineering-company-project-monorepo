@@ -282,6 +282,13 @@ Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serializatio
 - **Las mediciones van contra datos inventados y un Postgres local:** `scripts/seed_performance.py` rechaza cualquier host que no sea esta máquina y no lee el `.env`. Nunca se rellena Supabase para medir.
 - **El Postgres local no enseña la red:** leer los activos cuesta 4 ms en local y 140 ms contra Supabase con los mismos 6 activos.
 
+### Caché de la API: en memoria, solo dos lecturas y nunca datos de personas
+
+- **`app/cache.py`, sin dependencias.** `GET /api/incidents/summary` (60 s) y `GET /inventory/products` (30 s, clave por oficina). Los números y lo que se descartó, en [`CACHING_REPORT.md`](../CACHING_REPORT.md).
+- **Toda ruta que escriba incidencias o inventario va dentro de `cache.invalidated_after()`**, que invalida aunque la escritura falle.
+- **La clave no lleva al usuario**, así que no entra nada que dependa de quién pregunta.
+- **Vale para un solo proceso**, como corre hoy. Con varios workers habría que pasar a Redis.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):

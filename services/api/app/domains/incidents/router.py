@@ -24,13 +24,14 @@ from incident_analysis import (
     IncidentStatus,
 )
 
+from ...cache import TTLCache
 from ...config import Settings
 from ...dependencies import get_settings
 from ...schemas import ErrorResponse
 from ..auth.dependencies import UNAUTHORIZED, get_current_user
 from . import service
 from .database import IncidentRepository
-from .dependencies import get_incident_repository, get_results_store
+from .dependencies import get_incident_repository, get_results_store, get_summary_cache
 from .exceptions import (
     FileTooLargeError,
     IncidentNotFoundError,
@@ -148,6 +149,9 @@ manager = APIRouter(
 
 Repository = Annotated[IncidentRepository, Depends(get_incident_repository)]
 
+# Solo totales, iguales para todos los usuarios. Las rutas que escriben lo invalidan.
+SummaryCache = Annotated[TTLCache[IncidentSummary], Depends(get_summary_cache)]
+
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "No existe ninguna incidencia con ese ID"}}
 
 
@@ -157,8 +161,11 @@ NOT_FOUND = {404: {"model": ErrorResponse, "description": "No existe ninguna inc
     response_model=IncidentRead,
     summary="Registrar una incidencia",
 )
-def create_incident(data: IncidentCreate, repo: Repository, response: Response) -> Incident:
-    incident = service.create_incident(repo, data)
+def create_incident(
+    data: IncidentCreate, repo: Repository, cache: SummaryCache, response: Response
+) -> Incident:
+    with cache.invalidated_after():
+        incident = service.create_incident(repo, data)
     # 201 + Location: la respuesta dice dónde vive el recurso recién creado.
     response.headers["Location"] = f"{manager.prefix}/{incident.id}"
     return incident
@@ -188,8 +195,8 @@ def list_incidents(
 @manager.get(
     "/summary", response_model=IncidentSummary, summary="Totales por estado, categoría, origen y sede"
 )
-def summary(repo: Repository) -> IncidentSummary:
-    return service.summarize(repo)
+def summary(repo: Repository, cache: SummaryCache) -> IncidentSummary:
+    return cache.get_or_load("summary", lambda: service.summarize(repo))
 
 
 @manager.get(
@@ -214,9 +221,12 @@ def get_incident(incident_id: UUID, repo: Repository) -> Incident:
         },
     },
 )
-def change_status(incident_id: UUID, data: StatusUpdate, repo: Repository) -> Incident:
+def change_status(
+    incident_id: UUID, data: StatusUpdate, repo: Repository, cache: SummaryCache
+) -> Incident:
     try:
-        return service.change_status(repo, incident_id, data.status)
+        with cache.invalidated_after():
+            return service.change_status(repo, incident_id, data.status)
     except IncidentNotFoundError as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
     except (InvalidTransitionError, StatusChangedError) as error:

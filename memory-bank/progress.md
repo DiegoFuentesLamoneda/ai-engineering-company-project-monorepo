@@ -249,7 +249,7 @@ Junta las PRs #16, #17 y #18, que siguen abiertas, con sus conflictos ya resuelt
 Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. El informe es [`CACHING_REPORT.md`](../CACHING_REPORT.md).
 
 - [x] **Medir:** middleware `api.timing`, seeder de volumen, medición de antes y tabla con los 31 endpoints.
-- [ ] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` y `GET /inventory/products`, y volver a medir.
+- [x] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` (39 → 1,8 ms) y `GET /inventory/products` (23,5 → 3,3 ms).
 - [ ] **Backoffice:** lazy loading en dos componentes y un `useMemo`, con su medición.
 - [ ] **Cierre:** informe completo, PR y ficha en la biblioteca.
 

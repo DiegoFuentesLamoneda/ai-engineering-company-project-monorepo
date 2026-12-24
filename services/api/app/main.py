@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import SQLModel
 
+from .cache import TTLCache
 from .config import Settings, load_settings
 from .database import build_engine, close_data_api
 from .domains.auth.router import router as auth_router
@@ -43,6 +44,12 @@ from .errors import (
 )
 from .mailer import build_mailer
 from .timing import TimingMiddleware
+
+# Cuánto puede tardar en verse un cambio hecho **fuera** de la API (el panel de
+# Supabase, un seed). Los que pasan por la API se ven al momento, porque invalidan.
+INCIDENT_SUMMARY_TTL_SECONDS = 60
+# La mitad: el stock se mira para decidir si se compra o se entrega material.
+ASSETS_TTL_SECONDS = 30
 
 
 def configure_logging() -> None:
@@ -116,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.incident_results = ResultsStore()
+    app.state.incident_summary_cache = TTLCache(INCIDENT_SUMMARY_TTL_SECONDS)
+    app.state.assets_cache = TTLCache(ASSETS_TTL_SECONDS)
 
     # Antes que CORS: cada middleware nuevo envuelve a los anteriores, así que
     # CORS queda por fuera y también pone sus cabeceras al 500 (ver errors.py).

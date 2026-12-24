@@ -101,6 +101,7 @@ app/
 ├─ config.py            configuración tipada, validada al arrancar
 ├─ dependencies.py      dependencias transversales (get_settings)
 ├─ mailer.py            envío de emails: Resend si hay API key, el log si no. El único que habla con Resend
+├─ cache.py             caché en memoria con TTL e invalidación: el resumen de incidencias y la lista de activos
 ├─ timing.py            cuánto tarda cada petición, en el log `api.timing`: `GET /suppliers → 200 | 6.1ms`
 ├─ seed.py              `uv run seed`: carga los proveedores del BRIEFING
 ├─ create_admin.py      `uv run create-admin`: el primer admin
@@ -354,6 +355,7 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 
 - **Lo que se guarda nunca es lo que se devuelve.** Cada dominio tiene un modelo para guardar y otros para responder, y los listados llevan solo lo que enseña la fila. Lo vigila [`tests/test_serialization.py`](./tests/test_serialization.py). El porqué de cada campo, en la [auditoría de serialización](../../docs/serialization-audit.md).
 
+- **Dos lecturas salen de una caché en memoria** ([`cache.py`](./app/cache.py)): `GET /api/incidents/summary` (60 s) y `GET /inventory/products` (30 s, una entrada por oficina). Las escrituras las invalidan, así que el TTL solo se nota con cambios hechos fuera de la API. **Una ruta nueva que escriba incidencias o inventario tiene que usar `cache.invalidated_after()`.** El porqué, en [`CACHING_REPORT.md`](../../CACHING_REPORT.md).
 - **La API no calcula.** Toda la validación y las métricas están en `incident_analysis`. Aquí solo se añade lo propio de recibir un fichero por la red: extensión, tamaño y la conversión de bytes a texto.
 - **Se lee en streaming.** FastAPI guarda la subida en un fichero temporal, y el análisis lo lee línea a línea. La memoria no crece con el tamaño del CSV.
 - **La extensión decide, no el `Content-Type`.** El navegador deduce el tipo del sistema operativo: en un Windows con Excel, un `.csv` viaja como `application/vnd.ms-excel`. Lo que se valida de verdad es el contenido, UTF-8 y columnas.

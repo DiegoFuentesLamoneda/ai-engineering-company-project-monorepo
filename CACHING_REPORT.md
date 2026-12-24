@@ -2,7 +2,7 @@
 
 Qué se guarda en caché en Nexova, qué no y por qué. Primero se mide y luego se decide.
 
-> **En curso.** Está hecha la medición y la selección de candidatos. Faltan la implementación en la API, el frontend y las medidas de después.
+> **En curso.** Está hecha la parte de la API. Falta la del frontend.
 
 ## 1. Cómo se ha medido
 
@@ -85,3 +85,66 @@ Se cachea lo que cumple las tres cosas: **cuesta**, **se pide mucho** y **cambia
 | `POST /suppliers` · `PATCH …/rate` · `PATCH …/status` · `DELETE /suppliers/{id}` | 11 ms (`rate`) | Muy baja | — | ❌ Escritura |
 
 **Lo más lento no es lo que se cachea.** `GET /inventory/orders` tarda más que nadie, pero su problema es que devuelve 20.000 filas de una vez. Una caché lo taparía y dejaría nombres de empleados copiados en memoria. Su arreglo es la paginación.
+
+## 3. Decisiones en el backend
+
+La caché es [`app/cache.py`](./services/api/app/cache.py): un diccionario en memoria con caducidad e invalidación, sin dependencias nuevas.
+
+| | `GET /api/incidents/summary` | `GET /inventory/products` |
+| --- | --- | --- |
+| **Coste** | Lee las 5.000 incidencias para devolver 0,4 KB | Suma todas las entradas y salidas, y viaja a Supabase |
+| **Frecuencia estimada** | Alta: cada vez que alguien abre el gestor | Alta: la piden tres pantallas |
+| **Clave** | Una sola | La oficina: todas, Valencia o Miami |
+| **TTL** | 60 s | 30 s |
+| **La invalidan** | Crear una incidencia y cambiar su estado | Crear un activo, registrar una entrada y registrar una salida |
+| **¿Datos privados?** | No: solo totales | No: nombre, SKU, categoría, oficina y stock |
+
+### Resultado
+
+Mismos datos de volumen y misma máquina que en el punto 1:
+
+| Lectura | Antes | Después | p95 después | La primera, sin caché |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/incidents/summary` | 39,0 ms | **1,8 ms** | 2,8 ms | 38,0 ms |
+| `GET /inventory/products` | 23,5 ms | **3,3 ms** | 3,8 ms | 25,6 ms |
+| `GET /inventory/products?office=Valencia` | 14,5 ms | **2,6 ms** | 3,7 ms | 15,6 ms |
+| Lista de activos contra Supabase, sin la parte HTTP | 140 ms | **menos de 0,1 ms** | – | 141 ms |
+
+Lo que queda son 2-3 ms de comprobar el token y escribir la respuesta. El resto de endpoints sigue igual.
+
+**A quién ayuda y a quién no.** Son 20 lecturas seguidas sin escrituras en medio: el mejor caso. Quien registra una orden o cambia un estado vuelve a esperar lo de antes, porque su escritura acaba de vaciar la caché. Gana quien solo consulta y quien pasa de una pantalla a otra. Cuántas lecturas aciertan de verdad se sabrá con uso real.
+
+### Cómo se invalida
+
+- **Al terminar cada escritura, aunque falle.** El guardado puede ir bien y cortarse la conexión después. Invalidar de más solo cuesta una lectura.
+- **Se vacían todas las oficinas a la vez.** Una orden en Valencia también cambia la lista completa.
+- **Una lectura que coincide con una escritura no se guarda.** Podría traer el dato de antes y dejarlo ahí 30 s.
+
+### La caché no abre ninguna puerta
+
+- El token se comprueba **antes** de mirar la caché: sin él, `401` aunque el dato esté guardado.
+- Las dos rutas ya devolvían lo mismo a cualquier cuenta. No hay filtros por persona ni por rol que la clave pudiera saltarse.
+
+Todo esto está probado en [`test_cache.py`](./services/api/tests/test_cache.py).
+
+### Por qué no `lru_cache` ni Redis
+
+- **`functools.lru_cache`** no caduca: un cambio hecho en el panel de Supabase no se vería hasta reiniciar la API.
+- **Redis** se comparte entre procesos, pero la API corre en uno solo. Sería otro servicio que mantener y otro viaje de red. Hará falta el día que haya varios workers: entonces una escritura solo vaciaría la caché del suyo.
+
+## 4. Intercambio: frescura contra rendimiento
+
+**El caso: el stock.** Con 30 s de caché, la lista puede enseñar 5 portátiles cuando queda 1.
+
+- **¿Cuándo pasa?** Solo si el cambio no pasa por la API: alguien edita en el panel de Supabase o lanza un seed. Las órdenes del backoffice se ven al momento.
+- **¿Qué se arriesga?** Que una persona lea un número viejo, **no que salga material que no hay**. Al registrar una salida, el stock se vuelve a calcular en la base de datos con la fila bloqueada. El formulario de salida también lo pide al momento.
+- **¿Por qué 30 s?** Cubre pasar de la lista a un formulario y volver. Con 5 s casi nunca acertaría; con 10 minutos, un cambio hecho en Supabase parecería un error.
+- **¿Por qué 60 s en el resumen?** Son totales para la dirección: nadie actúa sobre una incidencia concreta mirándolos.
+
+## 5. Qué no se cacheó y por qué
+
+- **`GET /inventory/orders`, el más lento (258 ms).** Lleva a quién se asignó cada activo, y su problema es devolver 20.000 filas de una vez. Le toca paginación.
+- **`GET /api/incidents` (65 ms).** Lo mismo: 1,5 MB por respuesta. Con cuatro filtros combinables, además, habría cientos de claves que casi nunca se repiten.
+- **`GET /inventory/products/{id}`.** Es el stock que se mira justo antes de sacar material. Aquí la frescura vale más que los milisegundos.
+- **`GET /suppliers`.** Se pide y cambia poco, pero tarda 6 ms. Más código a mantener para no notar nada.
+- **`GET /auth/me`, perfiles y cuentas.** Datos de sesión y personales. Tardan 2 ms: no compensa el riesgo de enseñar los de otra persona.
