@@ -48,6 +48,22 @@ class TelemetryRouteTests(unittest.TestCase):
             [r.getMessage() for r in logs.records], ["Eventos recibidos: 2 (page_viewed, form_started)"]
         )
 
+    def test_the_browser_can_deliver_a_beacon_from_the_backoffice(self) -> None:
+        # Lo que pregunta el navegador antes de un `sendBeacon` con JSON.
+        response = request(
+            self.app,
+            "OPTIONS",
+            "/telemetry/events",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["access-control-allow-origin"], "http://localhost:3000")
+        self.assertEqual(response.headers["access-control-allow-credentials"], "true")
+
     def test_an_empty_batch_is_valid(self) -> None:
         self.assertEqual(self.post({"events": []}).json(), {"received": 0})
 

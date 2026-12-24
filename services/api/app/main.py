@@ -136,6 +136,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        # Lo exige `navigator.sendBeacon`, con el que el backoffice entrega la
+        # telemetría al cerrar la pestaña: siempre envía en modo «con
+        # credenciales». La API no usa cookies, así que no da acceso a nada.
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         # Authorization: el token viaja en `Authorization: Bearer <token>`.
         allow_headers=["Content-Type", "Authorization"],

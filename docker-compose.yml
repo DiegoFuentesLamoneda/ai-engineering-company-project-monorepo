@@ -39,6 +39,8 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Falta NEXT_PUBLIC_API_URL en .env}
       NEXT_PUBLIC_NEXOVA_API_URL: ${NEXT_PUBLIC_NEXOVA_API_URL:?Falta NEXT_PUBLIC_NEXOVA_API_URL en .env}
       NEXOVA_API_INTERNAL_URL: ${NEXOVA_API_INTERNAL_URL:?Falta NEXOVA_API_INTERNAL_URL en .env}
+      # Opcional a propósito: sin ella, la telemetría está apagada.
+      NEXT_PUBLIC_TELEMETRY_ENDPOINT: ${NEXT_PUBLIC_TELEMETRY_ENDPOINT:-}
     volumes:
       # El código del host dentro del contenedor: cada cambio se ve sin
       # reconstruir la imagen.

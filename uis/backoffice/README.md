@@ -210,6 +210,7 @@ La app queda en `http://localhost:3000`.
 | `NEXT_PUBLIC_API_URL` | URL base de la API del tracker |
 | `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario. En Docker vale `/nexova-api`, una ruta del propio backoffice |
 | `NEXOVA_API_INTERNAL_URL` | Solo en Docker, y sin `NEXT_PUBLIC_`: no llega al navegador. Activa el proxy de [`next.config.ts`](./next.config.ts), que reenvía `/nexova-api/*` a la API por nombre de servicio (`http://api:8000`). Sin ella no hay proxy. Ver [`infra/README.es.md`](../../infra/README.es.md) |
+| `NEXT_PUBLIC_TELEMETRY_ENDPOINT` | URL completa a la que se envían los eventos de telemetría (`http://localhost:8000/telemetry/events` en local, `/nexova-api/telemetry/events` en Docker). Vacía o sin declarar, la telemetría está apagada |
 
 > El enunciado del inventario propone `NEXT_PUBLIC_INVENTORY_API_URL`. No se añade: el inventario
 > vive en la misma API que todo lo demás, y una segunda variable con el mismo valor solo daría
@@ -310,7 +311,9 @@ hooks/                       Lógica de datos reutilizable
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
-  session.ts                 Token en localStorage, caducidad leída del JWT y aviso entre pestañas
+  session.ts                 Token en localStorage, caducidad y cuenta leídas del JWT, sessionId de la pestaña y aviso entre pestañas
+  telemetry.ts               track(): única entrada de la telemetría. Cola, lotes, reintentos y sendBeacon
+  request-id.ts              Identificador de la petición a la que pertenece un evento
   useSession.ts              Hook: ¿hay sesión válida? (useSyncExternalStore)
   auth-routes.ts             Rutas de acceso y validación de ?next=
   account.ts                 Validación de los datos de cuenta y aviso de perfil actualizado
@@ -326,6 +329,7 @@ types/incident.ts            Contrato del análisis de incidencias (CSV) en Type
 types/incident-manager.ts    Contrato del gestor de incidencias en TypeScript
 types/supplier.ts            Contrato de la API de proveedores en TypeScript
 types/inventory.ts           Contrato de la API de inventario (Asset, AssetEntry, AssetExit)
+types/telemetry.ts           Sobre de los eventos de telemetría
 ```
 
 Las páginas son Server Components; `"use client"` se aplica solo en los componentes que
@@ -372,6 +376,14 @@ efecto secundario, el componente de filtros y el listado no se pasan props: cada
 **Sin librería de estado.** No hace falta: no hay estado global que compartir. La sesión vive en
 `localStorage` y se lee con `useSyncExternalStore`; el perfil guardado se avisa con un evento del
 navegador (`nexova:profile`).
+
+**La telemetría tiene una sola puerta.** Un componente llama a `track(evento, propiedades)` y nada
+más. [`lib/telemetry.ts`](./lib/telemetry.ts) añade los identificadores y la hora, junta los eventos y
+los envía cada 10 s o al llegar a 20. Al ocultar la página usa `sendBeacon`. Si el envío falla,
+reintenta a los 2, 4 y 8 s y después descarta el lote: medir nunca puede estorbar a quien trabaja.
+Es el único `fetch` fuera de `lib/api.ts`, porque ahí un fallo de la telemetría podría cerrar la
+sesión o contarse a sí mismo. Los nombres y propiedades válidos están en
+[`event-schemas.json`](../../docs/telemetry/event-schemas.json).
 
 **Etiquetas de dominio separadas.** `lib/labels.ts` traduce los valores de la API a las
 etiquetas del `CONTEXT` de Nexova. Los valores crudos (`in_progress`, `offer_presented`) nunca

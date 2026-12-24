@@ -32,7 +32,7 @@ import type {
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
-import { clearToken, getToken, hasValidSession, saveToken } from "@/lib/session";
+import { clearToken, getToken, hasValidSession, saveToken, startSession } from "@/lib/session";
 
 /**
  * El backoffice habla con dos APIs:
@@ -505,7 +505,7 @@ export async function login(email: string, password: string): Promise<Token> {
     { method: "POST", body: formulario },
     NEXOVA_PUBLIC_API,
   );
-  saveToken(token.access_token);
+  startSession(token.access_token);
   return token;
 }
 

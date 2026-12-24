@@ -268,8 +268,8 @@ Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proye
 
 Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto «Telemetría de tu compañía – Captura en el frontend».
 
-- [x] **Stub:** `POST /telemetry/events` valida el sobre, lo apunta en el log y responde `{"received": N}`, sin guardar. `TELEMETRY_ENDPOINT` declarada en la API. 456 pruebas.
-- [ ] **Servicio** de telemetría del backoffice, con `track()` como única entrada.
+- [x] **Stub:** `POST /telemetry/events` valida el sobre, lo apunta en el log y responde `{"received": N}`, sin guardar. `TELEMETRY_ENDPOINT` declarada en la API.
+- [x] **Servicio:** [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts), con `track()` como única entrada. Lotes de 10 s o 20 eventos, `sendBeacon` y tres reintentos, comprobado en Chrome. Ningún componente lo llama todavía. 457 pruebas en la API.
 - [ ] **Instrumentación** de los obligatorios, el piso técnico y el resto de eventos.
 - [ ] **Cierre:** Web Vitals, verificación en Network y PR `feat: telemetry event capture`.
 

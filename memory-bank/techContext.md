@@ -295,11 +295,14 @@ Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serializatio
 - **`SupplierRateForm` e `IncidentResults` solo se importan con `lazy`.** Un `import` normal desde la misma pantalla los devolvería a la descarga inicial.
 - **Lo que recibe `IncidentRow` tiene que ser estable** (`useCallback`): una función nueva en cada render repinta todas las filas.
 
-### Telemetría: diseñada, con un stub que recibe
+### Telemetría: servicio en el backoffice y stub que recibe
 
 Decidido el 24/12/2026. El detalle, en [`docs/telemetry/telemetry-plan.md`](../docs/telemetry/telemetry-plan.md); el contrato, en [`event-schemas.json`](../docs/telemetry/event-schemas.json).
 
 - **`POST /telemetry/events` es un stub:** valida el sobre y responde, sin guardar. Es pública, porque hay eventos sin sesión. `TelemetryEvent` se reutilizará tal cual en la ruta definitiva, y una prueba lo compara con el JSON Schema.
+- **En el backoffice todo pasa por `track()`** ([`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts)). Es el único `fetch` fuera de `lib/api.ts`. Sin `NEXT_PUBLIC_TELEMETRY_ENDPOINT` está apagada.
+- **Donde el enunciado de la captura choca con el plan, manda el enunciado** (Diego, 24/12/2026): lotes de 10 s y `sendBeacon`, `userId` puesto por el backoffice y `sessionId` creado al hacer login. Consecuencia: el `userId` de un evento del navegador se puede falsificar y no sirve como prueba.
+- **`allow_credentials=True` en el CORS de la API lo exige `sendBeacon`**, que siempre envía en modo con credenciales. La API no usa cookies.
 - **Un evento entra solo si hay una decisión detrás.** Lo que no completa «capturamos X para saber Y y decidir Z» queda fuera: cuesta almacenarlo y nadie lo mira.
 - **En los eventos manda el vocabulario del BRIEFING** (`product_id`, `office` en minúsculas), aunque el código diga `Asset`. Quien lee los datos es negocio, no el equipo técnico.
 - **Los esquemas son cerrados** (`additionalProperties: false`): un campo personal añadido por descuido se rechaza en vez de guardarse.

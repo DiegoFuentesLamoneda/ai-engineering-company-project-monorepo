@@ -1,7 +1,7 @@
 /**
  * La sesión del backoffice: el JWT que devuelve POST /auth/login.
  *
- * Es el único archivo que toca localStorage. El resto de la aplicación
+ * Es el único archivo que toca localStorage y sessionStorage. El resto de la aplicación
  * pregunta aquí si hay sesión, nunca lee la clave a mano.
  *
  * Por qué localStorage: lo fija el ticket AUTH-02. Tiene un coste conocido:
@@ -16,6 +16,9 @@
  */
 
 const TOKEN_KEY = "nexova.backoffice.token";
+
+/** Clave en sessionStorage del identificador de sesión para la telemetría. */
+const SESSION_ID_KEY = "nexova.backoffice.session";
 
 /** Nombre del evento con el que esta pestaña avisa de que la sesión cambió. */
 const SESSION_EVENT = "nexova:session";
@@ -64,6 +67,18 @@ export function saveToken(token: string): void {
   notifyChange();
 }
 
+/**
+ * Abre una sesión: un login. Guarda el token y estrena identificador de sesión.
+ *
+ * Cambiar la contraseña también trae un token nuevo, pero la persona sigue en
+ * la misma sesión: ahí se usa saveToken().
+ */
+export function startSession(token: string): void {
+  const userId = readClaims(token)?.sub;
+  if (userId) createSessionId(userId);
+  saveToken(token);
+}
+
 export function clearToken(reason: SessionEndReason = "ended"): void {
   try {
     storage()?.removeItem(TOKEN_KEY);
@@ -71,18 +86,25 @@ export function clearToken(reason: SessionEndReason = "ended"): void {
     // Si el navegador bloquea el almacenamiento, el aviso a la pestaña sigue
     // haciendo falta: la sesión se da por cerrada igualmente.
   }
+  forgetSessionId();
   ultimoCierre = reason;
   notifyChange();
 }
 
+/** Lo que se usa del token: la caducidad y la cuenta (su UUID). */
+interface TokenClaims {
+  exp: number | null;
+  sub: string | null;
+}
+
 /**
- * Lee la caducidad (exp) de un JWT sin verificarlo.
+ * Lee el contenido de un JWT sin verificarlo.
  *
  * Un JWT son tres trozos separados por puntos: cabecera, contenido y firma.
  * Los dos primeros son JSON en base64url, legibles por cualquiera: un JWT
  * está firmado, no cifrado. Devuelve null si el token no tiene esa forma.
  */
-function readExpiry(token: string): number | null {
+function readClaims(token: string): TokenClaims | null {
   const partes = token.split(".");
   if (partes.length !== 3) return null;
 
@@ -92,16 +114,12 @@ function readExpiry(token: string): number | null {
     const base64 = partes[1].replace(/-/g, "+").replace(/_/g, "/");
     const relleno = "=".repeat((4 - (base64.length % 4)) % 4);
     const contenido: unknown = JSON.parse(atob(base64 + relleno));
+    if (typeof contenido !== "object" || contenido === null) return null;
 
-    if (
-      typeof contenido === "object" &&
-      contenido !== null &&
-      "exp" in contenido &&
-      typeof contenido.exp === "number"
-    ) {
-      return contenido.exp;
-    }
-    return null;
+    return {
+      exp: "exp" in contenido && typeof contenido.exp === "number" ? contenido.exp : null,
+      sub: "sub" in contenido && typeof contenido.sub === "string" ? contenido.sub : null,
+    };
   } catch {
     return null;
   }
@@ -115,7 +133,7 @@ export function sessionTimeLeft(now: number = Date.now()): number | null {
   const token = getToken();
   if (!token) return null;
 
-  const exp = readExpiry(token);
+  const exp = readClaims(token)?.exp ?? null;
   if (exp === null) return null;
 
   // exp viene en segundos desde 1970 (estándar JWT); Date.now(), en milisegundos.
@@ -125,6 +143,70 @@ export function sessionTimeLeft(now: number = Date.now()): number | null {
 
 export function hasValidSession(): boolean {
   return sessionTimeLeft() !== null;
+}
+
+/** UUID de la cuenta con la sesión abierta, o null si no hay sesión válida. */
+export function getUserId(): string | null {
+  const token = getToken();
+  if (!token || !hasValidSession()) return null;
+  return readClaims(token)?.sub ?? null;
+}
+
+// --- Identificador de sesión -------------------------------------------------
+//
+// Un UUID al azar que agrupa los eventos de telemetría de una misma sesión. No
+// sale del token ni da acceso a nada. Vive en sessionStorage: aguanta una
+// recarga, es distinto en cada pestaña y desaparece al cerrarla.
+
+function sessionIdStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Se guarda junto a su cuenta: "cuenta:sesión". */
+function createSessionId(userId: string): string | null {
+  try {
+    const almacen = sessionIdStorage();
+    if (!almacen) return null;
+    const id = crypto.randomUUID();
+    almacen.setItem(SESSION_ID_KEY, `${userId}:${id}`);
+    return id;
+  } catch {
+    // Sin poder guardarlo, cada evento tendría el suyo y no agruparía nada:
+    // mejor ninguno. Y un login no puede fallar por esto.
+    return null;
+  }
+}
+
+function forgetSessionId(): void {
+  try {
+    sessionIdStorage()?.removeItem(SESSION_ID_KEY);
+  } catch {
+    // Bloqueado: tampoco se pudo guardar.
+  }
+}
+
+/**
+ * Identificador de la sesión abierta en esta pestaña, o null si no hay login.
+ *
+ * Con el token recién caducado aún lo devuelve: el evento que cuenta que la
+ * sesión ha caducado pertenece a esa sesión. Lo borra clearToken().
+ */
+export function getSessionId(): string | null {
+  const token = getToken();
+  const userId = token ? readClaims(token)?.sub : null;
+  if (!userId) return null;
+
+  const [cuenta, id] = (sessionIdStorage()?.getItem(SESSION_ID_KEY) ?? "").split(":");
+  if (cuenta === userId && id) return id;
+
+  // Hay sesión, pero no se abrió aquí: una pestaña nueva, u otra pestaña que
+  // ha entrado con otra cuenta.
+  return hasValidSession() ? createSessionId(userId) : null;
 }
 
 /**
@@ -159,6 +241,7 @@ export function subscribeToSession(onChange: () => void): () => void {
     // Para esta pestaña, un cierre en otra pestaña es una sesión que terminó
     // sin que aquí se pidiera ("ended"); un login en otra, una sesión nueva.
     ultimoCierre = event.newValue ? null : "ended";
+    if (!event.newValue) forgetSessionId();
     onChange();
   };
 

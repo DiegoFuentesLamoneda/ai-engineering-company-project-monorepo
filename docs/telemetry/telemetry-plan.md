@@ -199,8 +199,8 @@ Todos los eventos llevan estos ocho campos, siempre presentes. Lo que cambia de 
 | --- | --- | --- |
 | `eventId` | UUID v4 | Quien emite, al crear el evento. Un reenvío conserva el mismo, y así quien recibe descarta los repetidos |
 | `timestamp` | ISO 8601, UTC, con milisegundos: `2027-01-11T09:00:00.000Z` | Quien emite. Es el momento en que ocurrió, no el del envío |
-| `sessionId` | UUID v4 o nulo | El backoffice. Ver [Sesión](#sesión) |
-| `userId` | UUID de la cuenta o nulo | **Siempre la API**, a partir del token. Si llega uno desde el navegador, se ignora. En `login_succeeded`, que aún no trae token, es la cuenta que acaba de entrar |
+| `sessionId` | UUID v4 o nulo | El backoffice, al hacer login. Ver [Sesión](#sesión) |
+| `userId` | UUID de la cuenta o nulo | Quien emite, a partir del token: la API en los suyos y el backoffice en los suyos. En `login_succeeded`, que aún no trae token, es la cuenta que acaba de entrar. Ver [qué se puede creer de cada uno](#cómo-llegan-los-eventos-del-navegador) |
 | `event_type` | `entidad_acción`, en inglés | Uno de los 27 nombres del catálogo |
 | `schemaVersion` | `MAYOR.MENOR.PARCHE` | Versión del esquema de ese evento. Todos empiezan en `1.0.0` |
 | `requestId` | UUID v4 o nulo | Ver [Correlación](#correlación) |
@@ -234,19 +234,27 @@ Todos los eventos llevan estos ocho campos, siempre presentes. Lo que cambia de 
 
 ### Cómo llegan los eventos del navegador
 
-El backoffice no escribe en el almacén de telemetría: envía sus eventos a una ruta de la API, que hoy no existe. La ruta exacta se decide al implementar la captura, pero debe cumplir tres cosas:
+El backoffice no escribe en el almacén de telemetría: envía sus eventos a `POST /telemetry/events`, una ruta de la API que hoy es un stub: valida el sobre y no guarda nada. La definitiva debe cumplir tres cosas:
 
 - **Aceptar eventos sin sesión.** `page_viewed` ocurre también en la pantalla de login, y `session_expired` cuando el token ya no vale.
-- **Poner ella el `userId`** a partir del token de la petición, si lo hay.
-- **Validar cada evento** contra el esquema y rechazar solo el que falla, no el envío entero.
+- **Tratar el `userId` del navegador como una pista, no como una prueba.** Lo escribe el backoffice y la ruta es pública, así que cualquiera podría enviar otro. Sirve para medir uso; para investigar un incidente valen los eventos que emite la API.
+- **Validar cada evento** contra el esquema y rechazar solo el que falla, no el envío entero. El stub todavía rechaza el envío entero.
+
+> **Cambios del 24/12/2026, al construir la captura.** Su enunciado contradice este plan en tres puntos, y Diego decidió que manda el enunciado:
+>
+> | Punto | El plan decía | Ahora |
+> | --- | --- | --- |
+> | Envío | Cada 30 s, y `fetch` con `keepalive` al cerrar | Cada 10 s, y `sendBeacon` al ocultar la página |
+> | `userId` de los eventos del navegador | Lo pone la API | Lo pone el backoffice |
+> | `sessionId` | Existe antes del login y se guarda en `localStorage` | Se crea al hacer login y se guarda en `sessionStorage` |
 
 ### Sesión
 
 El token no contiene un identificador de sesión, así que hay que crearlo:
 
-- El backoffice genera un UUID aleatorio la primera vez que se abre y lo guarda en `localStorage`, junto al token. Lo comparten todas las pestañas.
-- **Existe antes del login.** Así un login fallido, el correcto y todo lo que viene después comparten `sessionId`.
-- Al cerrar o caducar la sesión se emite lo pendiente y se genera uno nuevo.
+- El backoffice genera un UUID aleatorio al hacer login y lo guarda en `sessionStorage`. **Cada pestaña tiene el suyo**: una pestaña abierta con la sesión ya iniciada genera otro.
+- **Antes del login es nulo.** Un login fallido no se puede enlazar con el correcto que viene después.
+- Se borra al cerrar la sesión. Con otro login u otra cuenta se genera uno nuevo; cambiar la contraseña lo conserva.
 - Viaja a la API en la cabecera `X-Session-ID`. Una llamada hecha sin el backoffice no la trae, y el evento lleva nulo.
 - **Nunca se deriva del token**: un identificador que permitiera reconstruirlo sería una credencial guardada en la base de telemetría.
 
@@ -319,7 +327,7 @@ Códigos de `order_validation_failed.errors`, que son los mismos para el formula
 | IP y navegador | No se capturan |
 | Contraseñas y tokens | No se leen en ningún punto de la telemetría |
 
-**Eventos sin `userId` por diseño.** `session_expired` ocurre cuando el token ya no vale, y la API no puede atribuirlo. La persona se recupera por `sessionId`, que comparte con su `login_succeeded`.
+**Eventos sin `userId` por diseño.** `session_expired` ocurre cuando el token ya no vale, y el backoffice no atribuye nada a un token caducado. La persona se recupera por `sessionId`, que comparte con los eventos anteriores de esa pestaña. Por eso se captura antes de borrar el token.
 
 ### Negocio e inventario
 
@@ -768,9 +776,9 @@ Se ha aplicado un filtro en un listado. **Lo emite:** el backoffice. **`userId`:
 | Modo | Qué significa aquí | Eventos |
 | --- | --- | --- |
 | **Stream** | Se envía solo y al momento. Debe poder consultarse en menos de un minuto | 8 |
-| **Batch** | Se acumula y se envía en grupo. El backoffice, cada 30 s o 20 eventos; la API, cada 5 minutos o 200 eventos | 19 |
+| **Batch** | Se acumula y se envía en grupo. El backoffice, cada 10 s o 20 eventos; la API, cada 5 minutos o 200 eventos | 19 |
 
-El backoffice espera menos porque una pestaña se puede cerrar en cualquier momento; el proceso de la API no.
+El backoffice espera menos porque una pestaña se puede cerrar en cualquier momento; el proceso de la API no. Con 10 s de espera, sus dos eventos en stream (`frontend_error_captured` y `api_request_failed`) salen en el mismo lote que los demás y siguen llegando en menos de un minuto.
 
 ### En stream
 
@@ -845,9 +853,9 @@ Estos siete se escriben en una cola en disco antes de responder a la petición, 
 
 ### Reglas del envío
 
-1. **Al ocultar o cerrar la pestaña** se envía lo pendiente con `fetch` y `keepalive: true`. No sirve `sendBeacon`: no admite cabeceras, y sin ellas se pierden el token y la sesión.
-2. **Si el envío falla**, se reintenta a los 2, 4 y 8 segundos con el mismo `eventId`. Sin conexión, los eventos esperan en `localStorage`, 100 como máximo; al llenarse se descartan primero los de batch más antiguos.
-3. **Un evento atrasado no se atribuye a otra persona.** La API solo pone el `userId` si el `sessionId` del evento coincide con la cabecera `X-Session-ID`. Si no, queda nulo. En `session_expired` es siempre nulo.
+1. **Al ocultar o cerrar la pestaña** se envía lo pendiente con `sendBeacon`. No admite cabeceras, pero no hacen falta: la ruta es pública, y la cuenta y la sesión van dentro de cada evento. Entre orígenes distintos exige `allow_credentials` en el CORS de la API.
+2. **Si el envío falla**, se reintenta a los 2, 4 y 8 segundos con el mismo `eventId`. Después se descarta el lote: la telemetría no es crítica y no se guarda nada en disco. Un `4xx` no se reintenta, salvo `408` y `429`, porque repetirlo daría el mismo error.
+3. **Un evento atrasado no se atribuye a otra persona.** `userId`, `sessionId` y `timestamp` se leen al capturar el evento, no al enviarlo. En `session_expired`, `userId` es siempre nulo.
 4. **La ruta que recibe eventos** acepta hasta 50 por petición y 64 KB. Limita a 300 eventos por minuto: por cuenta si hay sesión y por dirección IP si no la hay. Por IP para todos no valdría, porque una oficina entera comparte la misma. La IP se usa en memoria para contar y no se guarda. En producción hay que leerla de `X-Forwarded-For`, que añade Caddy: sin eso, todos los envíos parecerían venir de una sola dirección.
 5. **El almacén añade la hora de recepción** en una columna propia, fuera del sobre. El reloj de un portátil puede estar mal, y así se detecta.
 6. **Apagada por defecto.** Se activa con una variable de entorno en producción, para que las pruebas en local no ensucien los datos.
