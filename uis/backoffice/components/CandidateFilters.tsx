@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useFilterTelemetry } from "@/hooks/useFilterTelemetry";
 import { STAGE_LABELS, STAGE_VALUES, STATUS_LABELS, STATUS_VALUES } from "@/lib/labels";
 
 const CLASE_CAMPO =
   "rounded-md border border-marca-700 bg-marca-900 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 export default function CandidateFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const telemetria = useFilterTelemetry("candidates");
 
   // El input necesita estado propio: se escribe en cada tecla,
   // pero la URL solo se actualiza cuando el usuario deja de teclear.
@@ -37,6 +39,7 @@ export default function CandidateFilters() {
   }, [texto, searchParams, router, pathname]);
 
   function actualizarFiltro(clave: string, valor: string) {
+    telemetria.chosen(clave, valor);
     const params = new URLSearchParams(searchParams.toString());
     if (valor) {
       params.set(clave, valor);
@@ -48,6 +51,7 @@ export default function CandidateFilters() {
 
   function limpiarFiltros() {
     setTexto("");
+    telemetria.searched("");
     router.replace(pathname, { scroll: false });
   }
 
@@ -58,7 +62,10 @@ export default function CandidateFilters() {
       <input
         type="search"
         value={texto}
-        onChange={(evento) => setTexto(evento.target.value)}
+        onChange={(evento) => {
+          setTexto(evento.target.value);
+          telemetria.searched(evento.target.value);
+        }}
         placeholder="Buscar por nombre o email…"
         aria-label="Buscar candidaturas"
         className={`${CLASE_CAMPO} min-w-64 flex-1`}

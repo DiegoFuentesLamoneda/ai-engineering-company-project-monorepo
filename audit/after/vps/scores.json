@@ -1,0 +1,228 @@
+[
+  {
+    "page": "website-home",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 40,
+    "fcpMs": 807,
+    "lcpMs": 908,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 13,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-home",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 44,
+    "fcpMs": 221,
+    "lcpMs": 221,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 13,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 42,
+    "fcpMs": 807,
+    "lcpMs": 807,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 16,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 42,
+    "fcpMs": 221,
+    "lcpMs": 221,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 16,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-home",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 40,
+    "fcpMs": 807,
+    "lcpMs": 908,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 13,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-home",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 44,
+    "fcpMs": 221,
+    "lcpMs": 221,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 13,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 42,
+    "fcpMs": 807,
+    "lcpMs": 807,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 16,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 42,
+    "fcpMs": 221,
+    "lcpMs": 221,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 16,
+    "failing": [
+      "cache-insight"
+    ]
+  },
+  {
+    "page": "backoffice-login",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 47,
+    "fcpMs": 967,
+    "lcpMs": 967,
+    "tbtMs": 13,
+    "cls": 0,
+    "transferKb": 211,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-login",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 44,
+    "fcpMs": 287,
+    "lcpMs": 287,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 211,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+]

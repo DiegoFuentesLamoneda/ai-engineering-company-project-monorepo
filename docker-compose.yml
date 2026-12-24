@@ -1,0 +1,116 @@
+# Entorno de desarrollo de Nexova en contenedores (ticket infra-40).
+#
+#   docker compose up        → levanta toda la plataforma
+#   docker compose ps        → estado de los dos servicios
+#   docker compose down      → la para y borra los contenedores
+#
+# Antes de la primera vez: copiar .env.example a .env y rellenar los
+# secretos. Todas las variables salen de ese .env; aquí no hay ningún valor
+# de configuración escrito a mano, y cada servicio recibe solo las suyas.
+#
+# | Servicio | Qué corre                         | En el host            |
+# | -------- | --------------------------------- | --------------------- |
+# | uis      | website (estático) y backoffice   | :3000 y :3001         |
+# | api      | API FastAPI con --reload          | :8000 (/docs)         |
+#
+# Los servicios se hablan por la red nexova-net y por nombre de servicio: el
+# backoffice llega a la API en http://api:8000, nunca en localhost (dentro de
+# un contenedor, localhost es el propio contenedor).
+
+name: nexova
+
+services:
+  uis:
+    build:
+      context: ./uis
+      # El destino de desarrollo de uis/Dockerfile (prod es para el VPS).
+      target: dev
+    # start.sh arranca las dos interfaces en modo desarrollo: next dev para
+    # el backoffice y, para el sitio web (HTML estático, no Next.js),
+    # Tailwind en modo watch con un servidor estático.
+    command: ["sh", "start.sh"]
+    # Un init mínimo como PID 1: reparte las señales y recoge los procesos
+    # hijos que terminan, para que docker compose stop sea limpio.
+    init: true
+    ports:
+      - "3000:3000" # website
+      - "3001:3001" # backoffice
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Falta NEXT_PUBLIC_API_URL en .env}
+      NEXT_PUBLIC_NEXOVA_API_URL: ${NEXT_PUBLIC_NEXOVA_API_URL:?Falta NEXT_PUBLIC_NEXOVA_API_URL en .env}
+      NEXOVA_API_INTERNAL_URL: ${NEXOVA_API_INTERNAL_URL:?Falta NEXOVA_API_INTERNAL_URL en .env}
+      # Opcional a propósito: sin ella, la telemetría está apagada.
+      NEXT_PUBLIC_TELEMETRY_ENDPOINT: ${NEXT_PUBLIC_TELEMETRY_ENDPOINT:-}
+    volumes:
+      # El código del host dentro del contenedor: cada cambio se ve sin
+      # reconstruir la imagen.
+      - ./uis:/repo/uis
+      # Pero las dependencias y la caché de Next siguen siendo las de la
+      # imagen (Linux): estos volúmenes anónimos tapan las del host, que son
+      # de Windows y no funcionarían aquí.
+      - /repo/uis/website/node_modules
+      - /repo/uis/backoffice/node_modules
+      - /repo/uis/backoffice/.next
+    depends_on:
+      api:
+        # El proxy del backoffice necesita la API: espera a que responda.
+        condition: service_healthy
+    networks:
+      - nexova
+
+  api:
+    build:
+      context: ./services
+      # La API depende de packages/shared/incident-analysis, fuera de
+      # services/. Entra como un segundo contexto con nombre ("shared") en
+      # vez de abrir todo el repositorio al build.
+      additional_contexts:
+        shared: ./packages/shared
+    # El CMD de la imagen, con la recarga limitada al código: sin
+    # --reload-dir, uvicorn vigilaría también el .venv del host que entra con
+    # el bind mount (más de mil archivos .py que no son nuestros).
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /repo/services/api/app
+      - --reload-dir
+      - /repo/packages/shared/incident-analysis/incident_analysis
+    ports:
+      - "8000:8000"
+    environment:
+      NEXOVA_API_JWT_SECRET_KEY: ${NEXOVA_API_JWT_SECRET_KEY:?Falta NEXOVA_API_JWT_SECRET_KEY en .env}
+      NEXOVA_API_ACCESS_TOKEN_EXPIRE_MINUTES: ${NEXOVA_API_ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      NEXOVA_API_DATABASE_URL: ${NEXOVA_API_DATABASE_URL:?Falta NEXOVA_API_DATABASE_URL en .env}
+      NEXOVA_API_RESEND_API_KEY: ${NEXOVA_API_RESEND_API_KEY:-}
+      NEXOVA_API_EMAIL_FROM: ${NEXOVA_API_EMAIL_FROM:-}
+      NEXOVA_API_FRONTEND_URL: ${NEXOVA_API_FRONTEND_URL:?Falta NEXOVA_API_FRONTEND_URL en .env}
+      NEXOVA_API_CORS_ORIGINS: ${NEXOVA_API_CORS_ORIGINS:?Falta NEXOVA_API_CORS_ORIGINS en .env}
+      # Con valor por defecto: un .env anterior a la telemetría sigue sirviendo.
+      TELEMETRY_ENDPOINT: ${TELEMETRY_ENDPOINT:-http://localhost:8000/telemetry/events}
+    volumes:
+      # El código de la API y el del paquete compartido, del host: --reload
+      # recoge cada cambio. Los datos de TinyDB (storage/) también llegan por
+      # aquí: en desarrollo son los mismos usuarios que fuera de Docker.
+      - ./services/api:/repo/services/api
+      - ./packages/shared/incident-analysis/incident_analysis:/repo/packages/shared/incident-analysis/incident_analysis
+    healthcheck:
+      # Lista cuando /docs responde. python está en la imagen; curl no.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - nexova
+
+networks:
+  nexova:
+    # Nombre fijo: sin él, Compose lo deriva del nombre de la carpeta, y en
+    # cada clon podría ser distinto.
+    name: nexova-net

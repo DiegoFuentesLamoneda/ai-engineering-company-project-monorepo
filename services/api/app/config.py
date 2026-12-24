@@ -64,6 +64,9 @@ DEFAULT_RESET_REQUESTS_PER_HOUR = 3
 # Adónde apunta el enlace del email: la página /reset-password del backoffice.
 DEFAULT_FRONTEND_URL = "http://localhost:3000"
 
+# La ruta que recibe los eventos de telemetría, en esta misma API.
+DEFAULT_TELEMETRY_ENDPOINT = "http://localhost:8000/telemetry/events"
+
 # Remitente de pruebas de Resend: funciona sin verificar un dominio propio,
 # pero solo entrega al email con el que se creó la cuenta de Resend.
 DEFAULT_EMAIL_FROM = "Nexova Solutions <onboarding@resend.dev>"
@@ -109,15 +112,18 @@ class Settings(BaseModel):
     # lo mismo que el secreto: el seeder de proveedores no la usa. La API no
     # arranca sin ella: ver `require_database_url`.
     database_url: SecretStr | None = None
+    # Adónde se envían los eventos de telemetría. Declarada desde el stub y
+    # todavía sin uso: hará falta cuando la API emita sus propios eventos.
+    telemetry_endpoint: str = DEFAULT_TELEMETRY_ENDPOINT
 
-    @field_validator("frontend_url")
+    @field_validator("frontend_url", "telemetry_endpoint")
     @classmethod
     def http_url_without_trailing_slash(cls, url: str) -> str:
         # El enlace se construye como f"{frontend_url}/reset-password?token=…":
         # una barra final daría "//reset-password".
         url = url.strip().rstrip("/")
         if not url.startswith(("http://", "https://")):
-            raise ValueError("La URL del frontend tiene que empezar por http:// o https://")
+            raise ValueError("La URL tiene que empezar por http:// o https://")
         return url
 
     @field_validator("database_url")
@@ -199,6 +205,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     - `NEXOVA_API_DATABASE_URL`: URL de Postgres en Supabase (el
       `DATABASE_URL` del enunciado del inventario). Va en `.env`, nunca en el
       código: lleva la contraseña.
+    - `TELEMETRY_ENDPOINT`: URL que recibe los eventos de telemetría. Sin el
+      prefijo de las demás: el nombre lo fija el enunciado.
     """
     raw_origins = env.get("NEXOVA_API_CORS_ORIGINS")
     origins = (
@@ -232,4 +240,5 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         email_from=env.get("NEXOVA_API_EMAIL_FROM") or DEFAULT_EMAIL_FROM,
         # Vacía cuenta como ausente, igual que los otros secretos.
         database_url=env.get("NEXOVA_API_DATABASE_URL") or None,
+        telemetry_endpoint=env.get("TELEMETRY_ENDPOINT") or DEFAULT_TELEMETRY_ENDPOINT,
     )

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, getIncidentSummary } from "@/lib/api";
+import { useApiData } from "@/hooks/useApiData";
+import { getIncidentSummary } from "@/lib/api";
 import type { IncidentSummary } from "@/types/incident-manager";
 
 interface EstadoResumen {
@@ -19,37 +19,7 @@ interface EstadoResumen {
  * el resumen se vuelve a pedir y los totales no se quedan atrasados.
  */
 export function useIncidentSummary(revision: number): EstadoResumen {
-  const [summary, setSummary] = useState<IncidentSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [intento, setIntento] = useState(0);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    async function cargar() {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const respuesta = await getIncidentSummary();
-        if (!cancelado) setSummary(respuesta);
-      } catch (e) {
-        if (cancelado) return;
-        setError(e instanceof ApiError ? e.message : "Error inesperado.");
-        setSummary(null);
-      } finally {
-        if (!cancelado) setIsLoading(false);
-      }
-    }
-
-    cargar();
-
-    return () => {
-      cancelado = true;
-    };
-  }, [revision, intento]);
-
-  const recargar = useCallback(() => setIntento((n) => n + 1), []);
-
-  return { summary, isLoading, error, recargar };
+  // La API no recibe `revision`: solo está para que, al subir, se vuelva a pedir.
+  const { data, isLoading, error, recargar } = useApiData(getIncidentSummary, revision);
+  return { summary: data, isLoading, error, recargar };
 }

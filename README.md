@@ -28,6 +28,10 @@ This repository is the **starter template** for transversal projects. You will w
 5. **Start implementing** in the right folder — do not dump everything in the root.
 6. **Document** what you add: each new app, service, agent, or pipeline gets a subfolder + README.
 
+### Run Nexova with Docker
+
+With Docker running, from the repository root: copy `.env.example` to `.env` (first time only, fill in the secrets) and run `docker compose up`. Website on http://localhost:3000, back office on http://localhost:3001, API on http://localhost:8000/docs. Details in [`infra/README.md`](./infra/README.md).
+
 ---
 
 ## How to think about this monorepo

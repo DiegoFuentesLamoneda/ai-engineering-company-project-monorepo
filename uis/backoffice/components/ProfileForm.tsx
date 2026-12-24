@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import FormField, { FormAlert, SUBMIT_CLASS } from "@/components/FormField";
+import LoadError from "@/components/LoadError";
 import {
   API_FIELD_MESSAGES,
   checkAddress,
@@ -68,6 +70,7 @@ export default function ProfileForm() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("profile_edit");
   // Cada «Reintentar» suma uno y vuelve a pedir el perfil.
   const [intento, setIntento] = useState(0);
 
@@ -115,6 +118,7 @@ export default function ProfileForm() {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
       setAviso(null);
+      telemetria.failed();
       return;
     }
 
@@ -122,6 +126,8 @@ export default function ProfileForm() {
     if (Object.keys(cambios).length === 0) {
       setErrorGeneral(null);
       setAviso("No hay cambios que guardar.");
+      // Lo ha dejado como estaba y lo sabe: no es un abandono.
+      telemetria.completed();
       return;
     }
 
@@ -131,12 +137,14 @@ export default function ProfileForm() {
 
     try {
       const perfil = await updateMyProfile(cambios);
+      telemetria.completed();
       // Se muestra lo que ha guardado la API (sin espacios sobrantes, por ejemplo).
       setGuardado(aValores(perfil));
       setValores(aValores(perfil));
       setAviso("Cambios guardados.");
       notifyProfileChange(perfil);
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se han podido guardar los cambios. Inténtalo de nuevo.");
         return;
@@ -159,19 +167,7 @@ export default function ProfileForm() {
   }
 
   if (errorCarga) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se ha podido cargar tu perfil</p>
-        <p className="mt-1">{errorCarga}</p>
-        <button
-          type="button"
-          onClick={reintentarCarga}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se ha podido cargar tu perfil" detalle={errorCarga} onRetry={reintentarCarga} />;
   }
 
   if (!guardado) {
@@ -185,13 +181,14 @@ export default function ProfileForm() {
   return (
     <form
       onSubmit={enviar}
+      onChange={telemetria.onChange}
       noValidate
       className="max-w-lg space-y-5 rounded-lg border border-marca-800 bg-marca-900 p-6"
     >
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">Email</p>
         <p className="text-sm text-white">{email ?? "—"}</p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-400">
           Es el email con el que entras. No se puede cambiar desde aquí.
         </p>
       </div>

@@ -11,8 +11,10 @@ import { COMPANY } from "@/lib/company";
  * información interna.
  *
  * Todas las páginas de este grupo exigen sesión: AuthGuard envuelve el
- * contenido y, sin sesión, manda a /login. El layout sigue siendo un Server
- * Component; solo la guardia y el menú de sesión se ejecutan en el navegador.
+ * contenido y, sin sesión, lo oculta y manda a /login. Lo fijo (navegación,
+ * títulos, pie) viaja en el HTML y se ve sin esperar a React. El layout sigue
+ * siendo un Server Component; solo la guardia y el menú de sesión se ejecutan
+ * en el navegador.
  */
 export default function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (
@@ -57,7 +59,7 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
 
           <main className="flex-1">{children}</main>
 
-          <footer className="border-t border-marca-800 px-6 py-4 text-xs text-slate-500">
+          <footer className="border-t border-marca-800 px-6 py-4 text-xs text-slate-400">
             Herramienta de uso interno. Las candidaturas y las notas son
             información sobre personas: no se comparten fuera de Nexova.
           </footer>

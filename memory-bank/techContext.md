@@ -16,9 +16,10 @@
 | [`scripts/analyze.py`](../scripts/analyze.py) | Analizador de tickets por consola, con exportación a `results.csv` | Python 3, usa `incident-analysis` | Analizador de incidencias |
 | [`scripts/seed_incidents.py`](../scripts/seed_incidents.py) | Carga en el gestor de incidencias las filas válidas del CSV del analizador, sin duplicar | Python 3, usa `incident-analysis` y la API | Gestor de incidencias |
 | [`scripts/sync_contexts.py`](../scripts/sync_contexts.py) | Descarga los contextos del syllabus y los coloca en `docs/contexts/` | Python 3, solo stdlib | — |
-| [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría) e `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`). Todo menos el registro, el login y la recuperación de contraseña pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
+| [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría), `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`) y `telemetry` (stub que recibe eventos). Todo menos el registro, el login, la recuperación de contraseña y la telemetría pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
+| [`docker-compose.yml`](../docker-compose.yml) · [`docker-compose.prod.yml`](../docker-compose.prod.yml) · [`uis/Dockerfile`](../uis/Dockerfile) · [`services/Dockerfile`](../services/Dockerfile) · [`infra/caddy/`](../infra/caddy/) | Entorno en contenedores: `uis` (website :3000 y backoffice :3001) y `api` (:8000) en desarrollo; en el VPS, además, Caddy con HTTPS | Docker, Compose v2, Node 24 Alpine, Python 3.12 slim, Caddy 2 | infra-40 |
 
-Las carpetas `data/`, `agents/`, `mcps/`, `workflows/`, `infra/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
+Las carpetas `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
 
 ## Versiones fijadas
 
@@ -67,6 +68,8 @@ El Play CDN descarga ~120 KB de compilador y genera el CSS **en el navegador** d
 ### `uis/website/styles.css` se versiona
 
 El sitio es estático y debe funcionar al clonarlo, sin paso de build. El archivo es **generado**: se edita `src/input.css` y se recompila. Editarlo a mano se pierde en la siguiente compilación.
+
+Al publicar (imagen de producción y GitHub Pages), [`inline-css.mjs`](../uis/website/src/inline-css.mjs) lo incrusta en las páginas: ahorra una petición antes del primer pintado (LCP móvil de 912 a 763 ms en la portada, solo si el servidor comprime; sin compresión no mejora). Los HTML del repositorio conservan el `<link>` para no versionar 25 KB generados dentro de archivos que se editan a mano.
 
 ### Los colores de marca son tokens en `src/input.css`
 
@@ -175,7 +178,7 @@ Decidido el 14/12/2026, con «Hito 5 — Backoffice: Interfaz de Gestión de Inv
 - **`lib/inventory.ts` reúne las llamadas a `/inventory`, pero el `fetch` sigue solo en `lib/api.ts`.** El enunciado pide un módulo propio para el inventario; `lib/api.ts` exporta `nexovaRequest()` y el módulo lo usa. Así no se duplican el token, la traducción de errores ni el cierre de sesión ante un `401`, que es justo lo que la decisión «Una sola puerta a la API por aplicación» quería evitar.
 - **Sin `NEXT_PUBLIC_INVENTORY_API_URL`.** El enunciado la propone, pero el inventario está en la misma API que todo lo demás: se usa `NEXT_PUBLIC_NEXOVA_API_URL`. Dos variables con el mismo valor se acaban desincronizando (decisión de Diego).
 - **Rutas sin `/backoffice/` delante** (`/inventory/products`, `/inventory/orders/…`): el backoffice es su propia aplicación y sus rutas empiezan en `/`.
-- **Umbrales de stock en `lib/inventory.ts`**: 0 sin stock, 1 a 5 bajo, 6 o más disponible. Uno para todas las categorías, para que operaciones lo entienda de un vistazo (decisión de Diego). El color siempre va con texto.
+- **Umbrales de stock en `lib/inventory.ts`**: 0 sin stock, 1 a 5 bajo, 6 o más disponible. Uno para todas las categorías, para que operaciones lo entienda de un vistazo (decisión de Diego). El color siempre va con texto. **Se sustituirá** por un mínimo por producto, `min_stock`, con 6 como valor inicial (aprobado el 24/12/2026 con el plan de telemetría). El dato ya existe en la API y lo usa la telemetría; los colores siguen con esta constante.
 - **El stock de una salida se pide a la API al elegir el activo** (`GET /inventory/products/{id}`), no se toma de la lista, que puede estar desfasada. El aviso de cantidad no bloquea el envío: quien decide es la API, y su `400` sale junto al campo de cantidad.
 - **La oficina de una orden no se pregunta: es la del activo**, por la decisión A del backend.
 
@@ -210,8 +213,10 @@ Decidido el 18–19/11/2026, con AUTH-03. Diego eligió Resend para el email de 
 Decidido el 18/11/2026, con AUTH-02. El enunciado fija dos cosas: el token va en `localStorage` y las rutas se protegen con una guardia en el cliente, sin *middleware* de Next.
 
 - **Por qué no una cookie `httpOnly`, que sería más segura.** El enunciado pide `localStorage`, y la API de AUTH-01 es JWT sin estado y sin cookies. Una cookie exigiría cambiar la API y el CORS. Queda anotado para cuando el backoffice salga de la red interna.
-- **El riesgo es el XSS: un script inyectado podría leer el token.** Se acota así: React escapa todo lo que pinta, el backoffice no usa `dangerouslySetInnerHTML` (no se añade sin revisar esto), y el token caduca a los 30 minutos.
-- **Por qué no *middleware*.** Además de que el enunciado lo excluye, el servidor no puede leer `localStorage`. Por eso el HTML que sale del servidor nunca lleva datos: [`AuthGuard`](../uis/backoffice/components/AuthGuard.tsx) no pinta la vista hasta saber que hay sesión. El candado de verdad sigue en la API: aunque alguien saltara la guardia, sin token recibe `401`.
+- **El riesgo es el XSS: un script inyectado podría leer el token.** Se acota así: React escapa todo lo que pinta, el backoffice solo usa `dangerouslySetInnerHTML` en `InlineScript`, con código fijo y nunca con datos (no se añade sin revisar esto), y el token caduca a los 30 minutos.
+- **Por qué no *middleware*.** Además de que el enunciado lo excluye, el servidor no puede leer `localStorage`. Por eso el HTML que sale del servidor nunca lleva datos: [`AuthGuard`](../uis/backoffice/components/AuthGuard.tsx) oculta la vista si no hay sesión. El candado de verdad sigue en la API: aunque alguien saltara la guardia, sin token recibe `401`.
+- **Lo fijo de cada vista viaja en el HTML y se ve antes de hidratar** (23/12/2026, auditoría de rendimiento). Hasta entonces la guardia pintaba «Comprobando la sesión…» en lugar de la página, y el LCP en móvil pasaba de 3 s. Ahora un script en línea ([`InlineScript`](../uis/backoffice/components/InlineScript.tsx)) oculta el contenido antes del primer pintado si no hay token válido. Como las vistas se montan antes de saber si hay sesión, `lib/api.ts` corta toda petición sin ella (`requiresSession`), también a la API del tracker. El script repite en una línea la regla de `hasValidSession()`: si cambia una, cambia la otra.
+- **Un panel que carga pinta su estructura completa**, con `PendingNumber` («–») donde irá cada cifra (23/12/2026). Una frase de «Cargando…» más baja que el resultado hace saltar lo que hay debajo.
 - **Una sola fuente de verdad para la sesión:** [`lib/session.ts`](../uis/backoffice/lib/session.ts), leída con `useSyncExternalStore`. La caducidad se lee del `exp` del JWT, sin llamar a la API, y la guardia programa un temporizador para cerrar la sesión cuando llegue. El evento `storage` del navegador cierra la sesión en todas las pestañas a la vez.
 - **La navegación sigue a la sesión, no al botón.** Los formularios solo guardan o borran el token, y las guardias deciden adónde ir. Cerrar sesión aquí, en otra pestaña o por un `401` acaba en el mismo sitio, por el mismo camino.
 - **Un `401` de la API propia cierra la sesión** en [`lib/api.ts`](../uis/backoffice/lib/api.ts), que es la única puerta a la API. Al volver a `/login` se explica por qué (`reason=ended`).
@@ -238,12 +243,76 @@ Decidido el 19–20/11/2026, con el gestor de incidencias centralizado.
 Decidido el 20/11/2026, con la auditoría de [`ERROR_HANDLING_AUDIT.md`](../docs/ERROR_HANDLING_AUDIT.md). Es la regla para todo lo que se construya a partir de ahora.
 
 - **Backoffice: todo `fetch` pasa por [`lib/api.ts`](../uis/backoffice/lib/api.ts).** Convierte cualquier fallo en un `ApiError` con un texto en español y sin el código HTTP. `status 0` significa red o configuración. Un cuerpo que no se puede leer también se convierte en `ApiError`, nunca en `SyntaxError`. Los componentes no escriben mensajes para códigos concretos salvo en los formularios, que traducen el `code` o el campo.
-- **Cada carga tiene tres estados y una salida.** Cargando, éxito y error, con texto legible. Cada error lleva «Reintentar» (los hooks devuelven `recargar`, que sube un contador `intento`) o un enlace para volver. Si un bloque falla y el resto de la página no depende de él, solo cae ese bloque, como el resumen de incidencias.
+- **Cada carga tiene tres estados y una salida.** Cargando, éxito y error, con texto legible. Cada error lleva «Reintentar» (los hooks devuelven `recargar`; desde el 23/12/2026 la carga, el error y el reintento viven en [`useApiData`](../uis/backoffice/hooks/useApiData.ts), y un listado nuevo parte de él; el aviso es [`LoadError`](../uis/backoffice/components/LoadError.tsx)) o un enlace para volver. Si un bloque falla y el resto de la página no depende de él, solo cae ese bloque, como el resumen de incidencias.
 - **Los datos de la API se leen con `?.` y un valor de reserva**: `?? []`, `?? 0` y `?? "—"`. A una etiqueta que falta se le pinta el valor tal cual, para no dejar el hueco.
 - **El `finally` de los formularios de acceso solo reactiva el botón si el envío ha fallado.** Si sale bien, se queda bloqueado hasta la redirección.
 - **Páginas de error de Next** (`error.tsx`, `global-error.tsx` y `not-found.tsx`): en español y sin `error.message`, que es texto técnico. Como referencia solo se enseña el `digest`.
 - **API:** el `422` sin `input` (no devuelve lo que envió el usuario); el `503` cuando falla el almacenamiento; el `500`, en JSON. Cualquier fallo de un servicio externo, incluido un corte a mitad de respuesta, se traduce a un error propio, como el `EmailDeliveryError` de Resend, y en el log solo van su código y su tipo. Nunca salen trazas, valores de configuración ni secretos.
 - **Scripts:** `try/except` alrededor de cada lectura, escritura y apertura de base de datos. El mensaje va a `stderr` y el script sale con `sys.exit(1)`. Ctrl+C sale limpio. Un script que procesa varias cosas cuenta los fallos y sale con `1` si hubo alguno.
+
+### Contenedores: un compose de desarrollo y otro encima para producción
+
+Ticket infra-40. Detalle operativo en [`infra/README.es.md`](../infra/README.es.md).
+
+- **`docker compose up` desde la raíz levanta todo.** `docker-compose.yml` vive en la raíz porque el ticket lo pide literalmente: es la excepción a «nada de implementación en la raíz», junto a `docker-compose.prod.yml` y `.env.example`.
+- **Un solo contenedor para las dos interfaces** (lo pide el ticket), con `start.sh` vigilando a sus procesos. Si uno muere, el contenedor sale con error, para que se vea en `docker compose ps` y, en producción, se reinicie.
+- **El sitio web sigue siendo estático**, no Next.js como da por hecho el enunciado. Lo decidió Diego para no reescribir el hito 1: Tailwind en modo watch + `http-server` en el 3000.
+- **El navegador habla con la API a través del backoffice** (`/nexova-api` → `http://api:8000` con un `rewrite`). El navegador vive fuera de Docker y no resuelve los nombres de servicio. Así ningún servicio usa `localhost`, no hay CORS y en producción la API no tiene puerto público. Coste: Next guarda en memoria el cuerpo de la petición, con el límite subido a 200 MB, el de la API.
+- **El contexto de build de la API es `services/`**, como pide el ticket. `packages/shared/incident-analysis` entra como `additional_contexts`, en vez de abrir todo el repositorio al build.
+- **`requirements.txt` se genera desde `uv.lock`** (`uv export`). La fuente de verdad sigue siendo `pyproject.toml`; el ticket pide instalar con `uv pip install -r requirements.txt`.
+- **Cada servicio recibe solo sus variables:** `environment` con `${VAR}` en vez de `env_file`. Los secretos de la API no llegan al contenedor de interfaces, y las obligatorias fallan con un mensaje si faltan.
+- **Producción = compose base + `docker-compose.prod.yml`**, para que los dos entornos no se separen con el tiempo. El VPS tiene 1 GB y comparte servidor con OpenClaw: `next build` + `next start` en vez de `next dev`.
+- **Caddy, con HTTPS de Let's Encrypt sobre sslip.io**, es la única entrada en producción. El backoffice tiene login y datos de personas, y no puede viajar sin cifrar. Lo decidió Diego.
+- **La caché de la web la fija Caddy, por tipo de archivo:** `no-cache` en páginas y JavaScript, un día (más una semana de `stale-while-revalidate`) en imágenes. Los nombres no llevan versión, así que una caché larga en el JavaScript mezclaría versiones tras un despliegue.
+
+### Serialización: lo que se guarda nunca es lo que se devuelve
+
+Decidido el 23/12/2026, con la auditoría de serialización ([`docs/serialization-audit.md`](../docs/serialization-audit.md)).
+
+- **Un modelo de almacenamiento no puede ser `response_model`.** `User`, `Profile`, `Supplier` e `Incident` solo se guardan. Si se devolvieran, un campo interno añadido mañana saldría por la API sin que nadie lo decidiera.
+- **Listado y detalle son schemas distintos** (`…ListItem` y `…Read`) cuando la fila enseña menos que el detalle. Los campos los decide lo que lee el backoffice.
+- **Las rutas públicas no devuelven datos personales.** El registro responde solo con el `id`; el email propio, en `GET /auth/me`.
+- **Las órdenes de inventario llevan `asset_name` y `asset_sku`, no un objeto `asset`.** `asset_id` es un nombre literal del ticket; con el objeto anidado, el mismo ID viajaba dos veces.
+- **`response_model` explícito en todas las rutas**, también `None` donde no hay JSON. Lo vigila `services/api/tests/test_serialization.py`.
+- **Los tipos de `uis/backoffice/types/` cambian en el mismo commit** que el schema al que describen.
+
+### Rendimiento de la API: se mide antes de cachear
+
+- **Cada petición deja su tiempo en el log `api.timing`** (`services/api/app/timing.py`), sin la query string, que puede llevar datos. Es ASGI puro y el middleware más externo, para contar también los errores.
+- **Las mediciones van contra datos inventados y un Postgres local:** `scripts/seed_performance.py` rechaza cualquier host que no sea esta máquina y no lee el `.env`. Nunca se rellena Supabase para medir.
+- **El Postgres local no enseña la red:** leer los activos cuesta 4 ms en local y 140 ms contra Supabase con los mismos 6 activos.
+
+### Caché de la API: en memoria, solo dos lecturas y nunca datos de personas
+
+- **`app/cache.py`, sin dependencias.** `GET /api/incidents/summary` (60 s) y `GET /inventory/products` (30 s, clave por oficina). Los números y lo que se descartó, en [`CACHING_REPORT.md`](../CACHING_REPORT.md).
+- **Toda ruta que escriba incidencias o inventario va dentro de `cache.invalidated_after()`**, que invalida aunque la escritura falle.
+- **La clave no lleva al usuario**, así que no entra nada que dependa de quién pregunta.
+- **Vale para un solo proceso**, como corre hoy. Con varios workers habría que pasar a Redis.
+
+### Rendimiento del backoffice: medir también lo que se difiere
+
+- **Para diferir un componente pequeño, `React.lazy` + `Suspense`, no `next/dynamic`:** su código propio pesa unos 3 KB y llegó a dejar `/suppliers` peor que antes.
+- **`SupplierRateForm` e `IncidentResults` solo se importan con `lazy`.** Un `import` normal desde la misma pantalla los devolvería a la descarga inicial.
+- **Lo que recibe `IncidentRow` tiene que ser estable** (`useCallback`): una función nueva en cada render repinta todas las filas.
+
+### Telemetría: servicio en el backoffice y stub que recibe
+
+Decidido el 24/12/2026. El detalle, en [`docs/telemetry/telemetry-plan.md`](../docs/telemetry/telemetry-plan.md); el contrato, en [`event-schemas.json`](../docs/telemetry/event-schemas.json).
+
+- **`POST /telemetry/events` es un stub:** valida el sobre y responde, sin guardar. Es pública, porque hay eventos sin sesión. `TelemetryEvent` se reutilizará tal cual en la ruta definitiva, y una prueba lo compara con el JSON Schema.
+- **En el backoffice todo pasa por `track()`** ([`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts)). Es el único `fetch` fuera de `lib/api.ts`. Sin `NEXT_PUBLIC_TELEMETRY_ENDPOINT` está apagada.
+- **Donde el enunciado de la captura choca con el plan, manda el enunciado** (Diego, 24/12/2026): lotes de 10 s y `sendBeacon`, `userId` puesto por el backoffice y `sessionId` creado al hacer login. Consecuencia: el `userId` de un evento del navegador se puede falsificar y no sirve como prueba.
+- **Los cinco obligatorios los emite el backoffice, no la API** (Diego, 24/12/2026), contra lo que decía el plan: el enunciado pide que todo pase por `track()`. La API calcula el cruce del mínimo y la desviación de costo, y los devuelve en la respuesta. Una orden hecha sin el backoffice no deja evento.
+- **Los eventos de login también los emite el backoffice**, porque la adicional del enunciado pide capturarlos en la autenticación del frontend. `login_failed` lleva el motivo y la pantalla, nunca lo escrito. La sesión caducada es un evento propio (`session_expired`), no un motivo: no es un intento de entrar.
+- **CLS e INP van en `web_vital_recorded`, no en `page_load_recorded`**, porque su valor final llega al salir de la página. Se asignan a la pantalla donde ocurrió el peor momento, no a la última visitada.
+- **Las columnas nuevas entran con scripts en `services/api/sql/`**, que se ejecutan a mano en Supabase antes de desplegar. Añaden columnas (001) y rellenan huecos (002), sin borrar ni pisar nada, porque desarrollo y producción comparten la base.
+- **`allow_credentials=True` en el CORS de la API lo exige `sendBeacon`**, que siempre envía en modo con credenciales. La API no usa cookies.
+- **Un evento entra solo si hay una decisión detrás.** Lo que no completa «capturamos X para saber Y y decidir Z» queda fuera: cuesta almacenarlo y nadie lo mira.
+- **En los eventos manda el vocabulario del BRIEFING** (`product_id`, `office` en minúsculas), aunque el código diga `Asset`. Quien lee los datos es negocio, no el equipo técnico.
+- **Los esquemas son cerrados** (`additionalProperties: false`): un campo personal añadido por descuido se rechaza en vez de guardarse.
+- **Urgencia y pérdida son preguntas distintas.** Stream o batch depende de si alguien puede actuar ahora. Aparte, siete eventos pasan por una cola en disco porque no hay otra copia o porque son obligatorios.
+- **Nada de datos personales en claro:** ni nombres, ni emails, ni texto de los buscadores, ni IP. La cuenta de un login fallido viaja como HMAC, porque un hash sin clave se revierte probando emails conocidos.
+- **Conservación:** 90 días lo técnico; 24 meses negocio e inventario, con `userId` borrado a los 90 días.
 
 ### CI acotada por rutas
 
@@ -257,10 +326,11 @@ Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/
 
 ## Comandos por carpeta
 
-No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
+No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde su carpeta**. La excepción es Docker Compose, que se lanza desde la raíz.
 
 | Carpeta | Comandos |
 | --- | --- |
+| raíz | `docker compose up` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
 | `uis/website/` | `npm run dev` (http-server en :3000) · `npm run build:css` · `npm run watch:css` |
 | `uis/talent-lab/` | `npm run dev` · `npm run build` (compila la librería + el CSS) |
 | `uis/backoffice/` | `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` |
@@ -273,7 +343,9 @@ No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
 
 - **Entorno de desarrollo: Windows + PowerShell.** Los comandos de la documentación llevan su equivalente cuando difieren (`cp` → `Copy-Item`).
 - **`localhost` y `127.0.0.1` son orígenes distintos para el navegador**, aunque apunten a la misma máquina: la política del mismo origen compara el texto del host, no la IP. Next bloquea por defecto sus recursos de desarrollo desde un origen ajeno, así que entrando por `127.0.0.1` la página **no se hidrata y los componentes se quedan colgados en su estado de carga, sin ningún error visible** —la petición a la API ni siquiera llega a hacerse—. `uis/backoffice/next.config.ts` declara `allowedDevOrigins` para que ambas direcciones funcionen.
-- **Artefactos generados que no se editan a mano:** `uis/website/styles.css`, `uis/talent-lab/styles.css` y `dist/`, `packages/talent-core/dist/`, `.next/`.
+- **Docker en el PC de Diego: Docker Desktop con el motor Docker VMM, sin WSL** (WSL no se pudo instalar). El CLI está en `C:\Program Files\Docker\Docker\resources\bin`.
+- **Saltos de línea en contenedores:** con `core.autocrlf`, la copia de trabajo de Windows usa CRLF. [`.gitattributes`](../.gitattributes) fuerza LF en `*.sh` (con CRLF, `sh` falla dentro del contenedor) y en `uis/website/styles.css` (Tailwind lo reescribe con LF al arrancar el contenedor).
+- **Artefactos generados que no se editan a mano:** `services/api/requirements.txt` (desde `uv.lock`), `uis/website/styles.css`, `uis/talent-lab/styles.css` y `dist/`, `packages/talent-core/dist/`, `.next/`.
 - **`.env*` no se versiona** (salvo `.env.example`). Está en el `.gitignore`. En `services/api/.env` viven los tres secretos: el del JWT, la API key de Resend y la URL de Supabase con su contraseña.
 - **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel (*Restore*) sin perder datos. Pausado, la API no arranca.
 - **`uis/backoffice/AGENTS.md`** contiene un bloque entre marcadores `BEGIN/END:nextjs-agent-rules` que **regenera `next dev`**. Borrarlo solo lo hace reaparecer sucio en el diff; se commitea tal cual.
@@ -285,4 +357,4 @@ No hay runner en la raíz. Cada comando se ejecuta **desde su carpeta**.
 - Código, nombres de variables y carpetas en **inglés**. Comentarios, documentación, textos de interfaz y mensajes de commit en **español**.
 - Cada carpeta de primer nivel tiene su responsabilidad y su `README.md`. Se lee antes de escribir código ahí.
 - Cada aplicación, servicio o paquete nuevo va en su subcarpeta y lleva README propio.
-- Nada de archivos de implementación en la raíz del repositorio.
+- Nada de archivos de implementación en la raíz del repositorio, salvo los de Docker Compose (`docker-compose*.yml`, `.env.example`), que el ticket infra-40 exige en la raíz.

@@ -13,14 +13,24 @@ import {
   OrderError,
   Required,
   parseQuantity,
+  parseUnitCost,
 } from "@/components/InventoryFormParts";
 import StockBadge from "@/components/StockBadge";
 import { useAssets } from "@/hooks/useAssets";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError } from "@/lib/api";
 import { createAssetEntry } from "@/lib/inventory";
 import { OFFICE_LABELS } from "@/lib/labels";
+import {
+  type FieldProblem,
+  numberProblem,
+  OFFICE_CURRENCY,
+  trackEntryCreated,
+  trackOrderFailed,
+  trackOrderValidationFailed,
+} from "@/lib/telemetry-inventory";
 
-type Campo = "asset_id" | "quantity" | "supplier";
+type Campo = "asset_id" | "quantity" | "unit_cost" | "supplier";
 
 /**
  * Los mensajes de Pydantic llegan en inglés («Input should be greater than
@@ -30,6 +40,7 @@ type Campo = "asset_id" | "quantity" | "supplier";
 const MENSAJE_API_POR_CAMPO: Record<Campo, string> = {
   asset_id: "La API ha rechazado el activo: elige uno de la lista.",
   quantity: "La API ha rechazado la cantidad: tiene que ser un número entero mayor que cero.",
+  unit_cost: "La API ha rechazado el costo: tiene que ser mayor que cero y con dos decimales como mucho.",
   supplier: "La API ha rechazado el proveedor: no puede estar vacío ni pasar de 200 caracteres.",
 };
 
@@ -44,12 +55,14 @@ export default function AssetEntryForm() {
   const params = useSearchParams();
   const [assetId, setAssetId] = useState(params.get("asset") ?? "");
   const [cantidad, setCantidad] = useState("");
+  const [costo, setCosto] = useState("");
   const [proveedor, setProveedor] = useState("");
 
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("inbound_order_create");
 
   // Un ?asset= que no existe se queda sin elegir, en vez de enviar un id falso.
   const activo = assets.find((a) => String(a.id) === assetId);
@@ -70,15 +83,26 @@ export default function AssetEntryForm() {
     if (enviando) return;
 
     const unidades = parseQuantity(cantidad);
+    const costoUnitario = parseUnitCost(costo);
     const erroresLocales: Partial<Record<Campo, string>> = {};
     if (!activo) erroresLocales.asset_id = "Elige el activo que se ha recibido.";
     if (unidades === null) erroresLocales.quantity = "Introduce un número entero de unidades, mayor que cero.";
+    if (costoUnitario === null) {
+      erroresLocales.unit_cost = "Introduce lo pagado por unidad: mayor que cero y con dos decimales como mucho.";
+    }
     if (!proveedor.trim()) erroresLocales.supplier = "Indica el proveedor o vendedor.";
 
     setConfirmacion(null);
-    if (!activo || unidades === null || Object.keys(erroresLocales).length > 0) {
+    if (!activo || unidades === null || costoUnitario === null || Object.keys(erroresLocales).length > 0) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      const problemas: FieldProblem[] = [];
+      if (!activo) problemas.push({ field: "asset_id", code: "missing" });
+      if (unidades === null) problemas.push(numberProblem("quantity", cantidad));
+      if (costoUnitario === null) problemas.push(numberProblem("unit_cost", costo));
+      if (!proveedor.trim()) problemas.push({ field: "supplier", code: "missing" });
+      trackOrderValidationFailed("inbound", "client", activo, unidades, problemas);
+      telemetria.failed();
       return;
     }
 
@@ -90,26 +114,33 @@ export default function AssetEntryForm() {
       const entrada = await createAssetEntry({
         asset_id: activo.id,
         quantity: unidades,
+        unit_cost: costoUnitario,
         supplier: proveedor.trim(),
         // La entrada se registra en la oficina del activo: la API rechaza otra.
         office: activo.office,
       });
 
+      trackEntryCreated(activo, entrada);
+      telemetria.completed();
+
       // Sin punto final: el proveedor suele acabar en «S.L.».
       setConfirmacion(
-        `Entrada registrada: ${entrada.quantity} × ${entrada.asset.name} (${entrada.asset.sku}) ` +
+        `Entrada registrada: ${entrada.quantity} × ${entrada.asset_name} (${entrada.asset_sku}) ` +
           `en ${OFFICE_LABELS[entrada.office] ?? entrada.office} · Proveedor: ${entrada.supplier}`,
       );
       // Formulario limpio para la siguiente entrega, y el stock al día.
       setAssetId("");
       setCantidad("");
+      setCosto("");
       setProveedor("");
       recargar();
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido registrar la entrada. Inténtalo de nuevo.");
         return;
       }
+      trackOrderFailed("inbound", activo, unidades, e);
 
       const erroresApi: Partial<Record<Campo, string>> = {};
       for (const campo of Object.keys(e.fieldErrors)) {
@@ -134,7 +165,7 @@ export default function AssetEntryForm() {
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="space-y-5">
+    <form onSubmit={enviar} onChange={telemetria.onChange} noValidate className="space-y-5">
       <OrderConfirmation texto={confirmacion} />
 
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">
@@ -184,6 +215,34 @@ export default function AssetEntryForm() {
         </div>
 
         <div>
+          <label htmlFor="unit_cost" className={LABEL_CLASS}>
+            Costo unitario{activo ? ` (${OFFICE_CURRENCY[activo.office]})` : ""}
+            <Required />
+          </label>
+          <input
+            id="unit_cost"
+            type="text"
+            inputMode="decimal"
+            value={costo}
+            placeholder="12,50"
+            aria-invalid={Boolean(errores.unit_cost)}
+            aria-describedby={errores.unit_cost ? "unit_cost-error" : "unit_cost-hint"}
+            onChange={(evento) => {
+              setCosto(evento.target.value);
+              limpiarMensajes("unit_cost");
+            }}
+            className={INPUT_CLASS}
+          />
+          {errores.unit_cost ? (
+            <FieldError id="unit_cost" texto={errores.unit_cost} />
+          ) : (
+            <p id="unit_cost-hint" className="mt-1 text-xs text-slate-400">
+              Lo pagado por cada unidad, en la moneda de la oficina.
+            </p>
+          )}
+        </div>
+
+        <div className="sm:col-span-2">
           <label htmlFor="supplier" className={LABEL_CLASS}>
             Proveedor
             <Required />
@@ -205,7 +264,7 @@ export default function AssetEntryForm() {
           {errores.supplier ? (
             <FieldError id="supplier" texto={errores.supplier} />
           ) : (
-            <p id="supplier-hint" className="mt-1 text-xs text-slate-500">
+            <p id="supplier-hint" className="mt-1 text-xs text-slate-400">
               Nombre del proveedor o vendedor que ha hecho la entrega.
             </p>
           )}

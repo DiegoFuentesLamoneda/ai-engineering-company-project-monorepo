@@ -11,6 +11,7 @@ Los dominios de negocio:
 | [`incidents`](./app/domains/incidents/) | Analiza la exportación CSV del helpdesk de soporte (Roberto Díaz). La validación y las métricas son las del paquete [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/), las mismas que usa el script [`scripts/analyze.py`](../../scripts/analyze.py). También es el gestor de incidencias centralizado: alta, consulta con filtros, cambio de estado por el ciclo de vida y resumen | `POST /api/incidents/analyze` · `GET /api/incidents/results/export` · el gestor en `/api/incidents` (ver abajo) |
 | [`suppliers`](./app/domains/suppliers/) | Directorio oficial de proveedores externos (Patricia Solís). Persistido en TinyDB, con las reglas del [BRIEFING](../../docs/contexts/proyectos/supplier-directory.es.md) | `/suppliers` (ver abajo) |
 | [`inventory`](./app/domains/inventory/) | Inventario de equipos y materiales de las oficinas de Valencia y Miami (ticket NXV-0201, Sergio Molina). Persistido en Supabase con SQLModel. El stock se calcula siempre a partir de las órdenes de entrada y salida; nunca se guarda | `/inventory` (ver abajo) |
+| [`telemetry`](./app/domains/telemetry/) | Recibe los eventos de uso del backoffice. **Hoy es un stub**: valida el formato y lo apunta en el log, sin guardar nada | `POST /telemetry/events` (ver abajo) |
 
 ## Puesta en marcha
 
@@ -31,6 +32,8 @@ uv run create-admin                             # crea el primer admin (o ascien
 uv run python ../../scripts/seed_incidents.py   # carga en el gestor el histórico del CSV (96 incidencias)
 uv run --env-file .env seed-inventory <email>   # carga en Supabase los activos y órdenes del ticket NXV-0201
 ```
+
+**Con Docker**, desde la raíz del repositorio: `docker compose up` arranca la API en http://localhost:8000 con `--reload`, junto a las interfaces, leyendo el `.env` de la raíz. Detalle en [`infra/README.es.md`](../../infra/README.es.md). Dentro del contenedor, los comandos de abajo se lanzan como módulos: `docker compose exec api python -m app.seed`, por ejemplo.
 
 `uv run seed` ([`app/seed.py`](./app/seed.py)) mete en la base de datos de TinyDB los 15 proveedores del [BRIEFING del directorio](../../docs/contexts/proyectos/supplier-directory.es.md). Se puede repetir sin miedo: salta los que ya están (por nombre) y dice cuántos ha insertado, cuántos ha saltado y cuántos hay en total. La base de datos es un fichero JSON en `storage/suppliers.json`. No se versiona: cada entorno crea la suya.
 
@@ -55,6 +58,14 @@ Se declaran en [`pyproject.toml`](./pyproject.toml) y sus versiones exactas, inc
 
 El paquete compartido [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/) se instala en modo editable (`[tool.uv.sources]`): un cambio en él se ve en la API sin reinstalar.
 
+[`requirements.txt`](./requirements.txt) es lo que instala la imagen de Docker (`uv pip install -r requirements.txt`). **No se edita a mano**: se genera desde `uv.lock`, y se regenera cada vez que cambia una dependencia:
+
+```powershell
+uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
+```
+
+Lleva las versiones exactas del lockfile, así que la imagen instala lo mismo con lo que pasan las pruebas.
+
 ## Configuración
 
 Se lee del entorno **una sola vez, al arrancar** ([`app/config.py`](./app/config.py)). Un valor inválido impide arrancar.
@@ -76,6 +87,7 @@ Se lee del entorno **una sola vez, al arrancar** ([`app/config.py`](./app/config
 | `NEXOVA_API_RESET_REQUESTS_PER_HOUR` | `3` | Enlaces de restablecimiento por cuenta y hora, de 1 a 20. Las solicitudes de más reciben el mismo `200`, pero no envían email |
 | `NEXOVA_API_PASSWORD_RESETS_DB_PATH` | `storage/password_resets.json` (dentro de esta carpeta) | Fichero de TinyDB de los tokens de restablecimiento y su registro de auditoría |
 | `NEXOVA_API_DATABASE_URL` | — (obligatoria para arrancar) | **Secreta**: lleva la contraseña. Postgres de Supabase para el inventario: el `DATABASE_URL` del enunciado. Se copia del panel de Supabase en *Connect → Direct → Transaction pooler*, tipo URI, cambiando `[YOUR-PASSWORD]` por la contraseña **sin los corchetes**. Va en `.env`, nunca en el código |
+| `TELEMETRY_ENDPOINT` | `http://localhost:8000/telemetry/events` | URL que recibe los eventos de telemetría. Declarada y todavía sin uso. No lleva el prefijo `NEXOVA_API_` porque el nombre lo fija el enunciado |
 
 Los tres secretos (el del JWT, la API key de Resend y la URL de Supabase) van en `.env`, que no se versiona. [`.env.example`](./.env.example) es la plantilla: lleva las variables, sin el valor, y el comando para generar uno. El seeder no necesita el secreto, porque no firma tokens. Las demás variables no son secretas y se pueden cambiar para una sesión con `$env:NEXOVA_API_MAX_UPLOAD_MB = "5"`.
 
@@ -91,6 +103,8 @@ app/
 ├─ config.py            configuración tipada, validada al arrancar
 ├─ dependencies.py      dependencias transversales (get_settings)
 ├─ mailer.py            envío de emails: Resend si hay API key, el log si no. El único que habla con Resend
+├─ cache.py             caché en memoria con TTL e invalidación: el resumen de incidencias y la lista de activos
+├─ timing.py            cuánto tarda cada petición, en el log `api.timing`: `GET /suppliers → 200 | 6.1ms`
 ├─ seed.py              `uv run seed`: carga los proveedores del BRIEFING
 ├─ create_admin.py      `uv run create-admin`: el primer admin
 └─ domains/
@@ -111,7 +125,7 @@ app/
    ├─ incidents/        análisis del CSV y gestor de incidencias centralizado
    │  ├─ router.py      HTTP: el analizador (`router`) y el gestor (`manager`). Llama al service y elige el código
    │  ├─ service.py     reglas de la subida y el último análisis; alta, filtros, ciclo de vida y resumen del gestor. No importa fastapi
-   │  ├─ schemas.py     Incident, IncidentCreate, StatusUpdate e IncidentSummary (valores del paquete compartido), el 400 del gestor y el contrato del análisis
+   │  ├─ schemas.py     Incident (se guarda), IncidentListItem e IncidentRead (salen), IncidentCreate, StatusUpdate e IncidentSummary (valores del paquete compartido), el 400 del gestor y el contrato del análisis
    │  ├─ validation_errors.py  el 400 del gestor: traduce cada error de validación a campo, código y mensaje en español
    │  ├─ database.py    TinyDB, tablas incidents y seed_imports. Cambio de estado solo si nadie lo cambió antes
    │  ├─ seed.py        inserta el histórico del CSV; lo lanza scripts/seed_incidents.py
@@ -120,7 +134,7 @@ app/
    ├─ suppliers/
    │  ├─ router.py      HTTP: valida la entrada, llama al service, traduce errores a códigos
    │  ├─ service.py     reglas: quién pone updated_at, qué se puede borrar. No importa fastapi
-   │  ├─ schemas.py     modelos Pydantic: entrada y salida separadas, reglas del BRIEFING
+   │  ├─ schemas.py     SupplierCreate (entrada), Supplier (se guarda), SupplierListItem y SupplierRead (salen), reglas del BRIEFING
    │  ├─ database.py    TinyDB. El único módulo que la conoce
    │  ├─ exceptions.py  errores del dominio, sin HTTP
    │  ├─ dependencies.py
@@ -128,17 +142,20 @@ app/
    ├─ users/            cuentas: solo credenciales y rol
    │  ├─ router.py      HTTP: /users. Traduce los errores del service a 403, 404 y 409
    │  ├─ service.py     contraseñas (bcrypt), alta con perfil, permisos: tú mismo o admin
-   │  ├─ schemas.py     UserCreate/UserUpdate (entrada), User (se guarda), UserPublic (sale, sin hash)
+   │  ├─ schemas.py     UserCreate/UserUpdate (entrada), User (se guarda), UserListItem, UserPublic y UserCreated (salen, sin hash)
    │  ├─ database.py    TinyDB. Email único: se comprueba dentro del cerrojo de la escritura
    │  ├─ exceptions.py
    │  └─ dependencies.py
    ├─ profiles/         nombre y contacto, uno por usuario (user_id)
    │  ├─ router.py      HTTP: /profiles/me. El perfil sale del token, nunca de la URL
    │  ├─ service.py     editar solo los campos enviados; null borra
-   │  ├─ schemas.py
+   │  ├─ schemas.py     ProfileUpdate (entrada), Profile (se guarda), ProfileRead (sale, sin claves)
    │  ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
    │  ├─ exceptions.py
    │  └─ dependencies.py
+   ├─ telemetry/        recepción de eventos (stub)
+   │  ├─ router.py      POST /telemetry/events: cuenta, apunta en el log y responde. No guarda
+   │  └─ schemas.py     TelemetryEvent, el sobre del plan. Lo reutilizará la ruta definitiva
    └─ inventory/        inventario (NXV-0201), en Supabase
       ├─ router.py      HTTP: APIRouter(prefix="/inventory"), las 6 rutas. Traduce los errores a 400, 404 y 409
       ├─ service.py     el stock (una consulta para todos los activos) y las reglas del ticket. Devuelve schemas, nunca filas
@@ -168,7 +185,7 @@ El enunciado del inventario sitúa los archivos en `services/` (`database.py`, `
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `POST /auth/login` | Formulario OAuth2 (`application/x-www-form-urlencoded`): **el email va en `username`**, y `password`. Devuelve `{"access_token", "token_type": "bearer", "expires_in"}` (segundos) | `200` · `401` si el email o la contraseña no valen · `422` si falta un campo |
-| `GET /auth/me` | Quién soy: `id`, `email`, `role` y el perfil | `200` · `401` |
+| `GET /auth/me` | Quién soy: `id`, `email`, `role` y el perfil (`name`, `phone`, `address`) | `200` · `401` |
 | `POST /auth/forgot-password` | **Pública.** `{"email"}`. Si la cuenta existe y está activa, le manda un enlace que caduca en `NEXOVA_API_RESET_TOKEN_EXPIRE_MINUTES` (30 por defecto). Pedir otro anula el anterior. Como mucho `NEXOVA_API_RESET_REQUESTS_PER_HOUR` enlaces por cuenta y hora (3 por defecto) | `200` **siempre** con "Si esa dirección está registrada, recibirás un enlace en breve." · `422` si no es un email |
 | `POST /auth/reset-password` | **Pública.** `{"token", "new_password"}`. El token es el del enlace | `200` · `400` si el enlace no existe, ha caducado o ya se usó (el mismo mensaje en los tres casos) · `422` si la contraseña no cumple las reglas |
 | `POST /auth/change-password` | Con token. `{"current_password", "new_password"}`. Devuelve un token nuevo, como el login | `200` · `400` si la actual no es correcta o la nueva es igual · `401` · `422` |
@@ -183,8 +200,8 @@ Todas piden token salvo el registro. Quién puede qué: **tu propia cuenta, o cu
 
 | Método y ruta | Quién | Qué hace | Respuestas |
 | --- | --- | --- | --- |
-| `POST /users` | **Pública** | Registro: `email`, `password` y, opcionales, `name`, `phone` y `address`. Crea la cuenta (siempre `user`) y su perfil | `201` con la cuenta, el perfil y la cabecera `Location` · `409` email ya registrado · `422` (también si llega `role`) |
-| `GET /users` | Solo admin | Lista las cuentas, sin hash | `200` · `401` · `403` |
+| `POST /users` | **Pública** | Registro: `email`, `password` y, opcionales, `name`, `phone` y `address`. Crea la cuenta (siempre `user`) y su perfil | `201` con el `id` y la cabecera `Location`: al ser pública, no repite el email ni el perfil · `409` email ya registrado · `422` (también si llega `role`) |
+| `GET /users` | Solo admin | Lista las cuentas: `id`, `email`, `role` e `is_active` | `200` · `401` · `403` |
 | `GET /users/{id}` | Tú o admin | Una cuenta | `200` · `401` · `403` · `404` |
 | `PUT /users/{id}` | Tú o admin | Cambia `email` o `password`; `role`, solo un admin. Solo cambia lo enviado | `200` · `401` · `403` · `404` · `409` · `422` |
 | `DELETE /users/{id}` | Tú o admin | Borra la cuenta y su perfil | `204` · `401` · `403` · `404` |
@@ -231,7 +248,7 @@ Las incidencias que registra el equipo y el histórico del helpdesk (`scripts/se
 | Ruta | Qué hace | Códigos |
 | --- | --- | --- |
 | `POST /api/incidents` | Registra una incidencia. Nace `open`, con `created_at` = `updated_at`. Cabecera `Location` con su URL | `201` · `400` |
-| `GET /api/incidents` | Lista, la más reciente primero. Filtros opcionales y combinables: `?status=`, `?origin=`, `?branch=`, `?category=` (`?category=sla_breach` para las críticas). Sin incidencias, `[]` | `200` · `400` |
+| `GET /api/incidents` | Lista, la más reciente primero, sin `updated_at` (está en el detalle). Filtros opcionales y combinables: `?status=`, `?origin=`, `?branch=`, `?category=` (`?category=sla_breach` para las críticas). Sin incidencias, `[]` | `200` · `400` |
 | `GET /api/incidents/summary` | Totales por estado, categoría, origen y sede. Salen **todos** los valores, en el orden del catálogo, también los que están a 0 | `200` |
 | `GET /api/incidents/{id}` | Una incidencia por su UUID | `200` · `400` · `404` |
 | `PATCH /api/incidents/{id}/status` | Cuerpo `{"status": "..."}`. Solo los cambios que permite el ciclo de vida (`ALLOWED_TRANSITIONS`) | `200` · `400` · `404` · `409` |
@@ -279,7 +296,7 @@ Las rutas son las del enunciado, sin el prefijo `/api` de `incidents`. Antes de 
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `POST /suppliers` | Da de alta un proveedor. `id` y `updated_at` los pone el sistema; si llegan en el cuerpo, se rechaza | `201` con el proveedor y la cabecera `Location` · `422` |
-| `GET /suppliers?country=&category=` | Lista el directorio ordenado por nombre. Los dos filtros son opcionales y se combinan | `200` · `422` si un filtro no es un valor del BRIEFING |
+| `GET /suppliers?country=&category=` | Lista el directorio ordenado por nombre, sin `notes` (están en el detalle). Los dos filtros son opcionales y se combinan | `200` · `422` si un filtro no es un valor del BRIEFING |
 | `GET /suppliers/{id}` | Un proveedor | `200` · `404` |
 | `PATCH /suppliers/{id}/rate` | Cambia `monthly_rate` (`> 0`) y renueva `updated_at` | `200` · `404` · `422` |
 | `PATCH /suppliers/{id}/status` | `active` o `suspended`. No toca `updated_at` | `200` · `404` · `422` |
@@ -296,11 +313,11 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
 | `GET /inventory/products?office=` | Los activos con su `current_stock`. `office` (Valencia o Miami) es opcional | `200` · `422` si `office` no es una de las dos |
-| `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office`. Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
+| `POST /inventory/products` | Registra un activo: `name`, `sku`, `category`, `office` y, opcionales, `product_category`, `programme_id` y `min_stock` (6 si no se envía). Empieza con stock 0. Enviar `current_stock` es un `422`: el stock no se fija | `201` con el activo y la cabecera `Location` · `409` SKU repetido · `422` |
 | `GET /inventory/products/{id}` | Un activo con su stock actual | `200` · `404` |
-| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office`. El autor sale del token | `201` con la entrada y los datos del activo · `400` oficina distinta a la del activo · `404` · `422` |
-| `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
-| `GET /inventory/orders?office=` | Todas las órdenes con los datos del activo, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
+| `POST /inventory/orders/inbound` | Registra una entrada (`AssetEntry`): `asset_id`, `quantity`, `supplier`, `office` y, opcional, `unit_cost`. El autor sale del token | `201` con la entrada, `asset_name`, `asset_sku` y `cost_variance` · `400` oficina distinta a la del activo · `404` · `422` |
+| `POST /inventory/orders/outbound` | Registra una salida (`AssetExit`): `asset_id`, `quantity`, `exit_type` (`allocation` o `consumption`), `assigned_to` (obligatorio en `allocation`, nulo en `consumption`), `office` | `201` con la salida y `stock_alert` · `400` sin stock suficiente u oficina distinta · `404` · `422` |
+| `GET /inventory/orders?office=` | Todas las órdenes con `asset_name` y `asset_sku`, de la más reciente a la más antigua: `{"entries": [...], "exits": [...]}` | `200` · `422` |
 
 **El stock nunca se escribe.** `current_stock = SUMA(entradas) − SUMA(salidas)` se calcula en cada lectura. No hay columna, ni `PUT` o `PATCH` sobre un activo: la única forma de cambiarlo es registrar una orden, y cada orden guarda el `user_uuid` de quien la registró (el `id` de su cuenta en TinyDB).
 
@@ -312,6 +329,31 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 | --- | --- | --- | --- |
 | ![Rutas de /inventory](../../docs/screenshots/inventory-docs-routes.png) | ![GET /inventory/products](../../docs/screenshots/inventory-products-seeded.png) | ![400 sin stock](../../docs/screenshots/inventory-outbound-400.png) | ![422 sin assigned_to](../../docs/screenshots/inventory-outbound-422.png) |
 
+**Dos avisos en la respuesta de una orden**, para que el backoffice emita las métricas del [plan de telemetría](../../docs/telemetry/telemetry-plan.md). Son nulos si no hay nada que avisar:
+
+- `cost_variance`, en una entrada: el costo se aparta más de un 10 % del histórico del mismo material y proveedor.
+- `stock_alert`, en una salida: el stock acaba de bajar del mínimo del activo. Si ya estaba por debajo, no se repite.
+
+### Cambios en la base de datos ([`sql/`](./sql/))
+
+Se ejecutan a mano, una vez y en orden, en el SQL Editor de Supabase. **El 001 va antes de arrancar esta versión de la API**: sin él, el inventario da error. Los dos se pueden repetir sin efecto y están probados contra Postgres 16 con el esquema anterior.
+
+| Script | Qué hace |
+| --- | --- |
+| [`001_telemetry_inventory_columns.sql`](./sql/001_telemetry_inventory_columns.sql) | Añade cuatro columnas. No cambia ninguna fila, y la versión anterior de la API sigue funcionando |
+| [`002_telemetry_inventory_values.sql`](./sql/002_telemetry_inventory_values.sql) | Clasifica los activos del ticket. Solo rellena huecos |
+
+## Rutas de `telemetry`
+
+| Método y ruta | Qué hace | Respuestas |
+| --- | --- | --- |
+| `POST /telemetry/events` | **Pública.** `{"events": [...]}`, hasta 50 eventos. Cada uno lleva los ocho campos del [sobre](../../docs/telemetry/telemetry-plan.md#5-el-sobre-de-los-eventos-event-envelope). Apunta en el log cuántos llegan y de qué tipo | `200` con `{"received": N}` · `422` si algún evento no cumple el sobre: cae el lote entero |
+
+- **Es temporal.** Sirve para ver los eventos fluir antes de construir el almacén. Entonces cambiará lo que hace la ruta, no su dirección ni [`TelemetryEvent`](./app/domains/telemetry/schemas.py).
+- **Es pública** porque un login fallido o una sesión caducada ocurren sin token.
+- **No comprueba todavía `properties`** contra el allowlist de [`event-schemas.json`](../../docs/telemetry/event-schemas.json), ni limita la frecuencia.
+- **Si el modelo se separa del contrato, falla una prueba:** compara los 28 tipos y los ocho campos con el JSON Schema.
+
 ## Verificación manual en `/docs`
 
 Con el servidor arrancado (el `uvicorn` de [Puesta en marcha](#puesta-en-marcha)), en <http://localhost:8000/docs>, con una cuenta de prueba (`user`, nunca un email real):
@@ -319,7 +361,7 @@ Con el servidor arrancado (el `uvicorn` de [Puesta en marcha](#puesta-en-marcha)
 | # | Paso | Resultado esperado |
 | --- | --- | --- |
 | 1 | `GET /suppliers` sin haber pulsado *Authorize* | `401` "Falta el token. Inicia sesión en POST /auth/login." y la cabecera `www-authenticate: Bearer` |
-| 2 | `POST /users` con email, contraseña y nombre | `201` con `role: "user"`, el perfil creado a la vez, la cabecera `location` y **sin** `hashed_password` |
+| 2 | `POST /users` con email, contraseña y nombre | `201` solo con el `id` y la cabecera `location`. El perfil se crea a la vez; se ve en el paso 4 |
 | 3 | *Authorize*: el email en `username` y la contraseña | El candado de cada ruta se cierra |
 | 4 | `GET /auth/me` | `200` con la cuenta y su perfil |
 | 5 | `GET /suppliers` otra vez | `200` con el directorio, igual que antes del candado. El curl ya lleva `Authorization: Bearer …` |
@@ -341,6 +383,9 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 
 ## Decisiones
 
+- **Lo que se guarda nunca es lo que se devuelve.** Cada dominio tiene un modelo para guardar y otros para responder, y los listados llevan solo lo que enseña la fila. Lo vigila [`tests/test_serialization.py`](./tests/test_serialization.py). El porqué de cada campo, en la [auditoría de serialización](../../docs/serialization-audit.md).
+
+- **Dos lecturas salen de una caché en memoria** ([`cache.py`](./app/cache.py)): `GET /api/incidents/summary` (60 s) y `GET /inventory/products` (30 s, una entrada por oficina). Las escrituras las invalidan, así que el TTL solo se nota con cambios hechos fuera de la API. **Una ruta nueva que escriba incidencias o inventario tiene que usar `cache.invalidated_after()`.** El porqué, en [`CACHING_REPORT.md`](../../CACHING_REPORT.md).
 - **La API no calcula.** Toda la validación y las métricas están en `incident_analysis`. Aquí solo se añade lo propio de recibir un fichero por la red: extensión, tamaño y la conversión de bytes a texto.
 - **Se lee en streaming.** FastAPI guarda la subida en un fichero temporal, y el análisis lo lee línea a línea. La memoria no crece con el tamaño del CSV.
 - **La extensión decide, no el `Content-Type`.** El navegador deduce el tipo del sistema operativo: en un Windows con Excel, un `.csv` viaja como `application/vnd.ms-excel`. Lo que se valida de verdad es el contenido, UTF-8 y columnas.
@@ -419,7 +464,6 @@ Las capturas de los pasos 1, 2, 4, 5 y 6 van en la PR. El mismo recorrido, ampli
 - **Cambiar la contraseña con `PUT /users/{id}` no queda en la auditoría.** Solo se auditan las tres rutas de AUTH-03. `PUT /users/{id}` es la gestión de cuentas de AUTH-01 (la propia persona o un admin) y queda fuera del ticket.
 - **La purga de 90 días solo ocurre al escribir.** Si nadie usa las tres rutas en meses, las entradas viejas siguen en el fichero hasta la siguiente solicitud.
 - **`/docs` sigue anunciando un `422` en las rutas del gestor, que nunca sale.** FastAPI lo añade a toda ruta con parámetros, y la clase de ruta lo convierte en `400` antes de responder. Quitarlo del OpenAPI obliga a reescribir el esquema generado; no compensa para una línea de documentación.
-- **`create_all` crea tablas, no las modifica.** Si mañana se añade una columna a `Asset`, la tabla de Supabase no la recibe al arrancar. Con datos que conservar, hacen falta migraciones (Alembic). Hoy basta con borrar las tablas y volver a sembrar.
+- **`create_all` crea tablas, no las modifica.** Si mañana se añade una columna a `Asset`, la tabla de Supabase no la recibe al arrancar. Con datos que conservar, hacen falta migraciones (Alembic). Hoy los cambios son scripts sueltos en [`sql/`](./sql/), que se ejecutan a mano.
 - **El proyecto gratuito de Supabase se pausa tras una semana sin uso.** Se reactiva desde su panel con *Restore*, sin perder datos. Hasta entonces, la API no arranca.
-- **El inventario no tiene pantalla en el backoffice.** El ticket pide la API; se usa desde `/docs`.
 - **Todas las cuentas tienen los mismos permisos sobre proveedores e incidencias.** El candado pide estar identificado, no un rol. Dar o quitar permisos por rol (que solo un `manager` cambie tarifas, por ejemplo) es una decisión de negocio que el enunciado no fija.

@@ -1,6 +1,8 @@
 "use client"; // Next exige que las páginas de error sean componentes de cliente.
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { captureError } from "@/lib/telemetry-errors";
 
 /**
  * Lo que se ve cuando una pantalla falla al pintarse: un dato con una forma
@@ -19,6 +21,10 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useEffect(() => {
+    void captureError("render", error);
+  }, [error]);
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-16">
       <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-6 text-sm text-red-100">

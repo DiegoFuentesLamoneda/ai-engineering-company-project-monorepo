@@ -32,6 +32,8 @@ Un solo punto de entrada a la red. Ahí viven la URL base, las cabeceras, el man
 
 Al añadir un endpoint: una función exportada en `lib/api.ts` que llame a `request<T>()`, nunca a `fetch` directamente.
 
+**Única excepción:** [`lib/telemetry.ts`](../../uis/backoffice/lib/telemetry.ts), que envía los eventos por su cuenta para que un fallo suyo no cierre la sesión ni se mida a sí mismo. Los componentes solo llaman a `track()`; ninguno envía telemetría directamente.
+
 Detalles del contrato que ya están resueltos y no hay que redescubrir:
 
 - Los candidatos viven en `/records`, no en `/candidates`.
@@ -56,6 +58,8 @@ No se añaden Redux, Zustand ni context providers globales. Si algo parece neces
 Paleta `marca-*` y `acento-*`, definida como tokens en `app/globals.css` (Tailwind 4 ya no usa `tailwind.config.js`). Fondo oscuro: la herramienta se mira ocho horas al día.
 
 Nada de CSS a mano ni de colores sueltos tipo `bg-[#1a2b3c]`. Si falta un tono, se añade como token.
+
+El texto más apagado permitido es `slate-400`. Con `slate-500` el contraste sobre los fondos `marca-*` no llega al mínimo de 4,5:1.
 
 ## 6. Accesibilidad
 

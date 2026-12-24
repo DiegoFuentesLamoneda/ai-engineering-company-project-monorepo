@@ -23,7 +23,7 @@ from . import service
 from .database import ProfileRepository
 from .dependencies import get_profile_repository
 from .exceptions import ProfileNotFoundError
-from .schemas import Profile, ProfileUpdate
+from .schemas import Profile, ProfileRead, ProfileUpdate
 
 # Todas las rutas de aquí piden token: el 401 se documenta una vez.
 router = APIRouter(prefix="/profiles", tags=["profiles"], responses=UNAUTHORIZED)
@@ -33,7 +33,7 @@ Profiles = Annotated[ProfileRepository, Depends(get_profile_repository)]
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "La cuenta no tiene perfil"}}
 
 
-@router.get("/me", response_model=Profile, summary="Mi perfil", responses=NOT_FOUND)
+@router.get("/me", response_model=ProfileRead, summary="Mi perfil", responses=NOT_FOUND)
 def get_my_profile(caller: CurrentUser, profiles: Profiles) -> Profile:
     try:
         return service.get_profile(profiles, caller.id)
@@ -41,7 +41,7 @@ def get_my_profile(caller: CurrentUser, profiles: Profiles) -> Profile:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
 
 
-@router.put("/me", response_model=Profile, summary="Editar mi perfil", responses=NOT_FOUND)
+@router.put("/me", response_model=ProfileRead, summary="Editar mi perfil", responses=NOT_FOUND)
 def update_my_profile(data: ProfileUpdate, caller: CurrentUser, profiles: Profiles) -> Profile:
     """Solo cambian los campos enviados; uno a `null` se borra."""
     try:

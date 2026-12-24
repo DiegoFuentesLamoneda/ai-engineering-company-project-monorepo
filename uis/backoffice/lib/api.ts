@@ -19,6 +19,7 @@ import type {
 import type { IncidentAnalysis } from "@/types/incident";
 import type {
   Incident,
+  IncidentListItem,
   IncidentFilters,
   IncidentInput,
   IncidentManagerStatus,
@@ -26,11 +27,15 @@ import type {
 } from "@/types/incident-manager";
 import type {
   Supplier,
+  SupplierListItem,
   SupplierFilters,
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
-import { clearToken, getToken, saveToken } from "@/lib/session";
+import { clearToken, getToken, hasValidSession, saveToken, startSession } from "@/lib/session";
+import { endSession } from "@/lib/session-end";
+import { track } from "@/lib/telemetry";
+import { currentScreen } from "@/lib/telemetry-routes";
 
 /**
  * El backoffice habla con dos APIs:
@@ -39,6 +44,8 @@ import { clearToken, getToken, saveToken } from "@/lib/session";
  * Cada una con su variable de entorno, y las dos por el mismo request().
  */
 interface ApiTarget {
+  /** Cómo se llama en la telemetría. */
+  name: "candidates_api" | "nexova_api";
   baseUrl: string | undefined;
   /** Nombre de la variable, para el mensaje si falta. */
   variable: string;
@@ -48,21 +55,30 @@ interface ApiTarget {
    * mandarle el token seria regalarselo a un tercero.
    */
   auth: boolean;
+  /**
+   * Si hace falta sesion para pedir algo. Tambien en la del tracker, aunque
+   * no reciba el token: sus candidaturas son datos de personas.
+   */
+  requiresSession: boolean;
 }
 
 // process.env.NEXT_PUBLIC_* se escribe literal: Next sustituye el texto
 // exacto al compilar, y con un acceso dinamico llegaria vacio al navegador.
 const TRACKER_API: ApiTarget = {
+  name: "candidates_api",
   baseUrl: process.env.NEXT_PUBLIC_API_URL,
   variable: "NEXT_PUBLIC_API_URL",
   auth: false,
+  requiresSession: true,
 };
 
 /** Rutas protegidas de la API propia: todas menos el login y el registro. */
 const NEXOVA_API: ApiTarget = {
+  name: "nexova_api",
   baseUrl: process.env.NEXT_PUBLIC_NEXOVA_API_URL,
   variable: "NEXT_PUBLIC_NEXOVA_API_URL",
   auth: true,
+  requiresSession: true,
 };
 
 /**
@@ -70,7 +86,7 @@ const NEXOVA_API: ApiTarget = {
  * 401 aqui es "email o contraseña incorrectos", no "la sesion ha caducado",
  * y no debe cerrarla.
  */
-const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false };
+const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false, requiresSession: false };
 
 /** Mensaje de un 401 en una ruta protegida: se ha cerrado la sesion. */
 export const SESSION_EXPIRED_MESSAGE =
@@ -191,6 +207,30 @@ async function construirError(res: Response): Promise<ApiError> {
   return new ApiError(mensaje, res.status, fieldErrors, fieldCodes);
 }
 
+type FailureReason = "missing_config" | "no_connection" | "unreadable_response";
+
+/** Con la API caida fallan todas las llamadas de la pantalla: basta un aviso. */
+const SAME_FAILURE_INTERVAL_MS = 30_000;
+const lastFailure = new Map<string, number>();
+
+/**
+ * api_request_failed: no ha llegado una respuesta utilizable. Un 4xx o un 5xx
+ * si lo es, y esos los puede contar la propia API.
+ */
+function reportFailure(api: ApiTarget, options: RequestInit, reason: FailureReason): void {
+  const key = `${api.name}|${reason}`;
+  const now = Date.now();
+  if (now - (lastFailure.get(key) ?? -Infinity) < SAME_FAILURE_INTERVAL_MS) return;
+  lastFailure.set(key, now);
+  track("api_request_failed", {
+    target: api.name,
+    method: options.method ?? "GET",
+    // La pantalla, no la URL pedida: esa puede llevar el id de un candidato.
+    route: currentScreen(),
+    reason,
+  });
+}
+
 /**
  * Punto unico por el que pasan todas las peticiones. Devuelve la respuesta
  * ya comprobada (2xx); si no, lanza un ApiError.
@@ -206,10 +246,20 @@ async function send(
     if (process.env.NODE_ENV === "development") {
       console.error(`Falta la variable ${api.variable} en .env.local`);
     }
+    reportFailure(api, options, "missing_config");
     throw new ApiError(
       "El servicio no está disponible ahora mismo. Si sigue así, avisa al equipo de soporte.",
       0,
     );
+  }
+
+  // Sin sesion no sale ninguna peticion. AuthGuard monta las vistas antes de
+  // saber si la hay, para que el contenido fijo ya venga en el HTML, asi que
+  // sus efectos pueden llegar hasta aqui. Un token que ya no vale se borra,
+  // como con un 401; si no habia ninguno, no hay sesion que dar por terminada.
+  if (api.requiresSession && !hasValidSession()) {
+    endSession("token_expired");
+    throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
   }
 
   const headers = new Headers(options.headers);
@@ -236,15 +286,16 @@ async function send(
     res = await fetch(`${api.baseUrl}${path}`, { ...options, headers });
   } catch {
     // Sin red, servidor apagado o CORS: fetch si lanza en estos casos.
+    reportFailure(api, options, "no_connection");
     throw new ApiError("No se ha podido conectar con el servidor.", 0);
   }
 
   // 401 en una ruta protegida: el token falta, ha caducado o la API ya no lo
   // acepta (cuenta desactivada o borrada). La sesion se cierra aqui, en un
-  // solo sitio para todas las llamadas. clearToken() avisa a quien escucha
+  // solo sitio para todas las llamadas. endSession() avisa a quien escucha
   // la sesion, y la proteccion de rutas lleva al usuario a /login.
   if (res.status === 401 && api.auth) {
-    clearToken();
+    endSession("rejected_by_api");
     throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
   }
 
@@ -273,6 +324,7 @@ async function request<T>(
   try {
     return (await res.json()) as T;
   } catch {
+    reportFailure(api, options, "unreadable_response");
     throw new ApiError("El servidor ha enviado una respuesta que no se puede leer. Inténtalo de nuevo.", res.status);
   }
 }
@@ -404,14 +456,14 @@ export function createIncident(input: IncidentInput): Promise<Incident> {
 }
 
 /** La lista, la más reciente primero. Los filtros vacíos no viajan. */
-export function getIncidents(filters: IncidentFilters = {}): Promise<Incident[]> {
+export function getIncidents(filters: IncidentFilters = {}): Promise<IncidentListItem[]> {
   const params = new URLSearchParams();
   for (const [clave, valor] of Object.entries(filters)) {
     if (valor) params.set(clave, valor);
   }
   const query = params.toString();
 
-  return request<Incident[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<IncidentListItem[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 /**
@@ -435,13 +487,13 @@ export function getIncidentSummary(): Promise<IncidentSummary> {
 // Sin prefijo /api: son las rutas literales del enunciado.
 
 /** El directorio, ya ordenado por nombre. Los filtros vacios no viajan. */
-export function getSuppliers(filters: SupplierFilters = {}): Promise<Supplier[]> {
+export function getSuppliers(filters: SupplierFilters = {}): Promise<SupplierListItem[]> {
   const params = new URLSearchParams();
   if (filters.country) params.set("country", filters.country);
   if (filters.category) params.set("category", filters.category);
   const query = params.toString();
 
-  return request<Supplier[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<SupplierListItem[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 export function createSupplier(input: SupplierInput): Promise<Supplier> {
@@ -482,13 +534,30 @@ export function updateSupplierStatus(id: number, status: SupplierStatus): Promis
 export async function login(email: string, password: string): Promise<Token> {
   const formulario = new URLSearchParams({ username: email, password });
 
-  const token = await request<Token>(
-    "/auth/login",
-    { method: "POST", body: formulario },
-    NEXOVA_PUBLIC_API,
-  );
-  saveToken(token.access_token);
+  // Antes de esperar: al terminar, la persona puede estar en otra pantalla.
+  const route = currentScreen();
+  let token: Token;
+  try {
+    token = await request<Token>(
+      "/auth/login",
+      { method: "POST", body: formulario },
+      NEXOVA_PUBLIC_API,
+    );
+  } catch (e) {
+    track("login_failed", { reason: loginFailureReason(e), route });
+    throw e;
+  }
+  startSession(token.access_token);
+  // Con la sesion ya abierta: asi el evento lleva su cuenta.
+  track("login_succeeded", { route });
   return token;
+}
+
+/** El motivo, sin mirar el email ni la contraseña: no pueden salir de aqui. */
+function loginFailureReason(e: unknown) {
+  const status = e instanceof ApiError ? e.status : null;
+  if (status === 401) return "invalid_credentials";
+  return status === 0 ? "network_error" : "server_error";
 }
 
 /**

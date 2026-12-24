@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { valorPermitido } from "@/lib/filters";
 import { STAGE_VALUES, STATUS_VALUES } from "@/lib/labels";
 import type { Stage, Status } from "@/types/candidate";
 
@@ -17,17 +18,11 @@ export interface FiltrosActivos {
 export function useCandidateFilters(): FiltrosActivos {
   const searchParams = useSearchParams();
 
-  const statusCrudo = searchParams.get("status");
-  const stageCrudo = searchParams.get("stage");
   const search = searchParams.get("search") ?? "";
 
   return {
-    status: STATUS_VALUES.includes(statusCrudo as Status)
-      ? (statusCrudo as Status)
-      : undefined,
-    stage: STAGE_VALUES.includes(stageCrudo as Stage)
-      ? (stageCrudo as Stage)
-      : undefined,
+    status: valorPermitido(searchParams.get("status"), STATUS_VALUES),
+    stage: valorPermitido(searchParams.get("stage"), STAGE_VALUES),
     search: search.trim() || undefined,
   };
 }

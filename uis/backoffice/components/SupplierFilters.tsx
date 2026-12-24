@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useFilterTelemetry } from "@/hooks/useFilterTelemetry";
 import { CATEGORY_LABELS, CATEGORY_VALUES, COUNTRY_LABELS, COUNTRY_VALUES } from "@/lib/labels";
 
 const CLASE_CAMPO =
@@ -16,8 +17,10 @@ export default function SupplierFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const telemetria = useFilterTelemetry("suppliers");
 
   function actualizarFiltro(clave: "country" | "category", valor: string) {
+    telemetria.chosen(clave, valor);
     const params = new URLSearchParams(searchParams.toString());
     if (valor) {
       params.set(clave, valor);

@@ -14,6 +14,7 @@ from app.config import (
     DEFAULT_MAX_UPLOAD_MB,
     DEFAULT_RESET_REQUESTS_PER_HOUR,
     DEFAULT_RESET_TOKEN_EXPIRE_MINUTES,
+    DEFAULT_TELEMETRY_ENDPOINT,
     MissingDatabaseUrlError,
     MissingJwtSecretError,
     load_settings,
@@ -59,6 +60,19 @@ class LoadSettingsTests(unittest.TestCase):
             load_settings({"NEXOVA_API_JWT_SECRET_KEY": "secreto-corto-filtrado"})
         self.assertIn("jwt_secret_key", str(caught.exception))
         self.assertNotIn("secreto-corto-filtrado", str(caught.exception))
+
+
+class TelemetrySettingsTests(unittest.TestCase):
+    def test_reads_the_endpoint_from_the_environment(self):
+        for env in ({}, {"TELEMETRY_ENDPOINT": ""}):
+            with self.subTest(env=env):
+                self.assertEqual(load_settings(env).telemetry_endpoint, DEFAULT_TELEMETRY_ENDPOINT)
+        settings = load_settings({"TELEMETRY_ENDPOINT": "https://api.nexova.example/telemetry/events"})
+        self.assertEqual(settings.telemetry_endpoint, "https://api.nexova.example/telemetry/events")
+
+    def test_rejects_something_that_is_not_a_url(self):
+        with self.assertRaises(ValidationError):
+            load_settings({"TELEMETRY_ENDPOINT": "/telemetry/events"})
 
 
 class JwtSettingsTests(unittest.TestCase):
