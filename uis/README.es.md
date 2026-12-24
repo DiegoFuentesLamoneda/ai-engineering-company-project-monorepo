@@ -20,4 +20,6 @@ Organiza `uis/` por **distintas áreas de la compañía** — cada subcarpeta ag
 | [`talent-lab`](./talent-lab/) | Banco de pruebas de los modelos de dominio | 2 |
 | [`backoffice`](./backoffice/) | Aplicación interna de Nexova: panel de operaciones y seguimiento de candidaturas (Next.js) | 3 · 4 |
 
+[`Dockerfile`](./Dockerfile) y [`start.sh`](./start.sh) sirven `website` (:3000) y `backoffice` (:3001) desde **un único contenedor** de `docker compose`. `talent-lab` queda fuera de la imagen. Detalle en [`infra/README.es.md`](../infra/README.es.md).
+
 > _These instructions are also available in [English](./README.md)._

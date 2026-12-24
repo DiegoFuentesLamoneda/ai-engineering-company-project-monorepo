@@ -1,8 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { valorPermitido } from "@/lib/filters";
 import { CATEGORY_VALUES, COUNTRY_VALUES } from "@/lib/labels";
-import type { Category, Country, SupplierFilters } from "@/types/supplier";
+import type { SupplierFilters } from "@/types/supplier";
 
 /**
  * Lee los filtros del directorio desde la URL.
@@ -12,13 +13,8 @@ import type { Category, Country, SupplierFilters } from "@/types/supplier";
 export function useSupplierFilters(): SupplierFilters {
   const searchParams = useSearchParams();
 
-  const paisCrudo = searchParams.get("country");
-  const categoriaCruda = searchParams.get("category");
-
   return {
-    country: COUNTRY_VALUES.includes(paisCrudo as Country) ? (paisCrudo as Country) : undefined,
-    category: CATEGORY_VALUES.includes(categoriaCruda as Category)
-      ? (categoriaCruda as Category)
-      : undefined,
+    country: valorPermitido(searchParams.get("country"), COUNTRY_VALUES),
+    category: valorPermitido(searchParams.get("category"), CATEGORY_VALUES),
   };
 }

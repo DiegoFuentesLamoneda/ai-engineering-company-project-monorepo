@@ -208,7 +208,8 @@ La app queda en `http://localhost:3000`.
 | Variable | Descripción |
 | --- | --- |
 | `NEXT_PUBLIC_API_URL` | URL base de la API del tracker |
-| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario |
+| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario. En Docker vale `/nexova-api`, una ruta del propio backoffice |
+| `NEXOVA_API_INTERNAL_URL` | Solo en Docker, y sin `NEXT_PUBLIC_`: no llega al navegador. Activa el proxy de [`next.config.ts`](./next.config.ts), que reenvía `/nexova-api/*` a la API por nombre de servicio (`http://api:8000`). Sin ella no hay proxy. Ver [`infra/README.es.md`](../../infra/README.es.md) |
 
 > El enunciado del inventario propone `NEXT_PUBLIC_INVENTORY_API_URL`. No se añade: el inventario
 > vive en la misma API que todo lo demás, y una segunda variable con el mismo valor solo daría
@@ -236,6 +237,7 @@ La app queda en `http://localhost:3000`.
 ```
 app/                         Rutas (App Router)
   layout.tsx                 Layout raíz: html, fuentes y fondo, común a todas las vistas
+  icon.svg                   Icono de la pestaña, el mismo que el de la web pública
   (auth)/                    Vistas sin sesión. El grupo no aparece en la URL
     layout.tsx               Tarjeta centrada con el logotipo y GuestGuard
     login/                   Entrar
@@ -263,6 +265,8 @@ app/                         Rutas (App Router)
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  PendingNumber.tsx          El «–» que guarda el sitio de una cifra mientras se pide
+  InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
   SessionMenu.tsx            Quién ha entrado y «Cerrar sesión»
   LoginNotice.tsx            Avisos de /login según ?reason=
@@ -273,15 +277,18 @@ components/
   ProfileForm.tsx            Formulario de Mi perfil
   ChangePasswordForm.tsx     Cambiar la contraseña con la actual
   FormField.tsx              Campo con etiqueta y error accesible, común a los formularios
+  LoadError.tsx              Aviso de carga fallida con «Reintentar», común a listados y formularios
   BrandLogo.tsx              Logotipo de Nexova, en línea
   PipelineSummary.tsx        Estado del proceso en vivo
   Candidate*.tsx             Interfaz del tracker
   Incident*.tsx              Análisis del CSV de incidencias (subida, resultado, descarga)
   IncidentForm.tsx           Alta de incidencia en el gestor
   IncidentManager*.tsx       Gestor de incidencias: contenedor, filtros y tabla
+  IncidentRow.tsx            Una fila de la tabla; con memo, solo se repinta la que cambia
   IncidentSummaryPanel.tsx   Totales del gestor; si fallan, un aviso y la lista sigue
   IncidentStatusControl.tsx  Estado de una incidencia y cambio al siguiente
   Supplier*.tsx              Filtros, tabla, edición por fila y alta de proveedores
+  SupplierRateForm.tsx       Formulario de tarifa; se descarga al ir a pulsar «Cambiar»
   AssetList.tsx              Tabla de activos con el stock en color y las acciones por fila
   StockBadge.tsx             Stock con su nivel (color y texto) y la leyenda de los umbrales
   AssetEntryForm.tsx         Formulario de entrada de activos
@@ -290,6 +297,7 @@ components/
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
+  useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
   useIncidentFilters.ts      Filtros del gestor leídos de la URL y validados
   useIncidents.ts            Lista del gestor: carga, reintento y cambio de estado optimista
@@ -309,6 +317,7 @@ lib/
   company.ts                 Datos de empresa tomados de CONTEXT.md
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
+  filters.ts                 Validación de los filtros que llegan en la URL
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
   inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
 types/auth.ts                Contrato de la API de cuentas y perfiles en TypeScript
@@ -510,10 +519,11 @@ así que la fila sigue cumpliendo el filtro activo.
 
 **El token, en `localStorage`, y la guardia, en el navegador.** Lo pide el enunciado de AUTH-02,
 sin *middleware* de Next. El servidor no puede leer `localStorage`, así que ninguna página pide
-datos desde el servidor: `AuthGuard` no pinta la vista hasta saber que hay sesión, y la API exige
-el token en cada petición, que es el candado de verdad. El riesgo de `localStorage` es el XSS, y
-por eso aquí no se usa `dangerouslySetInnerHTML` y el token dura 30 minutos. El razonamiento
-completo está en [`techContext.md`](../../memory-bank/techContext.md).
+datos desde el servidor: `AuthGuard` oculta la vista si no hay sesión, `lib/api.ts` no deja salir
+peticiones sin ella y la API exige el token en cada una, que es el candado de verdad. El riesgo de
+`localStorage` es el XSS: por eso el token dura 30 minutos y `dangerouslySetInnerHTML` solo se usa
+en `InlineScript`, con un texto fijo del código, nunca con datos. El razonamiento completo está en
+[`techContext.md`](../../memory-bank/techContext.md).
 
 **Los formularios no navegan: navega la sesión.** Entrar guarda el token y cerrar sesión lo
 borra, nada más. Las guardias ven el cambio y deciden adónde ir. Así, cerrar sesión aquí, en otra
@@ -542,6 +552,10 @@ estática y no necesita `<Suspense>`.
 
 **Las pantallas de recuperación son solo sin sesión.** Con sesión, `GuestGuard` lleva al panel:
 quien ha entrado cambia la contraseña desde su cuenta, sabiendo la actual.
+
+**Lo que solo aparece tras una acción se descarga entonces.** El informe del CSV y el formulario de
+tarifa van con `React.lazy`. Cuánto ahorran, y por qué no `next/dynamic`, en
+[`CACHING_REPORT.md`](../../CACHING_REPORT.md).
 
 ### Inventario
 

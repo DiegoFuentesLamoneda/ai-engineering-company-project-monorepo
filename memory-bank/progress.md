@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `AssetExitForm` dividido según el feedback)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché y plan de telemetría terminados, pendientes de aprobación en las PRs #16, #17, #18, #19 y #20)._
 
 ## Entregado
 
@@ -19,6 +19,10 @@ _Última actualización: 23 de diciembre de 2026 (hito 5 aprobado y fusionado; `
 | Autenticación de la API (AUTH-01) | Cuentas, perfiles, login con JWT y candado en las rutas de `incidents` y `suppliers` | [`services/api/`](../services/api/) | `feature/auth-api` | #8 · fusionada el 18/11/2026 |
 | 5 — Backend (5b) | API de inventario NXV-0201 bajo `/inventory`: activos, entradas y salidas en Postgres de Supabase con SQLModel, junto a TinyDB para la autenticación. Stock calculado y semillas del ticket | [`services/api/`](../services/api/) | `feature/inventory-orm` | [#13](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/13) · fusionada el 23/12/2026 |
 | 5 — Backoffice (5c) | Interfaz de inventario: activos con stock en color, entradas, salidas con el stock en vivo e historial, sobre `lib/inventory.ts` | [`uis/backoffice/`](../uis/backoffice/) | `feature/inventory-backoffice` | [#14](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/14) · fusionada el 23/12/2026 |
+| Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
+| Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
+| Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
+| 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -91,6 +95,32 @@ Rama `feature/inventory-backoffice`, **apilada sobre `feature/inventory-orm`** p
 | 6 — Cierre: typecheck, lint y build; skill de etiquetas sin hallazgos; Playwright fuera del repo contra la API real (las 4 rutas redirigen a login sin sesión, token en todas las peticiones, 400 real de stock); capturas `backoffice-inventory-*` en [`docs/screenshots/`](../docs/screenshots/); README del backoffice. Las 3 órdenes y la cuenta de prueba se borraron después: el stock es el de la semilla | ✅ |
 
 Aprobado por el campus. La #14 se cambió a `main` y se fusionó el 23/12/2026. La sugerencia del corrector —dividir `AssetExitForm` (364 líneas) en subcomponentes— va en su propia rama, `refactor/asset-exit-form`, para no tocar el código ya aprobado dentro de su PR: la lógica pasa a [`useAssetExitForm.ts`](../uis/backoffice/hooks/useAssetExitForm.ts), los bloques a [`AssetExitFields.tsx`](../uis/backoffice/components/AssetExitFields.tsx) y el formulario queda en 92 líneas que solo colocan las piezas. Comprobado con Playwright contra una API simulada (14 de 14: stock en vivo, aviso, 400 junto a la cantidad, confirmación y token), sin tocar Supabase.
+
+## Contenedorización del monorepo (infra-40) — en revisión (#16)
+
+Rama `feature/monorepo-containers`, salida de `main`. Proyecto «Contenedorización del Monorepo de la Empresa», ticket **#infra-40**; el enunciado lo pegó Diego el 23/12/2026. Todo el detalle operativo está en [`infra/README.es.md`](../infra/README.es.md), y las decisiones en [`techContext.md`](./techContext.md), «Contenedores».
+
+| Fase | Estado |
+| --- | --- |
+| 1 — `.env` de la raíz (sin versionar, con los secretos de los `.env` de cada app), [`.env.example`](../.env.example) y [`requirements.txt`](../services/api/requirements.txt) generado desde `uv.lock`. Docker Desktop instalado en el PC de Diego con el motor Docker VMM (sin WSL) | ✅ |
+| 2 — [`services/Dockerfile`](../services/Dockerfile): Python 3.12, `uv`, `uvicorn --reload`. El paquete compartido entra como contexto adicional. `.dockerignore` en `services/` y en `packages/shared/` | ✅ |
+| 3 — [`uis/Dockerfile`](../uis/Dockerfile) y [`start.sh`](../uis/start.sh): website (estático, Tailwind en modo watch + `http-server`) en el 3000 y backoffice (`next dev`) en el 3001, en un contenedor. Proxy `/nexova-api` en [`next.config.ts`](../uis/backoffice/next.config.ts). `.gitattributes` con LF para `*.sh` | ✅ |
+| 4 — [`docker-compose.yml`](../docker-compose.yml): red `nexova-net`, bind mounts y `uis` esperando a que `api` esté sana. Recarga en caliente comprobada en las tres apps (0–3 s), login por el proxy desde el navegador y subida de 30 MB (el proxy de Next cortaba en 10 MB: subido a 200 MB, como la API) | ✅ |
+| 5 — Producción en el VPS: destino `prod` de la imagen, [`docker-compose.prod.yml`](../docker-compose.prod.yml) y Caddy con HTTPS de Let's Encrypt sobre sslip.io. Docker instalado en el VPS (el swap de 2 GB ya existía) y OpenClaw intacto. https://46-101-176-226.sslip.io y https://backoffice.46-101-176-226.sslip.io | ✅ |
+| 6 — Cierre: README de `infra/` y de cada carpeta, banco de memoria, capturas `docker-compose-ps-*` y `vps-*` en [`docs/screenshots/`](../docs/screenshots/), ficha en la biblioteca y PR hacia `main`: [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16), abierta el 23/12/2026 | ✅ |
+
+## Auditoría de Rendimiento Frontend — en revisión (#17)
+
+Rama `feature/performance-audit`, **apilada sobre `feature/monorepo-containers`** (PR #16 abierta). El enunciado lo pegó Diego el 23/12/2026: medir, analizar, corregir y volver a medir los dos frontends, sin reestructurar su arquitectura. Cómo se mide y las cifras, en [`audit/README.md`](../audit/README.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Medición inicial con Lighthouse en producción ([`audit/before/`](../audit/before/)) y script [`lighthouse-audit.mjs`](../scripts/lighthouse-audit.mjs). La web ya parte de 100 en las cuatro puntuaciones; el backoffice, de 91-100 en Performance y 96 en Accesibilidad | ✅ |
+| 2 — Análisis del código y [`AUDIT.md`](../AUDIT.md): 5 problemas en el backoffice (los principales, el contenido que espera a la hidratación y el salto al llegar los datos), 3 en la web y 3 casos de código repetido | ✅ |
+| 3 — Tres skills de rendimiento en [`.agents/skills/`](../.agents/skills/) pasadas por los dos frontends: confirman los dos problemas principales del backoffice y añaden la caché del HTML de la web. INP medido con [`interaction-audit.mjs`](../scripts/interaction-audit.mjs): 88 ms como mucho, nada que corregir | ✅ |
+| 4 — Correcciones en la web, una por commit: CSS incrustado en las páginas al publicarlas, en el VPS y en GitHub Pages (LCP móvil de la portada, de 915 a 766 ms) y caché por tipo de archivo en Caddy. Desplegado en el VPS en la fase 6 | ✅ |
+| 5 — Correcciones y refactorización en el backoffice, una por commit: B1 (el contenido fijo se ve sin esperar a React; LCP móvil, de 3,25 a 0,76 s en el panel), B2 (la página no salta al llegar los datos; CLS de incidencias en escritorio, de 0,149 a 0,001), B3 (contraste de los textos secundarios; accesibilidad, de 96 a 100), B4 (la fuente monoespaciada solo se descarga donde se usa; 23 KB menos por vista), B5 (icono de Nexova en SVG; 25 KB menos por vista), R1 (la carga de datos de ocho hooks, en uno común: `useApiData`), R2 (el aviso de error con «Reintentar» de ocho componentes, en `LoadError`), R3 (la validación de los filtros de la URL, en `lib/filters.ts`). Las tres vistas medidas quedan en 100 en las cuatro puntuaciones, en móvil y en escritorio | ✅ |
+| 6 — Medición final ([`audit/after/`](../audit/after/)) y [`REPORT.md`](../REPORT.md). El backoffice queda en 100 en las cuatro puntuaciones. La web ya partía de 100: mejora el LCP en móvil (912 → 763 ms en la portada), y solo si el servidor comprime, como en el VPS. Desplegado en el VPS el 23/12/2026, que ahora sigue la rama `feature/performance-audit`; imagen anterior guardada allí como `nexova-uis:pre-auditoria`. Ficha en la biblioteca y PR hacia `feature/monorepo-containers`: [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17), abierta el 23/12/2026 | ✅ |
 
 ## Analizador de incidencias — entregado (#6)
 
@@ -202,9 +232,41 @@ Rama `feature/error-handling-audit`, **apilada sobre `feature/incident-manager`*
 | 5 — Pantallas del backoffice: «Reintentar» en candidaturas, resumen del proceso, proveedores, notas y perfil (F5); `?.` y valores por defecto en hooks, listas, ficha y paneles de incidencias (F2, F4, F9); mensajes propios en el formulario de candidatura (F8); `finally` en login, registro y nueva contraseña sin perder el bloqueo tras un envío correcto (F10); enlace «Mi cuenta» si `getMe` falla (F11). Typecheck, lint y build en verde | ✅ |
 | 6 — Verificación y cierre (20/11/2026): 375 pruebas, typecheck, lint y build en verde; skill de etiquetas sin hallazgos; Playwright fuera del repo contra una API aislada, 13/13 escenarios de error (red caída, `404`, carga lenta, «Reintentar» que recupera, 404 de ruta), capturas `error-handling-*` en [`docs/screenshots/`](../docs/screenshots/); estrategia por capa en [`techContext.md`](./techContext.md); ficha en la biblioteca y PR hacia `feature/incident-manager`: [#12](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/12), abierta el 20/11/2026. Apilada sobre #11: hasta que se fusione, su diff incluye los commits del gestor de incidencias. Fusionada en `main` el 02/12/2026 | ✅ |
 
+## Auditoría de serialización de la API — pendiente de aprobación
+
+Rama `feature/serialization-audit`, salida de `main`: no necesita nada de las PRs #16 y #17, que siguen abiertas. El enunciado lo pegó Diego el 23/12/2026. PR hacia `main` con el título literal `feat: serialization audit and implementation`. Todo el detalle, en [`docs/serialization-audit.md`](../docs/serialization-audit.md).
+
+| Fase | Estado |
+| --- | --- |
+| 1 — Auditoría de los 31 endpoints: 10 ya serializados, 21 a medias, ninguno sin serializar. Payload objetivo y decisión por cada relación | ✅ |
+| 2 — Implementación: schemas de salida separados de los que se guardan, `response_model` en todos, registro sin email, listados ajustados y órdenes con el activo en plano. Tipos del backoffice a la vez | ✅ |
+| 3 — Verificación (23/12/2026): 425 pruebas, los 31 endpoints comprobados campo a campo contra la API en marcha, cuatro desde `/docs` con captura (`serialization-docs-*` en [`docs/screenshots/`](../docs/screenshots/)) y el backoffice recorrido, también escribiendo. PR hacia `main` y ficha en la biblioteca. Se fusiona cuando 4Geeks la apruebe | ✅ |
+
+## Rama `integration/pending-reviews`
+
+Junta las PRs #16, #17 y #18, que siguen abiertas, con sus conflictos ya resueltos. No tiene PR ni se entrega: es la base del siguiente proyecto, porque la #18 salió de `main` y no contenía las otras dos. Cómo se encadenan los proyectos, en el punto 9 de [`AGENTS.md`](../AGENTS.md).
+
+## Optimización de rendimiento: caché — entregado (#19)
+
+Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. El informe es [`CACHING_REPORT.md`](../CACHING_REPORT.md).
+
+- [x] **Medir:** middleware `api.timing`, seeder de volumen, medición de antes y tabla con los 31 endpoints.
+- [x] **API:** caché con TTL e invalidación en `GET /api/incidents/summary` (39 → 1,8 ms) y `GET /inventory/products` (23,5 → 3,3 ms).
+- [x] **Backoffice:** `React.lazy` en el informe del CSV (−4,6 KB) y el formulario de tarifa (−0,4 KB), y `useMemo` + `memo` en la tabla de incidencias (filtrar: 244 → 60 ms; cambiar un estado: 379 → 3 ms, con 5.000 filas).
+- [x] **Cierre:** informe completo, ficha en la biblioteca y PR hacia `main`: [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19), abierta el 24/12/2026. Incluye las #16, #17 y #18 mientras sigan abiertas.
+
+## Plan de telemetría — entregado (#20), sin instrumentar
+
+Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proyecto «Diseño del plan de telemetría de tu compañía»; el contexto es [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md). **Solo documentación: no hay ningún evento capturado todavía.**
+
+- [x] **Descubrimiento:** flujo de inventario, catálogo de 27 eventos y vocabulario del BRIEFING llevado al código.
+- [x] **Esquemas:** sobre común y propiedades de cada evento, en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) y en [`event-schemas.json`](../docs/telemetry/event-schemas.json), con un ejemplo válido de cada uno.
+- [x] **Entrega y riesgos:** 8 eventos en stream y 19 en batch, 7 que no se pueden perder, límites de frecuencia, exclusiones y plazos de conservación aprobados por Diego.
+- [x] **Cierre:** PR hacia `main`: [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20), abierta el 24/12/2026. Incluye las #16 a #19 mientras sigan abiertas.
+
 ## Próximo
 
-Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: instrumentar la telemetría (6), empezando por los requisitos previos que están en la deuda técnica, pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -214,6 +276,9 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 
 | Asunto | Estado |
 | --- | --- |
+| **Datos que faltan en el inventario para la telemetría** | Aprobados por Diego el 24/12/2026, sin implementar: `Asset.product_category`, `Asset.programme_id`, `Asset.min_stock` (valor inicial 6) y `AssetEntry.unit_cost`. Sin ellos, los eventos obligatorios salen incompletos o no se pueden emitir. Van antes de instrumentar y cambian tablas que ya existen, así que `create_all` no basta: ver «Migraciones con Alembic» |
+| **Infraestructura que pide el plan de telemetría** | Sin implementar: ruta que recibe los eventos, cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
+| **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
 | **Migraciones con Alembic** | Aplazado. Desde el inventario hay Postgres, pero `create_all` solo crea las tablas que faltan: no añade una columna a una tabla existente. Hoy basta con borrar las tablas y volver a sembrar. Alembic entra cuando haya datos que no se puedan perder |
@@ -227,4 +292,6 @@ Telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), m
 | **Antigüedad de las incidencias abiertas** | Laura Mendoza quiere saber «cuánto tiempo llevan sin resolver». La lista muestra cuándo se registró cada una, pero el resumen no calcula antigüedades ni tiempos de resolución, porque el contrato de `/summary` del enunciado no los incluye. Es la siguiente mejora natural del gestor, junto a asignar responsable al pasar a «En curso» |
 | **Inventario sin pantalla en el backoffice** | Resuelto con la interfaz de inventario (5c): activos, entradas, salidas e historial en `/inventory/…`. Queda fuera el alta de activos (`POST /inventory/products`), que el enunciado no pide: hoy los activos nuevos se crean desde `/docs` |
 | **Supabase en plan gratuito** | El proyecto se pausa tras una semana sin uso y la API no arranca hasta reactivarlo desde el panel (*Restore*). Antes de una demo o una evaluación, comprobar que está activo. En producción, plan de pago o Postgres propio |
+| **Un solo Supabase para desarrollo y producción** | El stack del VPS usa el mismo proyecto de Supabase que el portátil: el inventario es el mismo en los dos entornos. Lo correcto es un proyecto (o una base) por entorno |
+| **Imágenes construidas en el VPS** | `next build` corre en el servidor (1 vCPU, tira de swap). Siguiente paso: construir en CI y publicar en un registro. La imagen de interfaces de producción lleva también las dependencias de desarrollo (~900 MB); `output: "standalone"` la reduciría |
 | **Dependencia de una API mock compartida** | Los datos los escriben también otros alumnos. Ninguna funcionalidad puede asumir que un registro concreto sigue existiendo. El backend propio **no la envuelve**: convivirán |

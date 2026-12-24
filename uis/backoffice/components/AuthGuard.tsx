@@ -2,21 +2,35 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import InlineScript from "@/components/InlineScript";
 import { LOGIN_PATH, loginUrl } from "@/lib/auth-routes";
-import { clearToken, getToken, lastSessionEnd, sessionTimeLeft } from "@/lib/session";
+import {
+  clearToken,
+  getToken,
+  HIDE_WITHOUT_SESSION_SCRIPT,
+  lastSessionEnd,
+  sessionTimeLeft,
+} from "@/lib/session";
 import { useSession } from "@/lib/useSession";
 
 /** El máximo que admite setTimeout (unos 24 días); más, y dispara al momento. */
 const MAX_TIMEOUT = 2 ** 31 - 1;
 
 /**
- * Guardia de las vistas protegidas: sin sesión válida no se pinta nada y se
+ * Guardia de las vistas protegidas: sin sesión válida no se ve nada y se
  * manda a /login.
  *
  * Es una comprobación en el navegador, y basta porque aquí ninguna página
  * pide datos desde el servidor: todo lo que se ve llega de la API, y la API
  * exige el token en cada petición. La guardia no protege los datos (eso lo
  * hace la API), evita enseñar pantallas vacías a quien no ha entrado.
+ *
+ * El contenido se pinta también mientras no se sabe si hay sesión (null), que
+ * es lo que pasa en el servidor y hasta que React hidrata. Así el texto fijo
+ * viaja en el HTML y se ve en cuanto llega; antes, toda la página esperaba al
+ * JavaScript. Dos piezas evitan que eso enseñe algo a quien no ha entrado:
+ * - el script en línea oculta el contenido antes del primer pintado;
+ * - lib/api.ts no deja salir ninguna petición sin sesión.
  *
  * - Al quedarse sin sesión, vuelve a /login. Si la cerró la persona, sin
  *   más; si terminó sola (caducó, 401, otra pestaña), con un aviso y con la
@@ -29,12 +43,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const sesion = useSession();
   // ¿Hubo sesión mientras esta vista estaba abierta? Si se pierde, terminó sola.
   const habiaSesion = useRef(false);
+  const contenido = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (sesion === null) return;
 
     if (sesion) {
       habiaSesion.current = true;
+      // Por si se entró desde otra pestaña entre el script y este momento.
+      if (contenido.current) contenido.current.hidden = false;
       const restante = sessionTimeLeft();
       if (restante === null) return;
       const temporizador = window.setTimeout(() => clearToken(), Math.min(restante, MAX_TIMEOUT));
@@ -54,7 +71,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     router.replace(loginUrl(aqui, window.location.origin, caducada));
   }, [sesion, router]);
 
-  if (sesion !== true) {
+  if (sesion === false) {
     return (
       <p role="status" className="py-24 text-center text-sm text-slate-400">
         Comprobando la sesión…
@@ -62,5 +79,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return children;
+  // suppressHydrationWarning: el script puede haber añadido `hidden`.
+  return (
+    <div ref={contenido} suppressHydrationWarning>
+      <InlineScript code={HIDE_WITHOUT_SESSION_SCRIPT} />
+      {children}
+    </div>
+  );
 }

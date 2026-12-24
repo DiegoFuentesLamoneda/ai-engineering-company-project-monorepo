@@ -19,6 +19,7 @@ import type {
 import type { IncidentAnalysis } from "@/types/incident";
 import type {
   Incident,
+  IncidentListItem,
   IncidentFilters,
   IncidentInput,
   IncidentManagerStatus,
@@ -26,11 +27,12 @@ import type {
 } from "@/types/incident-manager";
 import type {
   Supplier,
+  SupplierListItem,
   SupplierFilters,
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
-import { clearToken, getToken, saveToken } from "@/lib/session";
+import { clearToken, getToken, hasValidSession, saveToken } from "@/lib/session";
 
 /**
  * El backoffice habla con dos APIs:
@@ -48,6 +50,11 @@ interface ApiTarget {
    * mandarle el token seria regalarselo a un tercero.
    */
   auth: boolean;
+  /**
+   * Si hace falta sesion para pedir algo. Tambien en la del tracker, aunque
+   * no reciba el token: sus candidaturas son datos de personas.
+   */
+  requiresSession: boolean;
 }
 
 // process.env.NEXT_PUBLIC_* se escribe literal: Next sustituye el texto
@@ -56,6 +63,7 @@ const TRACKER_API: ApiTarget = {
   baseUrl: process.env.NEXT_PUBLIC_API_URL,
   variable: "NEXT_PUBLIC_API_URL",
   auth: false,
+  requiresSession: true,
 };
 
 /** Rutas protegidas de la API propia: todas menos el login y el registro. */
@@ -63,6 +71,7 @@ const NEXOVA_API: ApiTarget = {
   baseUrl: process.env.NEXT_PUBLIC_NEXOVA_API_URL,
   variable: "NEXT_PUBLIC_NEXOVA_API_URL",
   auth: true,
+  requiresSession: true,
 };
 
 /**
@@ -70,7 +79,7 @@ const NEXOVA_API: ApiTarget = {
  * 401 aqui es "email o contraseña incorrectos", no "la sesion ha caducado",
  * y no debe cerrarla.
  */
-const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false };
+const NEXOVA_PUBLIC_API: ApiTarget = { ...NEXOVA_API, auth: false, requiresSession: false };
 
 /** Mensaje de un 401 en una ruta protegida: se ha cerrado la sesion. */
 export const SESSION_EXPIRED_MESSAGE =
@@ -210,6 +219,15 @@ async function send(
       "El servicio no está disponible ahora mismo. Si sigue así, avisa al equipo de soporte.",
       0,
     );
+  }
+
+  // Sin sesion no sale ninguna peticion. AuthGuard monta las vistas antes de
+  // saber si la hay, para que el contenido fijo ya venga en el HTML, asi que
+  // sus efectos pueden llegar hasta aqui. Un token que ya no vale se borra,
+  // como con un 401; si no habia ninguno, no hay sesion que dar por terminada.
+  if (api.requiresSession && !hasValidSession()) {
+    if (getToken() !== null) clearToken();
+    throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
   }
 
   const headers = new Headers(options.headers);
@@ -404,14 +422,14 @@ export function createIncident(input: IncidentInput): Promise<Incident> {
 }
 
 /** La lista, la más reciente primero. Los filtros vacíos no viajan. */
-export function getIncidents(filters: IncidentFilters = {}): Promise<Incident[]> {
+export function getIncidents(filters: IncidentFilters = {}): Promise<IncidentListItem[]> {
   const params = new URLSearchParams();
   for (const [clave, valor] of Object.entries(filters)) {
     if (valor) params.set(clave, valor);
   }
   const query = params.toString();
 
-  return request<Incident[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<IncidentListItem[]>(`/api/incidents${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 /**
@@ -435,13 +453,13 @@ export function getIncidentSummary(): Promise<IncidentSummary> {
 // Sin prefijo /api: son las rutas literales del enunciado.
 
 /** El directorio, ya ordenado por nombre. Los filtros vacios no viajan. */
-export function getSuppliers(filters: SupplierFilters = {}): Promise<Supplier[]> {
+export function getSuppliers(filters: SupplierFilters = {}): Promise<SupplierListItem[]> {
   const params = new URLSearchParams();
   if (filters.country) params.set("country", filters.country);
   if (filters.category) params.set("category", filters.category);
   const query = params.toString();
 
-  return request<Supplier[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
+  return request<SupplierListItem[]>(`/suppliers${query ? `?${query}` : ""}`, {}, NEXOVA_API);
 }
 
 export function createSupplier(input: SupplierInput): Promise<Supplier> {

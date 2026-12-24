@@ -57,6 +57,8 @@ Paleta `marca-*` y `acento-*`, definida como tokens en `app/globals.css` (Tailwi
 
 Nada de CSS a mano ni de colores sueltos tipo `bg-[#1a2b3c]`. Si falta un tono, se añade como token.
 
+El texto más apagado permitido es `slate-400`. Con `slate-500` el contraste sobre los fondos `marca-*` no llega al mínimo de 4,5:1.
+
 ## 6. Accesibilidad
 
 Es una herramienta de trabajo diario, no una landing:

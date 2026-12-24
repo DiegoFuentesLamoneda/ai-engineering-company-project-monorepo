@@ -44,7 +44,7 @@ export function valoresDesdeCandidato(candidato: Candidate): ValoresFormulario {
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 /**
@@ -341,7 +341,7 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
       </div>
 
       {modo === "crear" && (
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-slate-400">
           La candidatura se registrará como <strong>Recibida</strong> y en la etapa{" "}
           <strong>Pendiente de revisión</strong>.
         </p>

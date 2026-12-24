@@ -10,7 +10,12 @@ Hay modelos separados para entrar y para salir:
 - `SupplierCreate`, `RateUpdate` y `StatusUpdate`: lo que puede enviar el
   cliente. No incluyen `id` ni `updated_at`, que los pone el sistema, y
   rechazan cualquier campo que no conozcan (`extra="forbid"`).
-- `Supplier`: lo que devuelve la API, con `id` y `updated_at`.
+- `SupplierRead` y `SupplierListItem`: lo que devuelve la API, en el detalle
+  y en el listado.
+
+`Supplier` no es de ninguno de los dos grupos: es lo que se guarda. Un campo
+interno que se le añada no sale por la API hasta que alguien lo escriba en
+`SupplierRead`.
 
 Los nombres de campo y los valores válidos son literales del BRIEFING.
 """
@@ -76,7 +81,7 @@ Email = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^@\s
 
 
 class SupplierFields(BaseModel):
-    """Campos que escribe una persona. Base común de la entrada y la salida."""
+    """Campos que escribe una persona. Base común de la entrada y lo guardado."""
 
     name: NonEmptyStr
     country: Country
@@ -126,9 +131,34 @@ class StatusUpdate(BaseModel):
 
 
 class Supplier(SupplierFields):
-    """Un proveedor tal y como lo devuelve la API."""
+    """Un proveedor tal y como se guarda. Uso interno: nunca es un `response_model`."""
 
     id: int
     # Fecha y hora (UTC) del último cambio de tarifa. La pone el sistema al
     # dar de alta el proveedor y en cada PATCH de la tarifa.
     updated_at: datetime
+
+
+class SupplierListItem(BaseModel):
+    """Una fila de `GET /suppliers`: lo que enseña el directorio.
+
+    Sin `notes`: son observaciones internas y la tabla no las muestra.
+    `updated_at` sí: es la fecha desde la que rige la tarifa.
+    """
+
+    id: int
+    name: str
+    country: Country
+    categories: list[Category]
+    monthly_rate: float
+    currency: Currency
+    status: SupplierStatus
+    contract_renewal_date: date | None
+    contact_email: str | None
+    updated_at: datetime
+
+
+class SupplierRead(SupplierListItem):
+    """Un proveedor completo: lo que devuelven el resto de rutas."""
+
+    notes: str | None

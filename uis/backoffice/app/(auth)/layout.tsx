@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <GuestGuard>{children}</GuestGuard>
         </main>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-xs text-slate-400">
           Herramienta de uso interno de {COMPANY.name}.
         </p>
       </div>

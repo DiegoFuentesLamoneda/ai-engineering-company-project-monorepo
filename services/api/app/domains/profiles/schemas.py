@@ -39,8 +39,20 @@ class ProfileUpdate(ProfileFields):
     model_config = ConfigDict(extra="forbid")
 
 
+class ProfileRead(BaseModel):
+    """Lo que devuelve la API: el contenido, sin las claves.
+
+    El perfil es siempre el de quien llama, así que `id` y `user_id` no le
+    dicen nada que no sepa. Es lo que anida `GET /auth/me`.
+    """
+
+    name: str | None
+    phone: str | None
+    address: str | None
+
+
 class Profile(ProfileFields):
-    """Lo que se guarda y lo que devuelve la API."""
+    """Lo que se guarda en TinyDB. Uso interno: nunca es un `response_model`."""
 
     id: UUID
     user_id: UUID

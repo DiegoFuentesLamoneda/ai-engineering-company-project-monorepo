@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import SQLModel
 
+from .cache import TTLCache
 from .config import Settings, load_settings
 from .database import build_engine, close_data_api
 from .domains.auth.router import router as auth_router
@@ -42,24 +43,32 @@ from .errors import (
     validation_error_handler,
 )
 from .mailer import build_mailer
+from .timing import TimingMiddleware
+
+# Cuánto puede tardar en verse un cambio hecho **fuera** de la API (el panel de
+# Supabase, un seed). Los que pasan por la API se ven al momento, porque invalidan.
+INCIDENT_SUMMARY_TTL_SECONDS = 60
+# La mitad: el stock se mira para decidir si se compra o se entrega material.
+ASSETS_TTL_SECONDS = 30
 
 
 def configure_logging() -> None:
-    """Que los mensajes INFO de la API (`nexova.*`) salgan en la consola.
+    """Que los mensajes INFO de la API (`nexova.*` y `api.timing`) salgan en la consola.
 
     Uvicorn solo configura sus propios loggers. Sin esto, los de la API se
     quedan en el nivel por defecto de Python (WARNING): se ve cuándo falla un
     envío de email, pero no cuándo sale bien, y al diagnosticar «no me llega
     el correo» no hay forma de saber si llegó a salir.
     """
-    logger = logging.getLogger("nexova")
-    logger.setLevel(logging.INFO)
-    if not logger.handlers:  # --reload vuelve a importar: un solo handler
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(levelname)-9s %(name)s - %(message)s"))
-        logger.addHandler(handler)
-        # Ya escribe aquí; sin esto, un handler en la raíz lo duplicaría.
-        logger.propagate = False
+    for name in ("nexova", "api.timing"):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
+        if not logger.handlers:  # --reload vuelve a importar: un solo handler
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("%(levelname)-9s %(name)s - %(message)s"))
+            logger.addHandler(handler)
+            # Ya escribe aquí; sin esto, un handler en la raíz lo duplicaría.
+            logger.propagate = False
 
 
 @asynccontextmanager
@@ -114,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.incident_results = ResultsStore()
+    app.state.incident_summary_cache = TTLCache(INCIDENT_SUMMARY_TTL_SECONDS)
+    app.state.assets_cache = TTLCache(ASSETS_TTL_SECONDS)
 
     # Antes que CORS: cada middleware nuevo envuelve a los anteriores, así que
     # CORS queda por fuera y también pone sus cabeceras al 500 (ver errors.py).
@@ -130,6 +141,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Para que el frontend pueda leer el nombre del fichero descargado.
         expose_headers=["Content-Disposition"],
     )
+
+    # El último: queda por fuera de todos y mide la petición entera.
+    app.add_middleware(TimingMiddleware)
 
     # Errores previstos con su código (ver errors.py). Las rutas del gestor de
     # incidencias siguen con su 400 propio: lo resuelven antes de llegar aquí.
