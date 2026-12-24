@@ -97,7 +97,7 @@ export default function AssetEntryForm() {
 
       // Sin punto final: el proveedor suele acabar en «S.L.».
       setConfirmacion(
-        `Entrada registrada: ${entrada.quantity} × ${entrada.asset.name} (${entrada.asset.sku}) ` +
+        `Entrada registrada: ${entrada.quantity} × ${entrada.asset_name} (${entrada.asset_sku}) ` +
           `en ${OFFICE_LABELS[entrada.office] ?? entrada.office} · Proveedor: ${entrada.supplier}`,
       );
       // Formulario limpio para la siguiente entrega, y el stock al día.
@@ -205,7 +205,7 @@ export default function AssetEntryForm() {
           {errores.supplier ? (
             <FieldError id="supplier" texto={errores.supplier} />
           ) : (
-            <p id="supplier-hint" className="mt-1 text-xs text-slate-500">
+            <p id="supplier-hint" className="mt-1 text-xs text-slate-400">
               Nombre del proveedor o vendedor que ha hecho la entrega.
             </p>
           )}

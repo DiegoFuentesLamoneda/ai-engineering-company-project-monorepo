@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import LoadError from "@/components/LoadError";
 import StockBadge, { StockLegend } from "@/components/StockBadge";
 import { useAssets } from "@/hooks/useAssets";
 import { stockLevel } from "@/lib/inventory";
@@ -17,19 +18,7 @@ export default function AssetList() {
   }
 
   if (error) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se han podido cargar los activos</p>
-        <p className="mt-1">{error}</p>
-        <button
-          type="button"
-          onClick={recargar}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se han podido cargar los activos" detalle={error} onRetry={recargar} />;
   }
 
   if (assets.length === 0) {
@@ -80,7 +69,7 @@ export default function AssetList() {
                 <tr key={asset.id} className="border-t border-marca-800 text-slate-200 hover:bg-marca-800">
                   <td className="px-4 py-3">
                     <span className="font-medium text-white">{asset.name ?? "Sin nombre"}</span>
-                    <span className="block font-mono text-xs text-slate-500">{asset.sku ?? "—"}</span>
+                    <span className="block font-mono text-xs text-slate-400">{asset.sku ?? "—"}</span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     {ASSET_CATEGORY_LABELS[asset.category] ?? asset.category ?? "—"}
@@ -114,7 +103,7 @@ export default function AssetList() {
                         <span
                           aria-disabled="true"
                           title="Sin stock: registra antes una entrada"
-                          className={`${ESTILO_ACCION} cursor-not-allowed border-marca-700 text-slate-500`}
+                          className={`${ESTILO_ACCION} cursor-not-allowed border-marca-700 text-slate-400`}
                         >
                           − Salida
                         </span>

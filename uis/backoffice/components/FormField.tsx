@@ -9,7 +9,7 @@
 
 export const INPUT_CLASS =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400 aria-[invalid=true]:border-red-400";
 
 interface FormFieldProps {
@@ -50,7 +50,7 @@ export default function FormField({
             *
           </span>
         ) : (
-          <span className="ml-1 normal-case tracking-normal text-slate-500">(opcional)</span>
+          <span className="ml-1 normal-case tracking-normal text-slate-400">(opcional)</span>
         )}
       </label>
       <input
@@ -72,7 +72,7 @@ export default function FormField({
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500">
+          <p id={`${id}-hint`} className="mt-1 text-xs text-slate-400">
             {hint}
           </p>
         )

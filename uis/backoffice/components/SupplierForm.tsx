@@ -44,7 +44,7 @@ const PATRON_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 const CLASE_ETIQUETA = "mb-1 block text-xs uppercase tracking-wide text-slate-400";
@@ -241,7 +241,7 @@ export default function SupplierForm() {
           </select>
           <MensajeError id="country" texto={errores.country} />
           {!errores.country && (
-            <p id="currency-hint" className="mt-1 text-xs text-slate-500">
+            <p id="currency-hint" className="mt-1 text-xs text-slate-400">
               {moneda
                 ? `Factura en ${moneda}: la moneda la fija el país.`
                 : "La moneda se fija con el país."}

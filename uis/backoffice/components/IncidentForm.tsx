@@ -47,7 +47,7 @@ const VALORES_INICIALES: ValoresFormulario = {
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400 aria-[invalid=true]:border-red-400";
 
 const CLASE_ETIQUETA = "mb-1 block text-xs uppercase tracking-wide text-slate-400";
@@ -234,7 +234,7 @@ export default function IncidentForm() {
           {errores.title ? (
             <MensajeError id="title" texto={errores.title} />
           ) : (
-            <p id="title-hint" className="mt-1 text-xs text-slate-500">
+            <p id="title-hint" className="mt-1 text-xs text-slate-400">
               {valores.title.length}/{MAX_TITULO} caracteres
             </p>
           )}
@@ -259,7 +259,7 @@ export default function IncidentForm() {
           {errores.description ? (
             <MensajeError id="description" texto={errores.description} />
           ) : (
-            <p id="description-hint" className="mt-1 text-xs text-slate-500">
+            <p id="description-hint" className="mt-1 text-xs text-slate-400">
               {valores.description.length}/{MAX_DESCRIPCION} caracteres
             </p>
           )}
@@ -291,7 +291,7 @@ export default function IncidentForm() {
             <MensajeError id="category" texto={errores.category} />
           ) : (
             valores.category && (
-              <p id="category-hint" className="mt-1 text-xs text-slate-500">
+              <p id="category-hint" className="mt-1 text-xs text-slate-400">
                 {MANAGER_CATEGORY_DESCRIPTIONS[valores.category]}
               </p>
             )
@@ -322,7 +322,7 @@ export default function IncidentForm() {
             <MensajeError id="origin" texto={errores.origin} />
           ) : (
             valores.origin && (
-              <p id="origin-hint" className="mt-1 text-xs text-slate-500">
+              <p id="origin-hint" className="mt-1 text-xs text-slate-400">
                 {ORIGIN_DESCRIPTIONS[valores.origin]}
               </p>
             )
@@ -360,7 +360,7 @@ export default function IncidentForm() {
           ) : (
             <p
               id="branch-hint"
-              className={`mt-1 text-xs ${sedeResaltada ? "text-acento-300" : "text-slate-500"}`}
+              className={`mt-1 text-xs ${sedeResaltada ? "text-acento-300" : "text-slate-400"}`}
             >
               {ayudaSede}
             </p>

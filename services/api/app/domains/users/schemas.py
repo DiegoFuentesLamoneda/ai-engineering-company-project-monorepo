@@ -10,8 +10,9 @@ Hay modelos separados para cada dirección:
   cualquier campo que no conozcan (`extra="forbid"`): un `role` en el alta
   es un 422, así que nadie se registra como admin.
 - `User`: lo que se guarda, con `hashed_password`. **Nunca sale por la API.**
-- `UserPublic`: lo que devuelve la API. Sin `hashed_password`: aunque una ruta
-  devolviera el `User` entero por error, FastAPI lo filtra con este modelo.
+- `UserListItem`, `UserPublic` y `UserCreated`: lo que devuelve la API en el
+  listado, en el detalle y en el registro. Sin `hashed_password`: aunque la
+  ruta devuelve el `User` entero, FastAPI lo filtra con estos modelos.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from ..profiles.schemas import Profile, ProfileFields
+from ..profiles.schemas import ProfileFields
 
 
 class Role(StrEnum):
@@ -94,20 +95,29 @@ class UserUpdate(BaseModel):
     role: Role | None = None
 
 
-class UserPublic(BaseModel):
-    """Lo que la API enseña de un usuario."""
+class UserListItem(BaseModel):
+    """Una fila de `GET /users`: lo justo para localizar una cuenta."""
 
     id: UUID
     email: str
     role: Role
     is_active: bool
+
+
+class UserPublic(UserListItem):
+    """El detalle de una cuenta. Solo lo ven su dueño y un admin."""
+
     created_at: datetime
 
 
-class UserCreated(UserPublic):
-    """Respuesta de `POST /users`: la cuenta y el perfil que nace con ella."""
+class UserCreated(BaseModel):
+    """Respuesta de `POST /users`: solo el ID de la cuenta creada.
 
-    profile: Profile
+    Es una ruta sin sesión: no repite el email ni el perfil que acaba de
+    recibir. Quien quiera verlos inicia sesión y pide `GET /auth/me`.
+    """
+
+    id: UUID
 
 
 class User(UserPublic):
