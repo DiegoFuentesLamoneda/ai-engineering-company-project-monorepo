@@ -352,7 +352,7 @@ Se ejecutan a mano, una vez y en orden, en el SQL Editor de Supabase. **El 001 v
 - **Es temporal.** Sirve para ver los eventos fluir antes de construir el almacén. Entonces cambiará lo que hace la ruta, no su dirección ni [`TelemetryEvent`](./app/domains/telemetry/schemas.py).
 - **Es pública** porque un login fallido o una sesión caducada ocurren sin token.
 - **No comprueba todavía `properties`** contra el allowlist de [`event-schemas.json`](../../docs/telemetry/event-schemas.json), ni limita la frecuencia.
-- **Si el modelo se separa del contrato, falla una prueba:** compara los 27 tipos y los ocho campos con el JSON Schema.
+- **Si el modelo se separa del contrato, falla una prueba:** compara los 28 tipos y los ocho campos con el JSON Schema.
 
 ## Verificación manual en `/docs`
 

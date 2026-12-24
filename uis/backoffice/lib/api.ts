@@ -534,13 +534,30 @@ export function updateSupplierStatus(id: number, status: SupplierStatus): Promis
 export async function login(email: string, password: string): Promise<Token> {
   const formulario = new URLSearchParams({ username: email, password });
 
-  const token = await request<Token>(
-    "/auth/login",
-    { method: "POST", body: formulario },
-    NEXOVA_PUBLIC_API,
-  );
+  // Antes de esperar: al terminar, la persona puede estar en otra pantalla.
+  const route = currentScreen();
+  let token: Token;
+  try {
+    token = await request<Token>(
+      "/auth/login",
+      { method: "POST", body: formulario },
+      NEXOVA_PUBLIC_API,
+    );
+  } catch (e) {
+    track("login_failed", { reason: loginFailureReason(e), route });
+    throw e;
+  }
   startSession(token.access_token);
+  // Con la sesion ya abierta: asi el evento lleva su cuenta.
+  track("login_succeeded", { route });
   return token;
+}
+
+/** El motivo, sin mirar el email ni la contraseña: no pueden salir de aqui. */
+function loginFailureReason(e: unknown) {
+  const status = e instanceof ApiError ? e.status : null;
+  if (status === 401) return "invalid_credentials";
+  return status === 0 ? "network_error" : "server_error";
 }
 
 /**

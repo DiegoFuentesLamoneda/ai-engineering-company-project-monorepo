@@ -7,7 +7,7 @@ Qué eventos va a emitir la plataforma interna de Nexova, para qué sirve cada u
 | **Fuente del encargo** | [`docs/contexts/06a-telemetry.es.md`](../contexts/06a-telemetry.es.md), en adelante «el BRIEFING» |
 | **Alcance** | La API ([`services/api`](../../services/api/)) y el backoffice ([`uis/backoffice`](../../uis/backoffice/)). La web pública queda fuera |
 | **Quién usa los datos** | Elena Vargas (panel de Formación), Laura Mendoza (informe semanal), Patricia Solís (permisos y capacitación), Sergio Molina (operación de la plataforma) |
-| **Tamaño** | 27 eventos: 5 obligatorios y 22 oportunidades identificadas |
+| **Tamaño** | 28 eventos: 5 obligatorios y 23 oportunidades identificadas |
 
 **Regla de admisión.** Un evento entra solo si completa esta frase: «Capturamos *evento* porque necesitamos saber *hipótesis*, lo que nos permite tomar la decisión *decisión*». Los que no la completan están en [Ideas descartadas](#ideas-descartadas).
 
@@ -66,7 +66,7 @@ flowchart TD
 
 | Punto | Dónde se captura |
 | --- | --- |
-| ① | `login` en [`auth/router.py`](../../services/api/app/domains/auth/router.py) |
+| ① | `login()` en [`api.ts`](../../uis/backoffice/lib/api.ts), con la respuesta de la API |
 | ② ③ ⑤ | Backoffice: cambio de ruta y formularios [`AssetEntryForm.tsx`](../../uis/backoffice/components/AssetEntryForm.tsx) y [`useAssetExitForm.ts`](../../uis/backoffice/hooks/useAssetExitForm.ts) |
 | ④ | En los dos sitios. El formulario frena el envío antes de llamar a la API, así que esos fallos el servidor nunca los ve; los 422 de quien llama a la API directamente solo los ve el servidor |
 | ⑥ ⑦ ⑧ ⑨ ⑩ | `register_entry` y `register_exit` en [`inventory/service.py`](../../services/api/app/domains/inventory/service.py). Los de éxito se emiten **después** del `commit`: una orden que no se guardó no ha ocurrido |
@@ -125,29 +125,34 @@ El stock no es una columna: se calcula sumando entradas y restando salidas. Aun 
 
 | # | Evento | Tipo | Cuándo ocurre |
 | --- | --- | --- | --- |
-| 13 | `login_succeeded` | Oportunidad | La API entrega un token |
-| 14 | `login_failed` | Oportunidad | La API rechaza las credenciales |
+| 13 | `login_succeeded` | Oportunidad | Alguien entra en el backoffice |
+| 14 | `login_failed` | Oportunidad | Un intento de entrar no abre la sesión |
 | 15 | `session_expired` | Oportunidad | La sesión termina sin que la persona la cierre |
 | 16 | `access_denied` | Oportunidad | Alguien con sesión pide algo que su rol no permite (403) |
 | 17 | `password_reset_requested` | Oportunidad | Se pide un enlace para restablecer la contraseña |
 
 13. Capturamos `login_succeeded` porque necesitamos saber cuántas personas entran cada día y qué parte de los intentos falla, lo que nos permite tomar la decisión de priorizar la formación en la herramienta donde no se está adoptando.
-14. Capturamos `login_failed` porque necesitamos saber si los fallos son despistes repartidos o una ráfaga contra una cuenta, lo que nos permite tomar la decisión de limitar los intentos de login por cuenta, que hoy no tienen límite.
+14. Capturamos `login_failed` porque necesitamos saber si no se entra por las credenciales o porque la plataforma no responde, y si los fallos se disparan, lo que nos permite tomar la decisión de limitar los intentos de login, que hoy no tienen límite, o de atender la caída.
 15. Capturamos `session_expired` porque necesitamos saber cuántas veces los 30 minutos de sesión cortan a alguien a mitad de una tarea, lo que nos permite tomar la decisión de alargar la sesión o renovarla en segundo plano.
 16. Capturamos `access_denied` porque necesitamos saber si alguien intenta acceder a cuentas ajenas o si a un rol le falta un permiso legítimo, lo que nos permite tomar la decisión de investigar la cuenta o corregir el rol.
 17. Capturamos `password_reset_requested` porque necesitamos saber cuántas peticiones no terminan en un correo enviado y por qué, lo que nos permite tomar la decisión de revisar el servicio de correo o el límite de peticiones.
 
-### 3.3 Rendimiento — 3 eventos
+### 3.3 Rendimiento — 4 eventos
 
 | # | Evento | Tipo | Cuándo ocurre |
 | --- | --- | --- | --- |
 | 18 | `api_latency_recorded` | Oportunidad | La API termina de responder una petición |
 | 19 | `page_load_recorded` | Oportunidad | Una pantalla del backoffice carga desde cero |
 | 20 | `cache_lookup_recorded` | Oportunidad | Se consulta una de las dos cachés de la API |
+| 28 | `web_vital_recorded` | Oportunidad | El navegador da la medida de estabilidad (CLS) o de respuesta (INP) de una visita |
 
 18. Capturamos `api_latency_recorded` porque necesitamos saber qué rutas superan un tiempo aceptable con uso real, lo que nos permite tomar la decisión de qué consulta optimizar primero.
 19. Capturamos `page_load_recorded` porque necesitamos saber qué pantallas tardan más en los equipos reales del personal, lo que nos permite tomar la decisión de qué pantalla aligerar primero.
 20. Capturamos `cache_lookup_recorded` porque necesitamos saber qué proporción de lecturas evita la base de datos, lo que nos permite tomar la decisión de ajustar o retirar los tiempos de caché actuales (60 s en el resumen de incidencias y 30 s en los productos).
+
+28. Capturamos `web_vital_recorded` porque necesitamos saber en qué pantallas el contenido salta o tarda en responder a un clic, lo que nos permite tomar la decisión de qué pantalla corregir primero aunque cargue rápido.
+
+El 28 se añadió al construir la captura. Lleva el último número para no cambiar los demás.
 
 ### 3.4 Errores — 3 eventos
 
@@ -200,8 +205,8 @@ Todos los eventos llevan estos ocho campos, siempre presentes. Lo que cambia de 
 | `eventId` | UUID v4 | Quien emite, al crear el evento. Un reenvío conserva el mismo, y así quien recibe descarta los repetidos |
 | `timestamp` | ISO 8601, UTC, con milisegundos: `2027-01-11T09:00:00.000Z` | Quien emite. Es el momento en que ocurrió, no el del envío |
 | `sessionId` | UUID v4 o nulo | El backoffice, al hacer login. Ver [Sesión](#sesión) |
-| `userId` | UUID de la cuenta o nulo | Quien emite, a partir del token: la API en los suyos y el backoffice en los suyos. En `login_succeeded`, que aún no trae token, es la cuenta que acaba de entrar. Ver [qué se puede creer de cada uno](#cómo-llegan-los-eventos-del-navegador) |
-| `event_type` | `entidad_acción`, en inglés | Uno de los 27 nombres del catálogo |
+| `userId` | UUID de la cuenta o nulo | Quien emite, a partir del token: la API en los suyos y el backoffice en los suyos. En `login_succeeded` es la cuenta que acaba de entrar. Ver [qué se puede creer de cada uno](#cómo-llegan-los-eventos-del-navegador) |
+| `event_type` | `entidad_acción`, en inglés | Uno de los 28 nombres del catálogo |
 | `schemaVersion` | `MAYOR.MENOR.PARCHE` | Versión del esquema de ese evento. Todos empiezan en `1.0.0` |
 | `requestId` | UUID v4 o nulo | Ver [Correlación](#correlación) |
 | `properties` | Objeto | Solo las propiedades de la lista de ese evento |
@@ -247,6 +252,14 @@ El backoffice no escribe en el almacén de telemetría: envía sus eventos a `PO
 > | Envío | Cada 30 s, y `fetch` con `keepalive` al cerrar | Cada 10 s, y `sendBeacon` al ocultar la página |
 > | `userId` de los eventos del navegador | Lo pone la API | Lo pone el backoffice |
 > | `sessionId` | Existe antes del login y se guarda en `localStorage` | Se crea al hacer login y se guarda en `sessionStorage` |
+>
+> Su parte adicional trajo otros tres cambios:
+>
+> | Punto | El plan decía | Ahora |
+> | --- | --- | --- |
+> | Eventos de login | Los emite la API, con el rol y con `account_hash` | Los emite el backoffice, sin ninguno de los dos. El rol es un dato de perfil y se cruza por `userId`; la clave de `account_hash` no puede estar en un navegador |
+> | Motivos de `login_failed` | La causa real, que solo conoce la API | Lo que ve el navegador. El enunciado cita también `session_expired`: aquí es [un evento propio](#15-session_expired), porque una sesión que caduca no es un intento de entrar y falsearía la tasa de fallos |
+> | Web Vitals | Solo LCP y TTFB, en `page_load_recorded` | Se añade FCP a ese evento, y CLS e INP en el nuevo `web_vital_recorded` |
 
 ### Sesión
 
@@ -301,7 +314,8 @@ Para comprobar un evento sirve cualquier validador de draft-07 con la comprobaci
 | `stock_threshold_triggered` | Se emite si `stock antes ≥ min_stock` y `stock después < min_stock`. Una segunda salida con el stock ya bajo no lo repite |
 | `kit_cost_variance_detected` | Media simple de `unit_cost` de **todas** las entradas anteriores del mismo producto y proveedor, sin contar la actual. El proveedor se compara sin mayúsculas ni espacios sobrantes. `variance_pct = (unit_cost − media) / media × 100`. Se emite si su valor absoluto **supera** `threshold_pct`; un 10 % exacto no. Sin entradas anteriores no se emite |
 | `direct_stock_edit_rejected` | Se emite en los dos casos de la [sección 2](#cómo-se-detecta-un-intento-de-editar-el-stock), y solo si el cuerpo trae `current_stock`. Con el identificador del producto se consultan oficina, categoría y programa; si no existe, van nulos. Sustituye a `order_validation_failed`, no se suma |
-| `account_hash` | HMAC-SHA256 del email, en minúsculas y sin espacios, con una clave propia guardada como variable de entorno. Un SHA-256 sin clave no sirve: quien tenga una lista de emails puede calcularlo y comparar |
+| `login_failed` | `invalid_credentials`: la API responde 401. `network_error`: no hay respuesta. `server_error`: cualquier otra respuesta que no abre la sesión. No distingue cuenta inexistente de contraseña equivocada, porque la API tampoco se lo dice a la persona |
+| `web_vital_recorded` | El navegador puede corregir una medida ya enviada, por ejemplo al volver a la pestaña. Dos eventos con el mismo `metric_id` son la misma medida: vale el último. `route` es la pantalla donde ocurrió, no la que se ve al enviarla; un CLS suma varios saltos, y cuenta la del mayor |
 | `session_expired` | Lo emite solo la pestaña que borra el token. Las demás ven que ya no está y callan |
 
 Códigos de `order_validation_failed.errors`, que son los mismos para el formulario y para la API:
@@ -319,7 +333,7 @@ Códigos de `order_validation_failed.errors`, que son los mismos para el formula
 | Dato | Tratamiento |
 | --- | --- |
 | Identidad de quien usa la plataforma | `userId`, el UUID de la cuenta. **Sigue siendo un dato personal** (seudónimo): se puede enlazar con la persona desde la base de cuentas |
-| Email en un login fallido | Se sustituye por `account_hash` |
+| Email y contraseña en un login fallido | No salen, ni cifrados. Solo constan el motivo y la pantalla |
 | `assigned_to`, `supplier`, títulos, descripciones, notas, nombre de archivo | No salen |
 | Texto de un buscador | No sale. Solo consta que se buscó |
 | Mensaje y traza de un error | No salen. Se agrupa por `fingerprint`, y el detalle del servidor sigue en el log |
@@ -552,26 +566,26 @@ Una incidencia ha pasado de un estado a otro. **Lo emite:** la API. **`userId`:*
 
 #### 13. `login_succeeded`
 
-La API ha entregado un token. **Lo emite:** la API. **`userId`:** siempre.
+Alguien ha entrado: la API ha aceptado las credenciales y la sesión está abierta. **Lo emite:** el backoffice. **`userId`:** siempre.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
-| `role` | `admin`, `manager`, `user` | Sí | Rol de la cuenta |
+| `route` | pantalla | Sí | `/login`, o `/register` si es la entrada automática tras crear la cuenta |
 
-**Datos personales o sensibles:** El email no se envía: basta `userId`.
+**Datos personales o sensibles:** Ni el email ni el rol se envían: basta `userId`.
 
 **Entrega:** batch.
 
 #### 14. `login_failed`
 
-La API ha rechazado las credenciales. **Lo emite:** la API. **`userId`:** siempre nulo.
+Un intento de entrar no ha abierto la sesión. **Lo emite:** el backoffice. **`userId`:** siempre nulo.
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 | --- | --- | --- | --- |
-| `reason` | `unknown_account`, `wrong_password`, `inactive_account` | Sí | Causa real. La respuesta a la persona sigue sin decirla |
-| `account_hash` | texto | Sí | HMAC-SHA256 del email normalizado, en hexadecimal |
+| `reason` | `invalid_credentials`, `network_error`, `server_error` | Sí | Por qué no se ha podido entrar |
+| `route` | pantalla | Sí | `/login` o `/register` |
 
-**Datos personales o sensibles:** Sí: el email. Se sustituye por `account_hash`. La contraseña no se lee.
+**Datos personales o sensibles:** Sí en el origen: el email y la contraseña. No se envía ninguno, ni transformado.
 
 **Entrega:** stream.
 
@@ -642,8 +656,24 @@ Una pantalla ha cargado desde cero. Los cambios de pantalla dentro de la aplicac
 | `route` | pantalla | Sí | Plantilla de la pantalla |
 | `lcp_ms` | número ≥ 0 | Sí | Largest Contentful Paint: cuándo aparece el contenido principal |
 | `ttfb_ms` | número ≥ 0 | No | Time to First Byte, si el navegador lo da. Separa servidor de navegador |
+| `fcp_ms` | número ≥ 0 | No | First Contentful Paint, si el navegador lo da: cuándo deja de estar en blanco |
 
 **Datos personales o sensibles:** No se envían ni el navegador ni la IP.
+
+**Entrega:** batch.
+
+#### 28. `web_vital_recorded`
+
+El navegador ha dado la medida de estabilidad o de respuesta de una visita. Llega al ocultar la página, cuando ya se ha usado. **Lo emite:** el backoffice. **`userId`:** si hay sesión.
+
+| Propiedad | Tipo | Obligatoria | Descripción |
+| --- | --- | --- | --- |
+| `route` | pantalla | Sí | Pantalla en la que ocurrió |
+| `metric` | `cls`, `inp` | Sí | Cumulative Layout Shift: cuánto salta el contenido. Interaction to Next Paint: cuánto tarda en responder a un clic o una tecla |
+| `value` | número ≥ 0 | Sí | `cls`, sin unidad; `inp`, en milisegundos |
+| `metric_id` | texto | Sí | Identificador al azar de la medida. Une una medida con su corrección |
+
+**Datos personales o sensibles:** No. El elemento que se movió o se pulsó no se envía.
 
 **Entrega:** batch.
 
@@ -776,9 +806,9 @@ Se ha aplicado un filtro en un listado. **Lo emite:** el backoffice. **`userId`:
 | Modo | Qué significa aquí | Eventos |
 | --- | --- | --- |
 | **Stream** | Se envía solo y al momento. Debe poder consultarse en menos de un minuto | 8 |
-| **Batch** | Se acumula y se envía en grupo. El backoffice, cada 10 s o 20 eventos; la API, cada 5 minutos o 200 eventos | 19 |
+| **Batch** | Se acumula y se envía en grupo. El backoffice, cada 10 s o 20 eventos; la API, cada 5 minutos o 200 eventos | 20 |
 
-El backoffice espera menos porque una pestaña se puede cerrar en cualquier momento; el proceso de la API no. Con 10 s de espera, sus dos eventos en stream (`frontend_error_captured` y `api_request_failed`) salen en el mismo lote que los demás y siguen llegando en menos de un minuto.
+El backoffice espera menos porque una pestaña se puede cerrar en cualquier momento; el proceso de la API no. Con 10 s de espera, sus eventos en stream (los dos de inventario, `login_failed`, `frontend_error_captured` y `api_request_failed`) salen en el mismo lote que los demás y siguen llegando en menos de un minuto.
 
 ### En stream
 
@@ -786,7 +816,7 @@ El backoffice espera menos porque una pestaña se puede cerrar en cualquier mome
 | --- | --- | --- | --- |
 | `stock_threshold_triggered` | Reponer tarda, y mientras tanto siguen saliendo unidades. Si el aviso llega tarde, el siguiente alumno se queda sin material | Elena; Patricia si es material de incorporación | Siempre |
 | `kit_cost_variance_detected` | Reclamar un precio es más fácil antes de pagar la factura y de hacer el siguiente pedido | Elena y Laura | Siempre |
-| `login_failed` | Una ráfaga contra una cuenta es un posible ataque en marcha, y hoy el login no limita los intentos | Sergio | 10 fallos de la misma cuenta en 5 minutos |
+| `login_failed` | Una subida repentina es un posible ataque, o una caída que deja a la plantilla fuera | Sergio | 10 en 5 minutos con el mismo `reason` |
 | `access_denied` | Si una cuenta está comprometida, cada minuto cuenta para bloquearla | Sergio | 5 de la misma cuenta en 10 minutos |
 | `password_reset_requested` | Si el correo no sale, hay personas que no pueden entrar a trabajar en ese momento | Sergio | 2 `delivery_failed` en 15 minutos |
 | `frontend_error_captured` | Tras un despliegue, decide si se revierte. Cada minuto de espera es una pantalla rota para todos | Sergio | El mismo `fingerprint` en 3 sesiones distintas |
@@ -813,6 +843,7 @@ Los umbrales de aviso son valores iniciales sin datos detrás. Se revisan con el
 | `session_expired` | Alargar la sesión se decide con la proporción de cortes, no con uno |
 | `api_latency_recorded` | Elegir qué consulta optimizar pide percentiles de varios días |
 | `page_load_recorded` | Igual que la latencia: sirve la distribución, no una carga suelta |
+| `web_vital_recorded` | Igual que la carga: una visita lenta no decide nada |
 | `cache_lookup_recorded` | Una proporción de aciertos solo tiene sentido acumulada |
 | `page_viewed` | Reordenar el menú es una decisión de meses |
 | `form_started` | Es el divisor de una tasa: solo sirve acumulado |
@@ -839,7 +870,7 @@ Con la API como emisora, estos siete se escriben en una cola en disco antes de r
 | Evento | Límite |
 | --- | --- |
 | `direct_stock_edit_rejected` | 60 por minuto en total, contando todas las peticiones |
-| `login_failed` | 20 por minuto y `account_hash`, y 200 por minuto en total |
+| `login_failed` | Ninguno propio: hay uno por intento de una persona. Vale el de la [ruta que recibe eventos](#reglas-del-envío) |
 | `access_denied` | 20 por minuto y `userId` |
 | `frontend_error_captured` | 1 por `fingerprint` y minuto en cada pestaña, y 20 por carga de página |
 | `api_error_recorded` | 10 por minuto para la misma ruta y `exception_type` |
@@ -883,7 +914,7 @@ No completan la frase de admisión, u otro evento ya responde.
 | Dato | Qué se pierde | Por qué compensa |
 | --- | --- | --- |
 | Quién recibe el material (`assigned_to`) | Contar entregas por persona desde la telemetría | Es un nombre real. La orden lo guarda, y se llega con `order_id` y permiso para verla |
-| Email en claro de un login fallido | Saber de un vistazo a qué cuenta atacan | A veces la gente escribe la contraseña en ese campo. Con `account_hash` se ve la ráfaga igual |
+| Email en claro de un login fallido | Saber de un vistazo a qué cuenta atacan | A veces la gente escribe la contraseña en ese campo. `login_failed` solo cuenta intentos y motivos |
 | Texto escrito en los buscadores | Saber qué se busca y no se encuentra | Son nombres de personas. `list_filtered` guarda que se buscó, sin el texto |
 | IP y navegador | Distinguir un ataque desde un solo origen de uno repartido, y los fallos de un navegador concreto | Identifican a la persona y su equipo. Si hace falta para frenar un ataque, su sitio es el log de acceso del servidor web, no la telemetría |
 | Mensaje y traza de los errores | Leer el error desde el panel | Pueden arrastrar datos de la pantalla. `requestId` lleva al log |
@@ -905,7 +936,8 @@ No completan la frase de admisión, u otro evento ya responde.
 | **Se usa para vigilar a la plantilla.** `userId` y `page_viewed` juntos dibujan la jornada de una persona | Los paneles muestran grupos, nunca personas. El detalle por `userId` queda para investigar un incidente, con acceso restringido. Hay que informar a la plantilla antes de activarla |
 | **Un cero se lee como «todo bien»** | `direct_stock_edit_rejected` solo ve llamadas a la API. Un cambio hecho directamente en Supabase es invisible, y el panel debe decirlo |
 | **Una media de costo con pocos datos.** Con una sola entrada previa, un 10 % puede ser ruido | `baseline_orders` viaja en el evento, para dar menos peso a esos avisos |
-| **Demasiados avisos acaban ignorados** | Solo 8 de 27 eventos avisan, y se revisan al mes |
+| **`login_failed` no ve un ataque directo a la API.** Quien ataca no usa el formulario | Para eso tiene que emitirlo también la API, con la cuenta sustituida por un HMAC. Queda pendiente, junto con limitar los intentos |
+| **Demasiados avisos acaban ignorados** | Solo 8 de 28 eventos avisan, y se revisan al mes |
 | **Eventos falsos.** La ruta acepta envíos sin sesión | Límite de frecuencia y esquema cerrado. La ruta **solo admite los eventos que emite el backoffice**: nadie puede inventarse una orden desde fuera |
 | **Un evento de negocio sin sus datos previos (R1 a R4)** | No se instrumenta a medias: primero el modelo de inventario |
 | **Costos y tarifas son confidenciales** | Mismo acceso restringido que el inventario. No se copian a paneles abiertos |

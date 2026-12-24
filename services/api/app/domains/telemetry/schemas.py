@@ -25,7 +25,7 @@ MAX_EVENTS_PER_BATCH = 50
 
 
 class EventType(StrEnum):
-    """Los 27 eventos del plan. Una prueba comprueba que coinciden con el JSON Schema."""
+    """Los 28 eventos del plan. Una prueba comprueba que coinciden con el JSON Schema."""
 
     # Negocio e inventario. Los cinco primeros son los obligatorios del BRIEFING.
     INBOUND_ORDER_CREATED = "inbound_order_created"
@@ -50,6 +50,7 @@ class EventType(StrEnum):
     API_LATENCY_RECORDED = "api_latency_recorded"
     PAGE_LOAD_RECORDED = "page_load_recorded"
     CACHE_LOOKUP_RECORDED = "cache_lookup_recorded"
+    WEB_VITAL_RECORDED = "web_vital_recorded"
     # Errores
     FRONTEND_ERROR_CAPTURED = "frontend_error_captured"
     API_ERROR_RECORDED = "api_error_recorded"

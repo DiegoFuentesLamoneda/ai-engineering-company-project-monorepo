@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché y plan de telemetría terminados, pendientes de aprobación en las PRs #16, #17, #18, #19 y #20)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan de telemetría y captura de telemetría terminados, pendientes de aprobación en las PRs #16 a #20 y la de la captura)._
 
 ## Entregado
 
@@ -23,6 +23,7 @@ _Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
 | Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
 | 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
+| 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | PR en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -264,7 +265,7 @@ Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proye
 - [x] **Entrega y riesgos:** 8 eventos en stream y 19 en batch, 7 que no se pueden perder, límites de frecuencia, exclusiones y plazos de conservación aprobados por Diego.
 - [x] **Cierre:** PR hacia `main`: [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20), abierta el 24/12/2026. Incluye las #16 a #19 mientras sigan abiertas.
 
-## Captura de telemetría — en curso
+## Captura de telemetría — terminada, en revisión
 
 Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto «Telemetría de tu compañía – Captura en el frontend».
 
@@ -272,11 +273,14 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Servicio:** [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts), con `track()` como única entrada. Lotes de 10 s o 20 eventos, `sendBeacon` y tres reintentos, comprobado en Chrome.
 - [x] **Instrumentación:** 15 eventos, con los 5 obligatorios y el piso técnico; dónde se captura cada uno, en el [README del backoffice](../uis/backoffice/README.md#telemetría-qué-se-captura-y-dónde). Recorrido en Chrome: 109 eventos en 24 lotes, todos con 200, válidos contra el esquema y sin datos personales. 466 pruebas en la API.
 - [ ] **Base de datos de Supabase:** ejecutar [`001`](../services/api/sql/001_telemetry_inventory_columns.sql) antes de arrancar esta versión, y después [`002`](../services/api/sql/002_telemetry_inventory_values.sql). Probados solo en un Postgres local.
-- [ ] **Cierre:** Web Vitals, eventos de login, captura de Network y PR `feat: telemetry event capture`.
+- [x] **Adicional:** `web_vital_recorded` (CLS e INP con su pantalla), `login_succeeded` y `login_failed` con su motivo. En total, 18 eventos instrumentados; el plan pasa de 27 a 28. Recorrido en Chrome: 25 eventos en 8 lotes, todos con 200, válidos y sin datos personales.
+- [x] **Captura de Network:** [cabeceras](../docs/screenshots/backoffice-telemetry-network-200.png), [lote](../docs/screenshots/backoffice-telemetry-network-payload.png) y [respuesta](../docs/screenshots/backoffice-telemetry-network-response.png).
+- [x] **Contenedores:** las dos imágenes construidas y probadas con una base de datos desechable: el lote llega a la API a través del proxy del backoffice.
+- [x] **Cierre:** PR hacia `main`. Incluye las #16 a #20 mientras sigan abiertas.
 
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: cerrar la captura de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: guardar y consultar los eventos de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -287,8 +291,8 @@ Contenedorización (infra-40) en revisión. Después: cerrar la captura de telem
 | Asunto | Estado |
 | --- | --- |
 | **Datos que faltan en el inventario para la telemetría** | Hechos en el código (`product_category`, `programme_id`, `min_stock` y `unit_cost`). Falta ejecutar los scripts de [`services/api/sql/`](../services/api/sql/) en Supabase. Los colores del stock siguen con la constante de la interfaz, no con `min_stock` |
-| **Infraestructura que pide el plan de telemetría** | La ruta que recibe los eventos existe como stub, sin guardar ni limitar la frecuencia. Sin implementar: cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
-| **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena |
+| **Infraestructura que pide el plan de telemetría** | La ruta que recibe los eventos existe como stub, sin guardar ni limitar la frecuencia. Sin implementar: cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`, que solo hará falta si la API emite también `login_failed`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
+| **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena, y solo ve los intentos hechos desde el formulario: un ataque directo a la API no deja evento |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |
 | **Migraciones con Alembic** | Aplazado. Desde el inventario hay Postgres, pero `create_all` solo crea las tablas que faltan: no añade una columna a una tabla existente. Hoy basta con borrar las tablas y volver a sembrar. Alembic entra cuando haya datos que no se puedan perder |

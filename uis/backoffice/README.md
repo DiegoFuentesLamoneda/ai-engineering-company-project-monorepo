@@ -396,7 +396,7 @@ sesión o contarse a sí mismo. Los nombres y propiedades válidos están en
 
 ### Telemetría: qué se captura y dónde
 
-Quince eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados con ● son los obligatorios del BRIEFING.
+Dieciocho eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados con ● son los obligatorios del BRIEFING.
 
 | Evento | Cuándo | Quién lo captura |
 | --- | --- | --- |
@@ -404,7 +404,9 @@ Quince eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados 
 | ● `outbound_order_created` · ● `stock_threshold_triggered` | La API confirma una salida | [`useAssetExitForm`](./hooks/useAssetExitForm.ts) |
 | ● `direct_stock_edit_rejected` | La API rechaza escribir `current_stock` | [`lib/inventory.ts`](./lib/inventory.ts) |
 | `order_validation_failed` · `order_rejected` | Una orden no pasa el formulario o la rechaza la API | Los dos formularios de órdenes |
-| `page_viewed` · `page_load_recorded` | Se abre una pantalla · carga desde cero (LCP y TTFB) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `page_viewed` · `page_load_recorded` | Se abre una pantalla · carga desde cero (LCP, FCP y TTFB) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `web_vital_recorded` | Al ocultar la página: si el contenido salta (CLS) y cuánto tarda en responder a un clic (INP) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `login_succeeded` · `login_failed` | Alguien entra · el intento falla, con su motivo. También la entrada automática tras el registro | `login()` en [`lib/api.ts`](./lib/api.ts) |
 | `frontend_error_captured` | `window.onerror`, promesa sin capturar o error al pintar | [`instrumentation-client.ts`](./instrumentation-client.ts), [`error.tsx`](./app/error.tsx) y [`global-error.tsx`](./app/global-error.tsx) |
 | `api_request_failed` | Una API no da una respuesta utilizable. Un 4xx o un 5xx no cuenta: es de la API | [`lib/api.ts`](./lib/api.ts) |
 | `session_expired` | La sesión acaba sin que nadie la cierre | [`lib/session-end.ts`](./lib/session-end.ts) |
@@ -413,6 +415,8 @@ Quince eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados 
 
 - **El inventario se traduce en un solo archivo**, [`lib/telemetry-inventory.ts`](./lib/telemetry-inventory.ts): el proveedor y el empleado no salen nunca.
 - **Un material sin categoría no emite, y sin programa no emite órdenes creadas**: el plan exige esos datos. Hoy solo le pasa al papel, que no es material de formación ni de incorporación.
+- **De un login fallido salen el motivo y la pantalla**, nunca el email ni la contraseña. Que caduque la sesión no es un intento de entrar: tiene su propio evento, `session_expired`.
+- **CLS e INP miden toda la visita**, que puede pasar por varias pantallas: `route` es aquella en la que ocurrió el salto o el clic lento. El navegador puede corregir una medida ya enviada; con el mismo `metric_id` vale la última.
 - **De un error viaja una huella, no el mensaje**, que podría llevar el nombre de un candidato.
 - **`direct_stock_edit_rejected` casi nunca saltará**: ninguna pantalla deja editar el stock.
 

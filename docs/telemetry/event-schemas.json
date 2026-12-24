@@ -70,6 +70,7 @@
         "api_latency_recorded",
         "page_load_recorded",
         "cache_lookup_recorded",
+        "web_vital_recorded",
         "frontend_error_captured",
         "api_error_recorded",
         "api_request_failed",
@@ -520,6 +521,25 @@
         "properties": {
           "properties": {
             "$ref": "#/definitions/cache_lookup_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "web_vital_recorded"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "properties": {
+            "$ref": "#/definitions/web_vital_recorded"
           }
         }
       }
@@ -1773,20 +1793,19 @@
     },
     "login_succeeded": {
       "title": "login_succeeded",
-      "description": "La API ha entregado un token.",
+      "description": "Alguien ha entrado: la API ha aceptado las credenciales y la sesión está abierta.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "role"
+        "route"
       ],
       "properties": {
-        "role": {
-          "description": "Rol de la cuenta",
+        "route": {
+          "description": "/login, o /register si es la entrada automática tras crear la cuenta",
           "type": "string",
           "enum": [
-            "admin",
-            "manager",
-            "user"
+            "/login",
+            "/register"
           ]
         }
       },
@@ -1795,9 +1814,9 @@
       "x-hypothesis": "cuántas personas entran cada día y qué parte de los intentos falla",
       "x-decision": "priorizar la formación en la herramienta donde no se está adoptando",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
-      "x-pii": "El email no se envía: basta userId.",
+      "x-pii": "Ni el email ni el rol se envían: basta userId.",
       "x-delivery": {
         "mode": "batch",
         "reason": "La adopción se mira por semanas",
@@ -1806,43 +1825,44 @@
     },
     "login_failed": {
       "title": "login_failed",
-      "description": "La API ha rechazado las credenciales.",
+      "description": "Un intento de entrar no ha abierto la sesión.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "reason",
-        "account_hash"
+        "route"
       ],
       "properties": {
         "reason": {
-          "description": "Causa real. La respuesta a la persona sigue sin decirla",
+          "description": "Por qué no se ha podido entrar",
           "type": "string",
           "enum": [
-            "unknown_account",
-            "wrong_password",
-            "inactive_account"
+            "invalid_credentials",
+            "network_error",
+            "server_error"
           ]
         },
-        "account_hash": {
-          "description": "HMAC-SHA256 del email normalizado, en hexadecimal",
+        "route": {
+          "description": "/login o /register",
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$",
-          "maxLength": 64
+          "enum": [
+            "/login",
+            "/register"
+          ]
         }
       },
       "x-category": "authentication",
       "x-classification": "identified",
-      "x-hypothesis": "si los fallos son despistes repartidos o una ráfaga contra una cuenta",
-      "x-decision": "limitar los intentos de login por cuenta, que hoy no tienen límite",
+      "x-hypothesis": "si no se entra por las credenciales o porque la plataforma no responde, y si los fallos se disparan",
+      "x-decision": "limitar los intentos de login, que hoy no tienen límite, o atender la caída",
       "x-emitted-by": [
-        "api"
+        "backoffice"
       ],
-      "x-pii": "Sí: el email. Se sustituye por account_hash. La contraseña no se lee.",
+      "x-pii": "Sí en el origen: el email y la contraseña. No se envía ninguno, ni transformado.",
       "x-delivery": {
         "mode": "stream",
-        "reason": "Una ráfaga contra una cuenta es un posible ataque en marcha, y hoy el login no limita los intentos",
-        "durable": false,
-        "rate_limit": "20 por minuto y `account_hash`, y 200 por minuto en total"
+        "reason": "Una subida repentina es un posible ataque, o una caída que deja a la plantilla fuera",
+        "durable": false
       }
     },
     "session_expired": {
@@ -2129,6 +2149,11 @@
           "description": "Time to First Byte, si el navegador lo da. Separa servidor de navegador",
           "type": "number",
           "minimum": 0
+        },
+        "fcp_ms": {
+          "description": "First Contentful Paint, si el navegador lo da: cuándo deja de estar en blanco",
+          "type": "number",
+          "minimum": 0
         }
       },
       "x-category": "performance",
@@ -2183,6 +2208,79 @@
       "x-delivery": {
         "mode": "batch",
         "reason": "Una proporción de aciertos solo tiene sentido acumulada",
+        "durable": false
+      }
+    },
+    "web_vital_recorded": {
+      "title": "web_vital_recorded",
+      "description": "El navegador ha dado la medida de estabilidad o de respuesta de una visita.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route",
+        "metric",
+        "value",
+        "metric_id"
+      ],
+      "properties": {
+        "route": {
+          "description": "Pantalla en la que ocurrió",
+          "type": "string",
+          "enum": [
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/account/profile",
+            "/account/change-password",
+            "/candidates",
+            "/candidates/new",
+            "/candidates/[id]",
+            "/candidates/[id]/edit",
+            "/incidents",
+            "/incidents/new",
+            "/incidents/analyze",
+            "/inventory/products",
+            "/inventory/orders",
+            "/inventory/orders/inbound",
+            "/inventory/orders/outbound",
+            "/suppliers",
+            "/suppliers/new",
+            "not_found"
+          ]
+        },
+        "metric": {
+          "description": "Cumulative Layout Shift o Interaction to Next Paint",
+          "type": "string",
+          "enum": [
+            "cls",
+            "inp"
+          ]
+        },
+        "value": {
+          "description": "cls, sin unidad; inp, en milisegundos",
+          "type": "number",
+          "minimum": 0
+        },
+        "metric_id": {
+          "description": "Identificador al azar de la medida. Con el mismo, vale el último evento",
+          "type": "string",
+          "pattern": "^v[0-9]+-[0-9]+-[0-9]+$",
+          "maxLength": 40
+        }
+      },
+      "x-category": "performance",
+      "x-classification": "identified",
+      "x-hypothesis": "en qué pantallas el contenido salta o tarda en responder a un clic",
+      "x-decision": "qué pantalla corregir primero aunque cargue rápido",
+      "x-emitted-by": [
+        "backoffice"
+      ],
+      "x-pii": "No. El elemento que se movió o se pulsó no se envía.",
+      "x-delivery": {
+        "mode": "batch",
+        "reason": "Igual que la carga: una visita lenta no decide nada",
         "durable": false
       }
     },
@@ -2922,22 +3020,22 @@
       "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
       "event_type": "login_succeeded",
       "schemaVersion": "1.0.0",
-      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "requestId": null,
       "properties": {
-        "role": "user"
+        "route": "/login"
       }
     },
     {
       "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000000e",
       "timestamp": "2027-01-11T09:13:00.000Z",
-      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "sessionId": null,
       "userId": null,
       "event_type": "login_failed",
       "schemaVersion": "1.0.0",
-      "requestId": "c2d3e4f5-0617-4829-ba3c-4d5e6f708192",
+      "requestId": null,
       "properties": {
-        "reason": "wrong_password",
-        "account_hash": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        "reason": "invalid_credentials",
+        "route": "/login"
       }
     },
     {
@@ -3007,7 +3105,8 @@
       "properties": {
         "route": "/inventory/products",
         "lcp_ms": 1240,
-        "ttfb_ms": 180
+        "ttfb_ms": 180,
+        "fcp_ms": 620
       }
     },
     {
@@ -3123,6 +3222,21 @@
         "list_id": "incidents",
         "filter_name": "category",
         "filter_value": "sla_breach"
+      }
+    },
+    {
+      "eventId": "0b9d1c52-7a1e-4c3f-8d20-00000000001c",
+      "timestamp": "2027-01-11T09:27:00.000Z",
+      "sessionId": "7c1f4a90-2b6d-4e8a-9f11-5a6b7c8d9e0f",
+      "userId": "e4a1d7c3-58b2-4f6e-8a90-1b2c3d4e5f60",
+      "event_type": "web_vital_recorded",
+      "schemaVersion": "1.0.0",
+      "requestId": null,
+      "properties": {
+        "route": "/inventory/products",
+        "metric": "inp",
+        "value": 88,
+        "metric_id": "v4-1768122420000-1234567890123"
       }
     }
   ]
