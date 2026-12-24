@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización y caché terminadas, pendientes de aprobación en las PRs #16, #17, #18 y #19; plan de telemetría terminado, pendiente de PR)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché y plan de telemetría terminados, pendientes de aprobación en las PRs #16, #17, #18, #19 y #20)._
 
 ## Entregado
 
@@ -22,7 +22,7 @@ _Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | Contenedorización del monorepo (infra-40) | `docker compose up` levanta website, backoffice y API con recarga en caliente; el mismo stack en producción en el VPS, detrás de Caddy con HTTPS | [`docker-compose.yml`](../docker-compose.yml) · [`infra/`](../infra/) | `feature/monorepo-containers` | [#16](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/16) · en revisión |
 | Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
 | Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
-| 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | Pendiente de PR |
+| 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -255,13 +255,14 @@ Rama `feature/caching-optimisation`, que sale de `integration/pending-reviews`. 
 - [x] **Backoffice:** `React.lazy` en el informe del CSV (−4,6 KB) y el formulario de tarifa (−0,4 KB), y `useMemo` + `memo` en la tabla de incidencias (filtrar: 244 → 60 ms; cambiar un estado: 379 → 3 ms, con 5.000 filas).
 - [x] **Cierre:** informe completo, ficha en la biblioteca y PR hacia `main`: [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19), abierta el 24/12/2026. Incluye las #16, #17 y #18 mientras sigan abiertas.
 
-## Plan de telemetría — entregado, sin instrumentar
+## Plan de telemetría — entregado (#20), sin instrumentar
 
 Rama `feature/telemetry-plan`, que sale de `feature/caching-optimisation`. Proyecto «Diseño del plan de telemetría de tu compañía»; el contexto es [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md). **Solo documentación: no hay ningún evento capturado todavía.**
 
 - [x] **Descubrimiento:** flujo de inventario, catálogo de 27 eventos y vocabulario del BRIEFING llevado al código.
 - [x] **Esquemas:** sobre común y propiedades de cada evento, en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) y en [`event-schemas.json`](../docs/telemetry/event-schemas.json), con un ejemplo válido de cada uno.
 - [x] **Entrega y riesgos:** 8 eventos en stream y 19 en batch, 7 que no se pueden perder, límites de frecuencia, exclusiones y plazos de conservación aprobados por Diego.
+- [x] **Cierre:** PR hacia `main`: [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20), abierta el 24/12/2026. Incluye las #16 a #19 mientras sigan abiertas.
 
 ## Próximo
 
