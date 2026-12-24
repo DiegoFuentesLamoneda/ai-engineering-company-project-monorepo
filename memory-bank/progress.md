@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan de telemetría y captura de telemetría terminados, pendientes de aprobación en las PRs #16 a #20 y la de la captura)._
+_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan de telemetría y captura de telemetría terminados, pendientes de aprobación en las PRs #16 a #21)._
 
 ## Entregado
 
@@ -23,7 +23,7 @@ _Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | Auditoría de rendimiento de los frontends | Web y backoffice medidos con Lighthouse, corregidos y vueltos a medir. Backoffice en 100 en las cuatro puntuaciones; LCP móvil del panel, de 3,25 a 0,76 s | [`REPORT.md`](../REPORT.md) · [`AUDIT.md`](../AUDIT.md) · [`audit/`](../audit/) | `feature/performance-audit` | [#17](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/17) · en revisión |
 | Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
 | 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
-| 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | PR en revisión |
+| 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -276,7 +276,7 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Adicional:** `web_vital_recorded` (CLS e INP con su pantalla), `login_succeeded` y `login_failed` con su motivo. En total, 18 eventos instrumentados; el plan pasa de 27 a 28. Recorrido en Chrome: 25 eventos en 8 lotes, todos con 200, válidos y sin datos personales.
 - [x] **Captura de Network:** [cabeceras](../docs/screenshots/backoffice-telemetry-network-200.png), [lote](../docs/screenshots/backoffice-telemetry-network-payload.png) y [respuesta](../docs/screenshots/backoffice-telemetry-network-response.png).
 - [x] **Contenedores:** las dos imágenes construidas y probadas con una base de datos desechable: el lote llega a la API a través del proxy del backoffice.
-- [x] **Cierre:** PR hacia `main`. Incluye las #16 a #20 mientras sigan abiertas.
+- [x] **Cierre:** PR hacia `main`: [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21), abierta el 24/12/2026. Incluye las #16 a #20 mientras sigan abiertas.
 
 ## Próximo
 
