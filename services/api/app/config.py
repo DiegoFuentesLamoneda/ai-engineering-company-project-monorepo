@@ -112,8 +112,8 @@ class Settings(BaseModel):
     # lo mismo que el secreto: el seeder de proveedores no la usa. La API no
     # arranca sin ella: ver `require_database_url`.
     database_url: SecretStr | None = None
-    # Adónde se envían los eventos de telemetría. Declarada desde el stub y
-    # todavía sin uso: hará falta cuando la API emita sus propios eventos.
+    # Adónde se envían los eventos de telemetría. Todavía sin uso:
+    # hará falta cuando la API emita sus propios eventos.
     telemetry_endpoint: str = DEFAULT_TELEMETRY_ENDPOINT
 
     @field_validator("frontend_url", "telemetry_endpoint")

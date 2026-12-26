@@ -1,15 +1,14 @@
 """El sobre de los eventos de telemetría (*event envelope*).
 
 Es el contrato de `docs/telemetry/telemetry-plan.md` §5: los ocho campos que
-lleva todo evento, sea cual sea. `TelemetryEvent` se define completo desde ya
-porque la ruta definitiva, la que guarda, lo reutiliza sin cambios.
+lleva todo evento, sea cual sea.
 
 Los campos conservan el nombre del contrato (`eventId`, `event_type`), aunque
 mezcle dos estilos: un alias por campo obligaría a traducir al leer el log, el
 esquema y el código a la vez.
 
-Aquí no se comprueba qué lleva dentro `properties`: el allowlist de cada
-evento está en `docs/telemetry/event-schemas.json`.
+Aquí no se comprueba qué lleva dentro `properties`: de eso se encarga
+`allowlist.py`.
 """
 
 from __future__ import annotations
@@ -105,14 +104,19 @@ class TelemetryEvent(BaseModel):
 
 
 class TelemetryBatch(BaseModel):
-    """El cuerpo de `POST /telemetry/events`."""
+    """El cuerpo de `POST /telemetry/events`.
 
-    model_config = ConfigDict(extra="forbid")
+    Los eventos llegan sin validar a propósito. Con `list[TelemetryEvent]`,
+    FastAPI rechazaría el lote entero por un solo evento mal formado; así los
+    valida `service.py`, uno a uno.
+    """
 
-    events: list[TelemetryEvent] = Field(max_length=MAX_EVENTS_PER_BATCH)
+    events: list[Any]
 
 
 class TelemetryReceipt(BaseModel):
-    """La respuesta: cuántos eventos han llegado."""
+    """La respuesta: qué ha pasado con los eventos del lote."""
 
-    received: int
+    received: int = Field(description="Eventos que traía el lote")
+    stored: int = Field(description="Guardados, incluidos los que ya lo estaban de un envío anterior")
+    rejected: int = Field(description="Descartados por no cumplir el contrato")
