@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 26 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura y almacenamiento de telemetría terminados, pendientes de aprobación en las PRs #16 a #22)._
+_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23)._
 
 ## Entregado
 
@@ -25,6 +25,7 @@ _Última actualización: 26 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
 | 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21) · en revisión |
 | 6 — Almacenamiento de telemetría | La API valida evento a evento, guarda los válidos en Supabase con un solo INSERT y responde cuántos ha guardado y rechazado. El backoffice no cambia | [`domains/telemetry/`](../services/api/app/domains/telemetry/) · [`003`](../services/api/sql/003_telemetry_events.sql) | `feature/telemetry-storage` | [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22) · en revisión |
+| 6 — Reporte técnico de telemetría | `GET /telemetry/report` con cuatro métricas técnicas calculadas con Pandas, caché de 60 s y solo para administradores. Página `/telemetry` en el backoffice | [`services/telemetry/`](../services/telemetry/) · [`report.py`](../services/api/app/domains/telemetry/report.py) | `feature/telemetry-report` | [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -290,7 +291,7 @@ Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proye
 - [x] **Cierre:** PR hacia `main`: [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22), abierta el 26/12/2026. Incluye las #16 a #21 mientras sigan abiertas.
 - [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí los eventos aún no se guardan.
 
-## Reporte técnico de telemetría — en curso
+## Reporte técnico de telemetría — terminado, en revisión
 
 Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyecto «Telemetría de tu compañía – Reporte técnico».
 
@@ -298,12 +299,13 @@ Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyec
 - [x] **Ruta:** `GET /telemetry/report`, solo para administradores, con 7 días por defecto y caché de 60 s. Probada con los 80 eventos de Supabase. 500 pruebas en la API.
 - [x] **Adicional:** `auth_failure_rate`, con los eventos `login_failed` y `login_succeeded`. Probada con datos reales. 503 pruebas en la API.
 - [x] **Adicional:** página [`/telemetry`](../uis/backoffice/README.md#telemetría-telemetry) en el backoffice, con el período y una tabla por métrica, sin librerías nuevas. Comprobada en Chromium con el informe real de Supabase y respuestas simuladas de 403, vacío y error. Falta verla con un login real de administrador.
-- [ ] **Datos de más días:** hay eventos del 24/12 y del 26/12/2026 (días UTC), 142 en total. Los del 24 salen de la ventana de 7 días el 31/12: sacar antes la muestra de la PR.
-- [ ] **Cierre:** PR hacia `main`.
+- [x] **Muestra real:** 142 eventos del 24/12 y del 26/12/2026 (días UTC). La respuesta de la ruta está en la descripción de la PR.
+- [x] **Cierre:** PR hacia `main`: [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23), abierta el 27/12/2026. Incluye las #16 a #22 mientras sigan abiertas.
+- [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí no hay ni eventos guardados ni informe.
 
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: consultar los eventos de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
