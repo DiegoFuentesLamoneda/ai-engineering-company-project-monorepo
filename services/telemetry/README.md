@@ -2,7 +2,7 @@
 
 Calcula métricas **técnicas** a partir de los eventos guardados en `telemetry_events` (Supabase): cuánto se usa el sistema, qué falla y qué va lento. Lo pide el proyecto «Telemetría de tu compañía – Reporte técnico». Las métricas de negocio no van aquí: llegan con los pipelines de datos.
 
-No es un servicio que se arranque. Es un paquete que instala [`services/api/`](../api/), donde `GET /telemetry/report` sirve todas las métricas ([cómo se usa](../api/README.md#leer-el-informe)).
+No es un servicio que se arranque. Es un paquete que instala [`services/api/`](../api/), donde `GET /telemetry/report` sirve todas las métricas ([cómo se usa](../api/README.md#leer-el-informe)). El backoffice las enseña en [`/telemetry`](../../uis/backoffice/README.md#telemetría-telemetry).
 
 ## Métricas
 

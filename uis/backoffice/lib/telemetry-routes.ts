@@ -25,6 +25,7 @@ const STATIC_SCREENS = [
   "/inventory/orders/outbound",
   "/suppliers",
   "/suppliers/new",
+  "/telemetry",
 ] as const;
 
 export type Screen =
@@ -61,7 +62,7 @@ export function currentScreen(): Screen {
 /** La sección del menú a la que pertenece una pantalla. */
 export function sectionOf(screen: Screen): Section {
   if (screen === "/") return "dashboard";
-  if (screen === "not_found") return "other";
+  if (screen === "/telemetry" || screen === "not_found") return "other";
   const primera = screen.split("/")[1];
   switch (primera) {
     case "candidates":

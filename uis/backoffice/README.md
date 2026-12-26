@@ -4,7 +4,7 @@ La **aplicación interna** de Nexova: el sitio donde el equipo trabaja, frente a
 [`uis/website`](../website/), que es la cara pública de la empresa.
 
 Hoy cubre las **operaciones de selección**, el **análisis de incidencias de soporte**, el
-**directorio de proveedores** y el **inventario de equipos y materiales**, detrás de un **login**. A medida que avancen los hitos irá albergando el
+**directorio de proveedores**, el **inventario de equipos y materiales** y el **informe técnico de telemetría**, detrás de un **login**. A medida que avancen los hitos irá albergando el
 resto de capacidades internas —formación, soporte, RR. HH.— como secciones nuevas, en lugar de
 crear una aplicación por cada una.
 
@@ -40,7 +40,7 @@ Todo el backoffice pide sesión. Las cuentas son las de la API propia,
   30 minutos, la API responde `401` o se cierra en otra pestaña), `/login` lo explica.
 
 Vistas protegidas: `/`, `/candidates`, `/candidates/new`, `/candidates/[id]`,
-`/candidates/[id]/edit`, `/incidents`, `/incidents/analyze`, `/incidents/new`, `/suppliers`, `/suppliers/new`, `/account/profile` y
+`/candidates/[id]/edit`, `/incidents`, `/incidents/analyze`, `/incidents/new`, `/suppliers`, `/suppliers/new`, `/inventory/…`, `/telemetry`, `/account/profile` y
 `/account/change-password`.
 
 ### Mi perfil (`/account/profile`)
@@ -178,6 +178,20 @@ en Postgres (Supabase); para cargar los del ticket, `uv run --env-file .env seed
 
 Más capturas en [`docs/screenshots/`](../../docs/screenshots/) (`backoffice-inventory-*`).
 
+### Telemetría (`/telemetry`)
+
+El informe técnico de los últimos 7 días, de `GET /telemetry/report`: el período y una tabla por
+métrica (eventos por día, tasa de error, tiempo de carga y fallos de inicio de sesión). Qué mide
+cada una, en [`services/telemetry/README.md`](../../services/telemetry/README.md).
+
+- **Solo para administradores, y lo decide la API.** El enlace del menú lo ve todo el mundo; a
+  quien no lo es, la página le enseña el mensaje del `403`.
+- **Días y horas en UTC**, como los agrupa la API. En hora local, un evento de madrugada
+  parecería de otro día.
+- **Tablas HTML y barras CSS**, sin librería de gráficos.
+
+![Informe técnico de telemetría](../../docs/screenshots/backoffice-telemetry-report.png)
+
 ---
 
 ## Stack
@@ -261,6 +275,7 @@ app/                         Rutas (App Router)
     inventory/orders/        Historial de órdenes (solo lectura)
     inventory/orders/inbound/   Registrar una entrada de activos
     inventory/orders/outbound/  Registrar una salida de activos
+    telemetry/               Informe técnico de telemetría
     account/profile/         Mi perfil
     account/change-password/ Cambiar la contraseña con la actual
 instrumentation-client.ts    Escucha los errores no gestionados antes de que arranque React
@@ -299,6 +314,8 @@ components/
   AssetExitFields.tsx        Bloques de la salida: panel de stock, tipo, cantidad con aviso y 400, «Asignado a»
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
+  TelemetryReportView.tsx    Informe técnico: el período y las columnas de cada métrica
+  MetricTable.tsx            Una métrica del informe: título, pregunta y tabla
 hooks/                       Lógica de datos reutilizable
   useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
@@ -313,6 +330,7 @@ hooks/                       Lógica de datos reutilizable
   useFormTelemetry.ts        Sigue un formulario: empezado, fallido, completado o abandonado
   useFilterTelemetry.ts      Apunta los filtros y las búsquedas de un listado
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
+  useTelemetryReport.ts      Informe técnico de telemetría
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
   session.ts                 Token en localStorage, caducidad y cuenta leídas del JWT, sessionId de la pestaña y aviso entre pestañas
@@ -339,6 +357,7 @@ types/incident-manager.ts    Contrato del gestor de incidencias en TypeScript
 types/supplier.ts            Contrato de la API de proveedores en TypeScript
 types/inventory.ts           Contrato de la API de inventario (Asset, AssetEntry, AssetExit)
 types/telemetry.ts           Sobre de los eventos de telemetría
+types/telemetry-report.ts    Contrato del informe técnico (GET /telemetry/report)
 ```
 
 Las páginas son Server Components; `"use client"` se aplica solo en los componentes que

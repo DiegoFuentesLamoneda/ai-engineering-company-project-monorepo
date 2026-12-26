@@ -32,6 +32,7 @@ import type {
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
+import type { TelemetryReport } from "@/types/telemetry-report";
 import { clearToken, getToken, hasValidSession, saveToken, startSession } from "@/lib/session";
 import { endSession } from "@/lib/session-end";
 import { track } from "@/lib/telemetry";
@@ -481,6 +482,13 @@ export function updateIncidentStatus(id: string, status: IncidentManagerStatus):
 /** Totales de todas las incidencias, sin filtros: el panel de resumen. */
 export function getIncidentSummary(): Promise<IncidentSummary> {
   return request<IncidentSummary>("/api/incidents/summary", {}, NEXOVA_API);
+}
+
+// --- Informe técnico de telemetría (services/api) ---
+
+/** Los últimos 7 días. Solo para administradores: al resto, la API le da un 403. */
+export function getTelemetryReport(): Promise<TelemetryReport> {
+  return request<TelemetryReport>("/telemetry/report", {}, NEXOVA_API);
 }
 
 // --- Directorio de proveedores (services/api) ---

@@ -305,7 +305,7 @@ Para comprobar un evento sirve cualquier validador de draft-07 con la comprobaci
 3. **Propiedades opcionales.** Las marcadas «No» en *Obligatoria* se omiten cuando no hay valor; no se envían como nulo.
 4. **Material de oficina.** Un producto sin `product_category` no es material de formación ni de incorporación: sus órdenes no emiten los eventos 1 a 7. Hay dos excepciones, porque la API no llega a leer la categoría: un 422 y un producto inexistente. Se emiten con categoría y programa nulos.
 5. **La telemetría nunca rompe la operación.** Si emitir falla, la orden sigue adelante y el fallo se anota en el log.
-6. **Valores con nombre propio en las tablas.** «Pantalla» es una de las 20 rutas del backoffice como plantilla (`/candidates/[id]`) o `not_found`. «Ruta de API» es la plantilla de FastAPI (`/inventory/products/{id}`) o `unmatched`.
+6. **Valores con nombre propio en las tablas.** «Pantalla» es una de las 21 rutas del backoffice como plantilla (`/candidates/[id]`) o `not_found`. «Ruta de API» es la plantilla de FastAPI (`/inventory/products/{id}`) o `unmatched`.
 
 ### Cálculos que no deben interpretarse
 

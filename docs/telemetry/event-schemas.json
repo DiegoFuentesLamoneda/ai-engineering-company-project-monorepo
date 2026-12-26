@@ -1908,6 +1908,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2137,6 +2138,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2247,6 +2249,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2329,6 +2332,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2492,6 +2496,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2554,6 +2559,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         },
@@ -2595,6 +2601,7 @@
             "/inventory/orders/outbound",
             "/suppliers",
             "/suppliers/new",
+            "/telemetry",
             "not_found"
           ]
         }

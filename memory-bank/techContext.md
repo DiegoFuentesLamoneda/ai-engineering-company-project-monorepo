@@ -325,6 +325,8 @@ Decidido el 27/12/2026. Qué mide cada función, en [`services/telemetry/README.
 - **Solo métricas técnicas.** Las de negocio llegan con los pipelines de datos (6b).
 - **`api_error_recorded` y `api_latency_recorded` no se emiten**, así que el reporte no los incluye: un 0 parecería «sin errores».
 - **`GET /telemetry/report` es solo para administradores** (decisión de Diego), con `require_admin` de [`auth/dependencies.py`](../services/api/app/domains/auth/dependencies.py). Una métrica nueva se añade a `METRICS`, en [`report.py`](../services/api/app/domains/telemetry/report.py).
+- **La página `/telemetry` está en el menú de todos**, con el aviso «solo administradores»: la interfaz no mira el rol y quien bloquea es la API. Su evento `page_viewed` va en la sección `other`, para no ampliar el contrato.
+- **Un tipo de evento o una pantalla nuevos necesitan su etiqueta** en [`lib/labels.ts`](../uis/backoffice/lib/labels.ts); el tipo de evento, además, en `types/telemetry-report.ts`.
 - **La clave de su caché son las fechas pedidas, no el período resuelto:** sin fechas, «ahora» cambia en cada petición y nunca acertaría. Los eventos nuevos no la invalidan. `TTLCache` borra las claves caducadas al guardar.
 
 ### CI acotada por rutas
