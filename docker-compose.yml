@@ -80,6 +80,8 @@ services:
       - --reload-dir
       - /repo/services/api/app
       - --reload-dir
+      - /repo/services/telemetry
+      - --reload-dir
       - /repo/packages/shared/incident-analysis/incident_analysis
     ports:
       - "8000:8000"
@@ -98,6 +100,7 @@ services:
       # recoge cada cambio. Los datos de TinyDB (storage/) también llegan por
       # aquí: en desarrollo son los mismos usuarios que fuera de Docker.
       - ./services/api:/repo/services/api
+      - ./services/telemetry:/repo/services/telemetry
       - ./packages/shared/incident-analysis/incident_analysis:/repo/packages/shared/incident-analysis/incident_analysis
     healthcheck:
       # Lista cuando /docs responde. python está en la imagen; curl no.

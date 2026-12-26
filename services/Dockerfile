@@ -38,11 +38,15 @@ WORKDIR /repo/services/api
 # de services/ no filtra este segundo contexto, y sus pruebas no deben entrar.
 COPY --from=shared incident-analysis/pyproject.toml /repo/packages/shared/incident-analysis/
 COPY --from=shared incident-analysis/incident_analysis /repo/packages/shared/incident-analysis/incident_analysis
+# Del análisis de telemetría basta con su definición: requirements.txt lo
+# instala en modo editable, y su código se copia después, con el de la API.
+COPY telemetry/pyproject.toml telemetry/__init__.py /repo/services/telemetry/
 COPY api/requirements.txt ./
 RUN uv pip install --system --no-cache -r requirements.txt
 
 # Después el código. En desarrollo, el bind mount de docker-compose.yml lo
 # tapa con la carpeta del host, y --reload recoge cada cambio.
+COPY telemetry/ /repo/services/telemetry/
 COPY api/ ./
 
 EXPOSE 8000

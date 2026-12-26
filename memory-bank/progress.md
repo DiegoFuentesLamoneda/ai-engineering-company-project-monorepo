@@ -290,6 +290,17 @@ Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proye
 - [x] **Cierre:** PR hacia `main`: [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22), abierta el 26/12/2026. Incluye las #16 a #21 mientras sigan abiertas.
 - [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí los eventos aún no se guardan.
 
+## Reporte técnico de telemetría — en curso
+
+Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyecto «Telemetría de tu compañía – Reporte técnico».
+
+- [x] **Análisis:** [`services/telemetry/analysis.py`](../services/telemetry/analysis.py), con `events_per_day`, `error_rate_by_type` y `page_load_by_route`. Probado con los 80 eventos de Supabase. 487 pruebas en la API.
+- [ ] **Ruta:** `GET /telemetry/report`, solo para administradores, con caché de 60 s.
+- [ ] **Adicional:** `auth_failure_rate`.
+- [ ] **Adicional:** página `/telemetry` en el backoffice.
+- [ ] **Datos de más días:** los 80 eventos son todos del 24/12/2026. Hay que usar el backoffice en local otros días antes de sacar la muestra de la PR.
+- [ ] **Cierre:** PR hacia `main`.
+
 ## Próximo
 
 Contenedorización (infra-40) en revisión. Después: consultar los eventos de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).

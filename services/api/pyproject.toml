@@ -22,6 +22,8 @@ dependencies = [
     "python-multipart==0.0.33",
     # Lógica de análisis de tickets: la misma que usa scripts/analyze.py.
     "nexova-incident-analysis",
+    # Métricas técnicas de la telemetría, con Pandas: services/telemetry/.
+    "nexova-telemetry",
     # Base de datos documental en un fichero JSON: directorio de proveedores.
     "tinydb==4.9.0",
     # Firma y verificación de los tokens JWT de la autenticación.
@@ -50,6 +52,7 @@ seed-inventory = "app.seed_inventory:main"
 [tool.uv.sources]
 # Paquete del propio monorepo. editable: la API ve los cambios sin reinstalar.
 nexova-incident-analysis = { path = "../../packages/shared/incident-analysis", editable = true }
+nexova-telemetry = { path = "../telemetry", editable = true }
 
 [tool.setuptools.packages.find]
 include = ["app*"]

@@ -11,6 +11,7 @@
 | [`packages/talent-core/`](../packages/talent-core/) | Motor de scoring de candidatos y matching de vacantes | TypeScript 5, `node:test`, `tsx` | 2 |
 | [`uis/talent-lab/`](../uis/talent-lab/) | Banco de pruebas manual de `talent-core`: dispara sus 18 funciones desde botones | HTML + Tailwind 4 + el `dist/` de `talent-core` | 2 |
 | [`uis/backoffice/`](../uis/backoffice/) | Aplicación interna: panel de operaciones, seguimiento de candidaturas, gestor de incidencias centralizado con su análisis del CSV del helpdesk y directorio de proveedores e inventario de equipos y materiales (activos con su stock, entradas, salidas e historial), con login, registro, perfil y recuperación y cambio de contraseña | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind 4 | 3 · 4 · Analizador de incidencias · Directorio de proveedores · AUTH-02 · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
+| [`services/telemetry/`](../services/telemetry/) | Métricas técnicas a partir de `telemetry_events`. Paquete `nexova_telemetry`, que instala la API | Python 3.11+, Pandas 3, SQLAlchemy | Reporte técnico de telemetría |
 | [`packages/shared/`](../packages/shared/) | `@repo/shared-types` — viene de la plantilla, prácticamente vacío | TypeScript | — |
 | [`packages/shared/incident-analysis/`](../packages/shared/incident-analysis/) | Validación y métricas de los CSV de tickets de soporte, y el vocabulario del gestor de incidencias con su ciclo de vida. Lógica única que comparten los scripts y la API | Python 3.11+, solo stdlib, `unittest` | Analizador de incidencias · Gestor de incidencias |
 | [`scripts/analyze.py`](../scripts/analyze.py) | Analizador de tickets por consola, con exportación a `results.csv` | Python 3, usa `incident-analysis` | Analizador de incidencias |
@@ -315,6 +316,14 @@ Decidido el 24/12/2026. El detalle, en [`docs/telemetry/telemetry-plan.md`](../d
 - **Urgencia y pérdida son preguntas distintas.** Stream o batch depende de si alguien puede actuar ahora. Aparte, siete eventos pasan por una cola en disco porque no hay otra copia o porque son obligatorios.
 - **Nada de datos personales en claro:** ni nombres, ni emails, ni texto de los buscadores, ni IP. La cuenta de un login fallido viaja como HMAC, porque un hash sin clave se revierte probando emails conocidos.
 - **Conservación:** 90 días lo técnico; 24 meses negocio e inventario, con `userId` borrado a los 90 días.
+
+### Reporte técnico de telemetría: paquete aparte con Pandas
+
+Decidido el 27/12/2026. Qué mide cada función, en [`services/telemetry/README.md`](../services/telemetry/README.md).
+
+- **El análisis es un paquete que instala la API**, no un dominio suyo: el enunciado fija la ruta `services/telemetry/analysis.py`. `pandas` entra como dependencia por el enunciado.
+- **Solo métricas técnicas.** Las de negocio llegan con los pipelines de datos (6b).
+- **`api_error_recorded` y `api_latency_recorded` no se emiten**, así que el reporte no los incluye: un 0 parecería «sin errores».
 
 ### CI acotada por rutas
 

@@ -2,6 +2,8 @@
 #    uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
 -e ../../packages/shared/incident-analysis
     # via nexova-api
+-e ../telemetry
+    # via nexova-api
 annotated-doc==0.0.6
     # via fastapi
 annotated-types==0.8.0
@@ -26,8 +28,14 @@ idna==3.20
     # via anyio
 libpass==1.9.4
     # via nexova-api
+numpy==2.4.6 ; python_full_version < '3.12'
+    # via pandas
+numpy==2.5.5 ; python_full_version >= '3.12'
+    # via pandas
 opentelemetry-api==1.45.2
     # via fastapi
+pandas==3.1.2
+    # via nexova-telemetry
 psycopg2-binary==2.9.13
     # via nexova-api
 pyasn1==0.6.5
@@ -42,6 +50,8 @@ pydantic==2.14.3
     #   sqlmodel
 pydantic-core==2.50.4
     # via pydantic
+python-dateutil==4.0.0
+    # via pandas
 python-jose==3.5.0
     # via nexova-api
 python-multipart==0.0.33
@@ -51,7 +61,9 @@ rsa==4.9.1
 six==1.17.0
     # via ecdsa
 sqlalchemy==2.1.10
-    # via sqlmodel
+    # via
+    #   nexova-telemetry
+    #   sqlmodel
 sqlmodel==0.0.50
     # via nexova-api
 starlette==1.10.0
@@ -73,5 +85,9 @@ typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
+tzdata==2026.6
+    # via
+    #   pandas
+    #   python-dateutil
 uvicorn==0.54.0
     # via nexova-api
