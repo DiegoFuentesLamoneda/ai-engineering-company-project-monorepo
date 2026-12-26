@@ -277,6 +277,7 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Captura de Network:** [cabeceras](../docs/screenshots/backoffice-telemetry-network-200.png), [lote](../docs/screenshots/backoffice-telemetry-network-payload.png) y [respuesta](../docs/screenshots/backoffice-telemetry-network-response.png).
 - [x] **Contenedores:** las dos imágenes construidas y probadas con una base de datos desechable: el lote llega a la API a través del proxy del backoffice.
 - [x] **Cierre:** PR hacia `main`: [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21), abierta el 24/12/2026. Incluye las #16 a #20 mientras sigan abiertas.
+- [x] **Producción:** desplegado en el VPS el 24/12/2026, que ahora sigue la rama `feature/telemetry-capture`, con la telemetría activa. Comprobado desde fuera: la web y el login responden y el lote llega a la API a través del proxy. Imágenes anteriores guardadas allí como `nexova-uis:pre-telemetria` y `nexova-api:pre-telemetria`.
 
 ## Almacenamiento de telemetría — en curso
 
