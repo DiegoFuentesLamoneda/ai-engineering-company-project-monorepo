@@ -1,4 +1,4 @@
-"""Base de datos SQL para las pruebas: SQLite en memoria con las tablas del inventario.
+"""Base de datos SQL para las pruebas: SQLite en memoria con las tablas de la API.
 
 Las pruebas no tocan Supabase: son rápidas, no necesitan red ni contraseña y
 no ensucian la base de datos de verdad. Las reglas que se prueban (claves
@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from sqlmodel import SQLModel, StaticPool, create_engine, text
 
-# Registra las tablas del inventario en SQLModel.metadata.
-from app.domains.inventory import models  # noqa: F401
+# Registran sus tablas en SQLModel.metadata.
+from app.domains.inventory import models as inventory_models  # noqa: F401
+from app.domains.telemetry import models as telemetry_models  # noqa: F401
 
 
 def sqlite_engine():

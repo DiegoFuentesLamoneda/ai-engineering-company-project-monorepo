@@ -25,7 +25,7 @@ from .domains.incidents.router import router as incidents_router
 from .domains.incidents.service import ResultsStore
 
 # Importar los modelos los registra en `SQLModel.metadata`: sin esta línea,
-# `create_all` no sabría que existen las tablas del inventario.
+# `create_all` no sabría que existen sus tablas.
 from .domains.inventory import models as inventory_models  # noqa: F401
 from .domains.inventory.router import router as inventory_router
 from .domains.password_resets.database import PasswordResetRepository
@@ -34,6 +34,7 @@ from .domains.profiles.database import ProfileRepository
 from .domains.profiles.router import router as profiles_router
 from .domains.suppliers.database import SupplierRepository
 from .domains.suppliers.router import router as suppliers_router
+from .domains.telemetry import models as telemetry_models  # noqa: F401
 from .domains.telemetry.router import router as telemetry_router
 from .domains.users.database import UserRepository
 from .domains.users.router import router as users_router
@@ -82,7 +83,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     token, y sin la URL de Supabase el inventario no tiene dónde guardar.
 
     Dos bases de datos a la vez (ver `database.py`): los ficheros de TinyDB
-    de cada dominio y el motor SQL de Supabase para el inventario.
+    de cada dominio y el motor SQL de Supabase para el inventario
+    y la telemetría.
     """
     settings: Settings = app.state.settings
     settings.require_jwt_secret()
@@ -104,7 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.db_engine = build_engine(database_url.get_secret_value())
         stack.callback(app.state.db_engine.dispose)
         # Crea en Supabase las tablas que falten (asset, asset_entry,
-        # asset_exit). Las que ya existen no las toca: no borra datos, pero
+        # asset_exit, telemetry_events). Las que ya existen no las toca: no borra datos, pero
         # tampoco añade una columna nueva a una tabla existente.
         SQLModel.metadata.create_all(app.state.db_engine)
         # Y que la API web de Supabase no las publique (ver database.py).
