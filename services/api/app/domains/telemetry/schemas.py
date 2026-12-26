@@ -1,6 +1,6 @@
-"""El sobre de los eventos de telemetría (*event envelope*).
+"""El sobre de los eventos de telemetría (*event envelope*) y la forma del informe.
 
-Es el contrato de `docs/telemetry/telemetry-plan.md` §5: los ocho campos que
+El sobre es el contrato de `docs/telemetry/telemetry-plan.md` §5: los ocho campos que
 lleva todo evento, sea cual sea.
 
 Los campos conservan el nombre del contrato (`eventId`, `event_type`), aunque
@@ -13,11 +13,11 @@ Aquí no se comprueba qué lleva dentro `properties`: de eso se encarga
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 # Límite por petición del plan (§7). El backoffice envía de 20 en 20.
 MAX_EVENTS_PER_BATCH = 50
@@ -120,3 +120,37 @@ class TelemetryReceipt(BaseModel):
     received: int = Field(description="Eventos que traía el lote")
     stored: int = Field(description="Guardados, incluidos los que ya lo estaban de un envío anterior")
     rejected: int = Field(description="Descartados por no cumplir el contrato")
+
+
+def _parse_utc(value: str) -> datetime:
+    """Una fecha ISO 8601, en UTC. Sin zona horaria se entiende que ya es UTC.
+
+    No se deja a Pydantic porque también admite números: `2026` sería un
+    instante de 1970, y el informe saldría de otro período sin avisar.
+    """
+    try:
+        parsed = datetime.fromisoformat(value)
+        return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+    except (ValueError, OverflowError):
+        raise ValueError("la fecha tiene que ser ISO 8601, por ejemplo 2026-12-24T09:30:00Z") from None
+
+
+# Un parámetro de fecha de la URL.
+UtcDate = Annotated[datetime, BeforeValidator(_parse_utc)]
+
+
+class ReportPeriod(BaseModel):
+    """El período del informe, en UTC: el inicio está incluido y el fin, no."""
+
+    # `from` es una palabra reservada de Python: solo se llama así en el JSON.
+    from_: datetime = Field(serialization_alias="from")
+    to: datetime
+
+
+class TelemetryReport(BaseModel):
+    """La respuesta de `GET /telemetry/report`."""
+
+    period: ReportPeriod
+    metrics: dict[str, list[dict[str, Any]]] = Field(
+        description="Una lista de filas por métrica. Qué mide cada una: services/telemetry/README.md"
+    )

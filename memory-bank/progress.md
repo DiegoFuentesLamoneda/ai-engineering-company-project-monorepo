@@ -295,7 +295,7 @@ Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proye
 Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyecto «Telemetría de tu compañía – Reporte técnico».
 
 - [x] **Análisis:** [`services/telemetry/analysis.py`](../services/telemetry/analysis.py), con `events_per_day`, `error_rate_by_type` y `page_load_by_route`. Probado con los 80 eventos de Supabase. 487 pruebas en la API.
-- [ ] **Ruta:** `GET /telemetry/report`, solo para administradores, con caché de 60 s.
+- [x] **Ruta:** `GET /telemetry/report`, solo para administradores, con 7 días por defecto y caché de 60 s. Probada con los 80 eventos de Supabase. 500 pruebas en la API.
 - [ ] **Adicional:** `auth_failure_rate`.
 - [ ] **Adicional:** página `/telemetry` en el backoffice.
 - [ ] **Datos de más días:** los 80 eventos son todos del 24/12/2026. Hay que usar el backoffice en local otros días antes de sacar la muestra de la PR.

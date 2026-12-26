@@ -27,8 +27,9 @@ T = TypeVar("T")
 class TTLCache(Generic[T]):
     """Un valor por clave, válido `ttl` segundos o hasta que se invalide.
 
-    No limita cuántas claves hay: las claves tienen que salir de un conjunto
-    cerrado (una oficina), nunca de un texto libre de la petición.
+    Al guardar se borran las claves caducadas, así que una clave puede salir de
+    la petición (las fechas del informe) sin que la memoria crezca para siempre.
+    Dentro del TTL no hay tope: una ruta pública no debe usar claves libres.
     """
 
     def __init__(self, ttl: float, *, clock: Callable[[], float] = time.monotonic) -> None:
@@ -58,7 +59,9 @@ class TTLCache(Generic[T]):
             # Si alguien invalidó mientras se leía, este valor puede ser de antes
             # de la escritura: se devuelve, pero no se guarda.
             if generation == self._generation:
-                self._entries[key] = (self._clock() + self._ttl, value)
+                now = self._clock()
+                self._entries = {k: entry for k, entry in self._entries.items() if now < entry[0]}
+                self._entries[key] = (now + self._ttl, value)
         return value
 
     def invalidate(self) -> None:

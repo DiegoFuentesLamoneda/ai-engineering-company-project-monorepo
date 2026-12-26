@@ -2,7 +2,7 @@
 
 Calcula métricas **técnicas** a partir de los eventos guardados en `telemetry_events` (Supabase): cuánto se usa el sistema, qué falla y qué va lento. Lo pide el proyecto «Telemetría de tu compañía – Reporte técnico». Las métricas de negocio no van aquí: llegan con los pipelines de datos.
 
-No es un servicio que se arranque. Es un paquete que instala [`services/api/`](../api/).
+No es un servicio que se arranque. Es un paquete que instala [`services/api/`](../api/), donde `GET /telemetry/report` sirve todas las métricas ([cómo se usa](../api/README.md#leer-el-informe)).
 
 ## Métricas
 
@@ -32,7 +32,7 @@ Cada función recibe `(connection, start_date, end_date)`, con el inicio incluid
 
 ## Pruebas
 
-Están en [`test_telemetry_analysis.py`](../api/tests/test_telemetry_analysis.py), para probar contra el modelo real de la tabla. Desde `services/api/`:
+Están en [`test_telemetry_analysis.py`](../api/tests/test_telemetry_analysis.py), para probar contra el modelo real de la tabla. Las de la ruta, en [`test_telemetry_report.py`](../api/tests/test_telemetry_report.py). Desde `services/api/`:
 
 ```powershell
 uv sync

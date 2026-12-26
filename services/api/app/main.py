@@ -52,6 +52,8 @@ from .timing import TimingMiddleware
 INCIDENT_SUMMARY_TTL_SECONDS = 60
 # La mitad: el stock se mira para decidir si se compra o se entrega material.
 ASSETS_TTL_SECONDS = 30
+# Los eventos nuevos no lo invalidan: llegan todo el rato y la caché no serviría.
+TELEMETRY_REPORT_TTL_SECONDS = 60
 
 
 def configure_logging() -> None:
@@ -128,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.incident_results = ResultsStore()
     app.state.incident_summary_cache = TTLCache(INCIDENT_SUMMARY_TTL_SECONDS)
     app.state.assets_cache = TTLCache(ASSETS_TTL_SECONDS)
+    app.state.telemetry_report_cache = TTLCache(TELEMETRY_REPORT_TTL_SECONDS)
 
     # Antes que CORS: cada middleware nuevo envuelve a los anteriores, así que
     # CORS queda por fuera y también pone sus cabeceras al 500 (ver errors.py).

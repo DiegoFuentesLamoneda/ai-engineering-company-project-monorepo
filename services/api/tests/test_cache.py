@@ -45,6 +45,13 @@ class TTLCacheTests(unittest.TestCase):
         self.assertEqual(self.cache.get_or_load("b", self.load), 2)
         self.assertEqual(self.cache.get_or_load("a", self.load), 1)
 
+    def test_expired_keys_are_forgotten(self):
+        for key in range(100):
+            self.cache.get_or_load(key, self.load)
+        self.now = 30
+        self.cache.get_or_load("a", self.load)
+        self.assertEqual(list(self.cache._entries), ["a"])
+
     def test_an_empty_value_is_also_cached(self):
         self.cache.get_or_load("a", list)
         self.assertEqual(self.cache.get_or_load("a", self.load), [])
