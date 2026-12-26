@@ -38,11 +38,16 @@ export interface SupplierInput {
   notes: string | null;
 }
 
-/** Un proveedor tal y como lo devuelve la API. */
-export interface Supplier extends SupplierInput {
+/** SupplierListItem: una fila de GET /suppliers. Sin notes, que solo van en el detalle. */
+export interface SupplierListItem extends Omit<SupplierInput, "notes"> {
   id: number;
   /** ISO 8601 en UTC. Fecha del ultimo cambio de tarifa. */
   updated_at: string;
+}
+
+/** SupplierRead: el proveedor completo que devuelven el alta y los PATCH. */
+export interface Supplier extends SupplierListItem {
+  notes: string | null;
 }
 
 /** Filtros de GET /suppliers. Los dos son opcionales y se combinan. */

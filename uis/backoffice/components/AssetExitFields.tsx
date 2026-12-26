@@ -192,7 +192,7 @@ export function AssignedToField({ value, onChange, error }: AssignedToFieldProps
       {error ? (
         <FieldError id="assigned_to" texto={error} />
       ) : (
-        <p id="assigned_to-hint" className="mt-1 text-xs text-slate-500">
+        <p id="assigned_to-hint" className="mt-1 text-xs text-slate-400">
           Nombre o ID del empleado que recibe el activo.
         </p>
       )}

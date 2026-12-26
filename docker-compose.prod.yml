@@ -1,0 +1,63 @@
+# Producción en el VPS: el mismo stack que docker-compose.yml, con lo que
+# cambia entre un portátil y un servidor. Se aplica encima del de desarrollo:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Qué cambia respecto a desarrollo:
+#   - interfaces: destino prod de uis/Dockerfile (next build + next start);
+#   - api: sin --reload y con los datos de TinyDB en un volumen persistente;
+#   - sin bind mounts: el código es el de la imagen, no el de una carpeta;
+#   - ni uis ni api publican puertos: la única entrada es caddy, con HTTPS
+#     en el 80 y el 443 (infra/caddy/Caddyfile);
+#   - restart: unless-stopped, para volver solos tras un fallo o un reinicio.
+#
+# Las variables de producción viven en el .env del VPS, nunca en Git.
+
+services:
+  uis:
+    build:
+      target: prod
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Falta NEXT_PUBLIC_API_URL en .env}
+        NEXT_PUBLIC_NEXOVA_API_URL: ${NEXT_PUBLIC_NEXOVA_API_URL:?Falta NEXT_PUBLIC_NEXOVA_API_URL en .env}
+        NEXOVA_API_INTERNAL_URL: ${NEXOVA_API_INTERNAL_URL:?Falta NEXOVA_API_INTERNAL_URL en .env}
+        # Opcional a propósito: sin ella, la telemetría está apagada.
+        NEXT_PUBLIC_TELEMETRY_ENDPOINT: ${NEXT_PUBLIC_TELEMETRY_ENDPOINT:-}
+    ports: !reset []
+    volumes: !reset []
+    restart: unless-stopped
+
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: !reset []
+    volumes: !override
+      # Usuarios, perfiles, proveedores e incidencias (TinyDB): sobreviven a
+      # cada despliegue porque viven en el volumen, no en el contenedor.
+      - api-storage:/repo/services/api/storage
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      NEXOVA_WEBSITE_HOST: ${NEXOVA_WEBSITE_HOST:?Falta NEXOVA_WEBSITE_HOST en .env}
+      NEXOVA_BACKOFFICE_HOST: ${NEXOVA_BACKOFFICE_HOST:?Falta NEXOVA_BACKOFFICE_HOST en .env}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados y estado de Caddy: si se pierden, vuelve a pedirlos a
+      # Let's Encrypt, que limita cuántos se pueden pedir por semana.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - uis
+    restart: unless-stopped
+    networks:
+      - nexova
+
+volumes:
+  api-storage:
+  caddy-data:
+  caddy-config:

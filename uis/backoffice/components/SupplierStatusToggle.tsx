@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { ApiError, updateSupplierStatus } from "@/lib/api";
 import { SUPPLIER_STATUS_BADGE_STYLES, SUPPLIER_STATUS_LABELS } from "@/lib/labels";
-import type { Supplier } from "@/types/supplier";
+import type { SupplierListItem } from "@/types/supplier";
 
 interface Props {
-  supplier: Supplier;
-  onActualizado: (supplier: Supplier) => void;
+  supplier: SupplierListItem;
+  onActualizado: (supplier: SupplierListItem) => void;
 }
 
 /**

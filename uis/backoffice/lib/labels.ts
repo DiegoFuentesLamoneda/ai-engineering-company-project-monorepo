@@ -13,7 +13,9 @@ import type {
 } from "@/types/incident-manager";
 import type { Category, Country, SupplierStatus } from "@/types/supplier";
 import type { AssetCategory, ExitType, Office } from "@/types/inventory";
+import type { TelemetryEventType } from "@/types/telemetry-report";
 import type { StockLevel } from "@/lib/inventory";
+import type { Screen } from "@/lib/telemetry-routes";
 
 /**
  * Etiquetas visibles en la interfaz.
@@ -313,3 +315,64 @@ export const ORDER_KIND_BADGE_STYLES = {
   entry: "bg-emerald-800 text-emerald-50",
   exit: "bg-orange-800 text-orange-50",
 } as const;
+
+// --- Informe técnico de telemetría (docs/telemetry/telemetry-plan.md) ---
+
+export const TELEMETRY_EVENT_LABELS: Record<TelemetryEventType, string> = {
+  inbound_order_created: "Entrada de activos registrada",
+  outbound_order_created: "Salida de activos registrada",
+  stock_threshold_triggered: "Stock por debajo del mínimo",
+  direct_stock_edit_rejected: "Edición directa del stock rechazada",
+  kit_cost_variance_detected: "Desviación en el costo del kit",
+  order_validation_failed: "Orden con datos no válidos",
+  order_rejected: "Orden rechazada",
+  product_created: "Activo creado",
+  supplier_rate_updated: "Tarifa de proveedor actualizada",
+  incident_file_analyzed: "CSV de incidencias analizado",
+  incident_file_rejected: "CSV de incidencias rechazado",
+  incident_status_changed: "Cambio de estado de una incidencia",
+  login_succeeded: "Inicio de sesión correcto",
+  login_failed: "Inicio de sesión fallido",
+  session_expired: "Sesión caducada",
+  access_denied: "Acceso denegado",
+  password_reset_requested: "Restablecimiento de contraseña pedido",
+  api_latency_recorded: "Latencia de la API",
+  page_load_recorded: "Carga de pantalla medida",
+  cache_lookup_recorded: "Consulta a la caché",
+  web_vital_recorded: "Métrica web medida",
+  frontend_error_captured: "Error en el navegador",
+  api_error_recorded: "Error de la API",
+  api_request_failed: "Petición a la API fallida",
+  page_viewed: "Pantalla vista",
+  form_started: "Formulario empezado",
+  form_abandoned: "Formulario abandonado",
+  list_filtered: "Listado filtrado",
+};
+
+const SCREENS: Record<Screen, string> = {
+  "/": "Panel",
+  "/login": "Entrar",
+  "/register": "Crear cuenta",
+  "/forgot-password": "Contraseña olvidada",
+  "/reset-password": "Contraseña nueva",
+  "/account/profile": "Mi perfil",
+  "/account/change-password": "Cambiar la contraseña",
+  "/candidates": "Candidaturas",
+  "/candidates/new": "Nueva candidatura",
+  "/candidates/[id]": "Detalle de una candidatura",
+  "/candidates/[id]/edit": "Edición de una candidatura",
+  "/incidents": "Incidencias",
+  "/incidents/new": "Nueva incidencia",
+  "/incidents/analyze": "Análisis del CSV de incidencias",
+  "/inventory/products": "Activos",
+  "/inventory/orders": "Historial de órdenes",
+  "/inventory/orders/inbound": "Entrada de activos",
+  "/inventory/orders/outbound": "Salida de activos",
+  "/suppliers": "Proveedores",
+  "/suppliers/new": "Nuevo proveedor",
+  "/telemetry": "Telemetría",
+  not_found: "Página no encontrada",
+};
+
+/** La API no comprueba la ruta de cada evento: puede llegar una que no esté aquí. */
+export const SCREEN_LABELS: Partial<Record<string, string>> = SCREENS;

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexova-telemetry"
+version = "0.1.0"
+description = "Análisis de los eventos de telemetría de Nexova: métricas técnicas con Pandas"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=3.1,<4",
+    "sqlalchemy>=2.1,<3",
+]
+
+# El enunciado fija la ruta `services/telemetry/analysis.py`, sin subcarpeta.
+# Aquí se le da a esta carpeta el nombre con el que se importa:
+#   from nexova_telemetry.analysis import events_per_day
+[tool.setuptools]
+packages = ["nexova_telemetry"]
+package-dir = { nexova_telemetry = "." }
