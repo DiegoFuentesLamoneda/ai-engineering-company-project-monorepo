@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan de telemetría y captura de telemetría terminados, pendientes de aprobación en las PRs #16 a #21)._
+_Última actualización: 26 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura y almacenamiento de telemetría terminados, pendientes de aprobación en las PRs #16 a #22)._
 
 ## Entregado
 
@@ -24,6 +24,7 @@ _Última actualización: 24 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | Optimización de rendimiento: caché | API: caché en memoria con TTL e invalidación en dos lecturas. Backoffice: carga diferida de dos componentes y tabla de incidencias memoizada. Medido antes y después | [`CACHING_REPORT.md`](../CACHING_REPORT.md) · [`cache.py`](../services/api/app/cache.py) | `feature/caching-optimisation` | [#19](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/19) · en revisión |
 | 6 — Plan de telemetría | Diseño, sin código: 27 eventos (5 obligatorios y 22 identificados) con su hipótesis y su decisión, sobre común, esquema de cada uno, entrega en stream o batch y riesgos | [`docs/telemetry/`](../docs/telemetry/) | `feature/telemetry-plan` | [#20](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/20) · en revisión |
 | 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21) · en revisión |
+| 6 — Almacenamiento de telemetría | La API valida evento a evento, guarda los válidos en Supabase con un solo INSERT y responde cuántos ha guardado y rechazado. El backoffice no cambia | [`domains/telemetry/`](../services/api/app/domains/telemetry/) · [`003`](../services/api/sql/003_telemetry_events.sql) | `feature/telemetry-storage` | [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -279,14 +280,15 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Cierre:** PR hacia `main`: [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21), abierta el 24/12/2026. Incluye las #16 a #20 mientras sigan abiertas.
 - [x] **Producción:** desplegado en el VPS el 24/12/2026, que ahora sigue la rama `feature/telemetry-capture`, con la telemetría activa. Comprobado desde fuera: la web y el login responden y el lote llega a la API a través del proxy. Imágenes anteriores guardadas allí como `nexova-uis:pre-telemetria` y `nexova-api:pre-telemetria`.
 
-## Almacenamiento de telemetría — en curso
+## Almacenamiento de telemetría — terminado, en revisión
 
 Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proyecto «Telemetría de tu compañía – Almacenamiento».
 
 - [x] **Tabla:** `telemetry_events` creada en Supabase, con ocho columnas y los índices de `timestamp`, `event_type` y `tags` (GIN). [Modelo](../services/api/app/domains/telemetry/models.py) y [`003`](../services/api/sql/003_telemetry_events.sql). El enunciado llegó sin la tabla de columnas: nombra cuatro, y Diego aprobó las otras cuatro el 24/12/2026.
 - [x] **Ruta:** `POST /telemetry/events` valida evento a evento, guarda los válidos en un solo INSERT y responde `received`, `stored` y `rejected`. Probada también en un Postgres 16 local. `TelemetryEvent` y el backoffice, sin cambios.
 - [x] **Recorrido completo** en Chrome contra los contenedores: entrada, salida, salida rechazada y fallo de login, con sus filas en Supabase (80 eventos, 2 de ellos del lote mixto a mano: `received` 5, `stored` 2, `rejected` 3). 480 pruebas en la API. Para ver eventos de órdenes hay que usar un material con categoría: el de oficina queda fuera de las métricas (R1 del plan).
-- [ ] **Cierre:** documentación, PR y ficha en la biblioteca.
+- [x] **Cierre:** PR hacia `main`: [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22), abierta el 26/12/2026. Incluye las #16 a #21 mientras sigan abiertas.
+- [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí los eventos aún no se guardan.
 
 ## Próximo
 
