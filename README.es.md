@@ -28,6 +28,17 @@ Este repositorio es la **plantilla de inicio** para los proyectos transversales.
 5. **Empieza a implementar** en la carpeta correcta — no tires todo en la raíz.
 6. **Documenta** lo que añadas: cada app, servicio, agente o pipeline nuevo lleva subcarpeta + README.
 
+### Arrancar Nexova con Docker
+
+Con Docker Desktop en marcha, desde la raíz:
+
+```powershell
+Copy-Item .env.example .env     # solo la primera vez: rellena los secretos
+docker compose up
+```
+
+Sitio web en http://localhost:3000, backoffice en http://localhost:3001 y API en http://localhost:8000/docs, con recarga en caliente. Producción, la misma idea en el VPS: https://46-101-176-226.sslip.io. Todo el detalle está en [`infra/README.es.md`](./infra/README.es.md).
+
 ---
 
 ## Cómo entender este monorepo

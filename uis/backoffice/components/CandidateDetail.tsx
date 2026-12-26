@@ -191,7 +191,7 @@ export default function CandidateDetail({ id }: { id: string }) {
                 Ver perfil
               </a>
             ) : (
-              <span className="text-slate-500">No indicado</span>
+              <span className="text-slate-400">No indicado</span>
             )}
           </Dato>
 
@@ -206,7 +206,7 @@ export default function CandidateDetail({ id }: { id: string }) {
                 Descargar CV
               </a>
             ) : (
-              <span className="text-slate-500">No indicado</span>
+              <span className="text-slate-400">No indicado</span>
             )}
           </Dato>
 

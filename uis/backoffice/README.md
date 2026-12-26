@@ -160,7 +160,7 @@ Miami. El stock nunca se escribe: es el neto de entradas menos salidas, y lo cal
 | Ruta | Qué hace | Endpoint |
 | --- | --- | --- |
 | `/inventory/products` | Activos con su stock en color, la leyenda de los umbrales y, en cada fila, «+ Entrada» y «− Salida» con el activo ya elegido | `GET /inventory/products` |
-| `/inventory/orders/inbound` | Registrar una entrada de activos (entrega recibida). Confirmación y formulario limpio al guardar; el error de la API, en un aviso | `POST /inventory/orders/inbound` |
+| `/inventory/orders/inbound` | Registrar una entrada de activos (entrega recibida), con su costo unitario en la moneda de la oficina. Confirmación y formulario limpio al guardar; el error de la API, en un aviso | `POST /inventory/orders/inbound` |
 | `/inventory/orders/outbound` | Registrar una salida (asignación o consumo). Muestra el stock del activo elegido antes de escribir la cantidad, avisa si se supera y enseña el `400` junto a la cantidad | `GET /inventory/products/{id}` · `POST /inventory/orders/outbound` |
 | `/inventory/orders` | Historial de solo lectura: tipo, activo, cantidad, detalle, oficina, fecha y `user_uuid` | `GET /inventory/orders` |
 
@@ -208,7 +208,9 @@ La app queda en `http://localhost:3000`.
 | Variable | Descripción |
 | --- | --- |
 | `NEXT_PUBLIC_API_URL` | URL base de la API del tracker |
-| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario |
+| `NEXT_PUBLIC_NEXOVA_API_URL` | URL base de la API propia, [`services/api`](../../services/api/) (`http://localhost:8000` en local). Sin ella no se puede entrar: la usan el login, el perfil, incidencias, proveedores e inventario. En Docker vale `/nexova-api`, una ruta del propio backoffice |
+| `NEXOVA_API_INTERNAL_URL` | Solo en Docker, y sin `NEXT_PUBLIC_`: no llega al navegador. Activa el proxy de [`next.config.ts`](./next.config.ts), que reenvía `/nexova-api/*` a la API por nombre de servicio (`http://api:8000`). Sin ella no hay proxy. Ver [`infra/README.es.md`](../../infra/README.es.md) |
+| `NEXT_PUBLIC_TELEMETRY_ENDPOINT` | URL completa a la que se envían los eventos de telemetría (`http://localhost:8000/telemetry/events` en local, `/nexova-api/telemetry/events` en Docker). Vacía o sin declarar, la telemetría está apagada |
 
 > El enunciado del inventario propone `NEXT_PUBLIC_INVENTORY_API_URL`. No se añade: el inventario
 > vive en la misma API que todo lo demás, y una segunda variable con el mismo valor solo daría
@@ -236,6 +238,7 @@ La app queda en `http://localhost:3000`.
 ```
 app/                         Rutas (App Router)
   layout.tsx                 Layout raíz: html, fuentes y fondo, común a todas las vistas
+  icon.svg                   Icono de la pestaña, el mismo que el de la web pública
   (auth)/                    Vistas sin sesión. El grupo no aparece en la URL
     layout.tsx               Tarjeta centrada con el logotipo y GuestGuard
     login/                   Entrar
@@ -260,9 +263,13 @@ app/                         Rutas (App Router)
     inventory/orders/outbound/  Registrar una salida de activos
     account/profile/         Mi perfil
     account/change-password/ Cambiar la contraseña con la actual
+instrumentation-client.ts    Escucha los errores no gestionados antes de que arranque React
 components/
   AppNav.tsx                 Navegación entre secciones
   AuthGuard.tsx              Sin sesión, a /login?next=…; cierra la sesión cuando caduca
+  TelemetryListener.tsx      Pantallas vistas y tiempos de carga; no pinta nada
+  PendingNumber.tsx          El «–» que guarda el sitio de una cifra mientras se pide
+  InlineScript.tsx           Script que se ejecuta antes del primer pintado (lo usa AuthGuard)
   GuestGuard.tsx             Con sesión, fuera de las pantallas de acceso
   SessionMenu.tsx            Quién ha entrado y «Cerrar sesión»
   LoginNotice.tsx            Avisos de /login según ?reason=
@@ -273,15 +280,18 @@ components/
   ProfileForm.tsx            Formulario de Mi perfil
   ChangePasswordForm.tsx     Cambiar la contraseña con la actual
   FormField.tsx              Campo con etiqueta y error accesible, común a los formularios
+  LoadError.tsx              Aviso de carga fallida con «Reintentar», común a listados y formularios
   BrandLogo.tsx              Logotipo de Nexova, en línea
   PipelineSummary.tsx        Estado del proceso en vivo
   Candidate*.tsx             Interfaz del tracker
   Incident*.tsx              Análisis del CSV de incidencias (subida, resultado, descarga)
   IncidentForm.tsx           Alta de incidencia en el gestor
   IncidentManager*.tsx       Gestor de incidencias: contenedor, filtros y tabla
+  IncidentRow.tsx            Una fila de la tabla; con memo, solo se repinta la que cambia
   IncidentSummaryPanel.tsx   Totales del gestor; si fallan, un aviso y la lista sigue
   IncidentStatusControl.tsx  Estado de una incidencia y cambio al siguiente
   Supplier*.tsx              Filtros, tabla, edición por fila y alta de proveedores
+  SupplierRateForm.tsx       Formulario de tarifa; se descarga al ir a pulsar «Cambiar»
   AssetList.tsx              Tabla de activos con el stock en color y las acciones por fila
   StockBadge.tsx             Stock con su nivel (color y texto) y la leyenda de los umbrales
   AssetEntryForm.tsx         Formulario de entrada de activos
@@ -290,6 +300,7 @@ components/
   InventoryFormParts.tsx     Piezas de los dos formularios: selector de activo, avisos y confirmación
   InventoryOrderList.tsx     Historial de entradas y salidas
 hooks/                       Lógica de datos reutilizable
+  useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
   useIncidentFilters.ts      Filtros del gestor leídos de la URL y validados
   useIncidents.ts            Lista del gestor: carga, reintento y cambio de estado optimista
@@ -299,16 +310,26 @@ hooks/                       Lógica de datos reutilizable
   useAssets.ts               Activos con su stock: la tabla y los desplegables
   useAssetStock.ts           Stock del activo elegido, pedido a la API al cambiar la selección
   useAssetExitForm.ts        Formulario de salida: valores, validación, envío y respuesta a cada error
+  useFormTelemetry.ts        Sigue un formulario: empezado, fallido, completado o abandonado
+  useFilterTelemetry.ts      Apunta los filtros y las búsquedas de un listado
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
-  session.ts                 Token en localStorage, caducidad leída del JWT y aviso entre pestañas
+  session.ts                 Token en localStorage, caducidad y cuenta leídas del JWT, sessionId de la pestaña y aviso entre pestañas
+  telemetry.ts               track(): única entrada de la telemetría. Cola, lotes, reintentos y sendBeacon
+  telemetry-inventory.ts     Eventos de inventario: de la respuesta de la API a las propiedades del plan
+  telemetry-forms.ts         Formularios empezados y abandonados
+  telemetry-errors.ts        Errores no gestionados, con huella y sin mensaje
+  telemetry-routes.ts        Nombre de cada pantalla sin IDs, y su sección
+  session-end.ts             Cierra una sesión caducada o rechazada, y lo apunta antes de borrar el token
+  request-id.ts              Identificador de la petición a la que pertenece un evento
   useSession.ts              Hook: ¿hay sesión válida? (useSyncExternalStore)
   auth-routes.ts             Rutas de acceso y validación de ?next=
   account.ts                 Validación de los datos de cuenta y aviso de perfil actualizado
   company.ts                 Datos de empresa tomados de CONTEXT.md
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
+  filters.ts                 Validación de los filtros que llegan en la URL
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
   inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
 types/auth.ts                Contrato de la API de cuentas y perfiles en TypeScript
@@ -317,6 +338,7 @@ types/incident.ts            Contrato del análisis de incidencias (CSV) en Type
 types/incident-manager.ts    Contrato del gestor de incidencias en TypeScript
 types/supplier.ts            Contrato de la API de proveedores en TypeScript
 types/inventory.ts           Contrato de la API de inventario (Asset, AssetEntry, AssetExit)
+types/telemetry.ts           Sobre de los eventos de telemetría
 ```
 
 Las páginas son Server Components; `"use client"` se aplica solo en los componentes que
@@ -363,6 +385,40 @@ efecto secundario, el componente de filtros y el listado no se pasan props: cada
 **Sin librería de estado.** No hace falta: no hay estado global que compartir. La sesión vive en
 `localStorage` y se lee con `useSyncExternalStore`; el perfil guardado se avisa con un evento del
 navegador (`nexova:profile`).
+
+**La telemetría tiene una sola puerta.** Un componente llama a `track(evento, propiedades)` y nada
+más. [`lib/telemetry.ts`](./lib/telemetry.ts) añade los identificadores y la hora, junta los eventos y
+los envía cada 10 s o al llegar a 20. Al ocultar la página usa `sendBeacon`. Si el envío falla,
+reintenta a los 2, 4 y 8 s y después descarta el lote: medir nunca puede estorbar a quien trabaja.
+Es el único `fetch` fuera de `lib/api.ts`, porque ahí un fallo de la telemetría podría cerrar la
+sesión o contarse a sí mismo. Los nombres y propiedades válidos están en
+[`event-schemas.json`](../../docs/telemetry/event-schemas.json).
+
+### Telemetría: qué se captura y dónde
+
+Dieciocho eventos del [plan](../../docs/telemetry/telemetry-plan.md). Los marcados con ● son los obligatorios del BRIEFING.
+
+| Evento | Cuándo | Quién lo captura |
+| --- | --- | --- |
+| ● `inbound_order_created` · ● `kit_cost_variance_detected` | La API confirma una entrada | [`AssetEntryForm`](./components/AssetEntryForm.tsx) |
+| ● `outbound_order_created` · ● `stock_threshold_triggered` | La API confirma una salida | [`useAssetExitForm`](./hooks/useAssetExitForm.ts) |
+| ● `direct_stock_edit_rejected` | La API rechaza escribir `current_stock` | [`lib/inventory.ts`](./lib/inventory.ts) |
+| `order_validation_failed` · `order_rejected` | Una orden no pasa el formulario o la rechaza la API | Los dos formularios de órdenes |
+| `page_viewed` · `page_load_recorded` | Se abre una pantalla · carga desde cero (LCP, FCP y TTFB) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `web_vital_recorded` | Al ocultar la página: si el contenido salta (CLS) y cuánto tarda en responder a un clic (INP) | [`TelemetryListener`](./components/TelemetryListener.tsx) |
+| `login_succeeded` · `login_failed` | Alguien entra · el intento falla, con su motivo. También la entrada automática tras el registro | `login()` en [`lib/api.ts`](./lib/api.ts) |
+| `frontend_error_captured` | `window.onerror`, promesa sin capturar o error al pintar | [`instrumentation-client.ts`](./instrumentation-client.ts), [`error.tsx`](./app/error.tsx) y [`global-error.tsx`](./app/global-error.tsx) |
+| `api_request_failed` | Una API no da una respuesta utilizable. Un 4xx o un 5xx no cuenta: es de la API | [`lib/api.ts`](./lib/api.ts) |
+| `session_expired` | La sesión acaba sin que nadie la cierre | [`lib/session-end.ts`](./lib/session-end.ts) |
+| `form_started` · `form_abandoned` | Se empieza un formulario · se deja a medias | [`useFormTelemetry`](./hooks/useFormTelemetry.ts) |
+| `list_filtered` | Se filtra o se busca en un listado, sin el texto buscado | [`useFilterTelemetry`](./hooks/useFilterTelemetry.ts) |
+
+- **El inventario se traduce en un solo archivo**, [`lib/telemetry-inventory.ts`](./lib/telemetry-inventory.ts): el proveedor y el empleado no salen nunca.
+- **Un material sin categoría no emite, y sin programa no emite órdenes creadas**: el plan exige esos datos. Hoy solo le pasa al papel, que no es material de formación ni de incorporación.
+- **De un login fallido salen el motivo y la pantalla**, nunca el email ni la contraseña. Que caduque la sesión no es un intento de entrar: tiene su propio evento, `session_expired`.
+- **CLS e INP miden toda la visita**, que puede pasar por varias pantallas: `route` es aquella en la que ocurrió el salto o el clic lento. El navegador puede corregir una medida ya enviada; con el mismo `metric_id` vale la última.
+- **De un error viaja una huella, no el mensaje**, que podría llevar el nombre de un candidato.
+- **`direct_stock_edit_rejected` casi nunca saltará**: ninguna pantalla deja editar el stock.
 
 **Etiquetas de dominio separadas.** `lib/labels.ts` traduce los valores de la API a las
 etiquetas del `CONTEXT` de Nexova. Los valores crudos (`in_progress`, `offer_presented`) nunca
@@ -510,10 +566,11 @@ así que la fila sigue cumpliendo el filtro activo.
 
 **El token, en `localStorage`, y la guardia, en el navegador.** Lo pide el enunciado de AUTH-02,
 sin *middleware* de Next. El servidor no puede leer `localStorage`, así que ninguna página pide
-datos desde el servidor: `AuthGuard` no pinta la vista hasta saber que hay sesión, y la API exige
-el token en cada petición, que es el candado de verdad. El riesgo de `localStorage` es el XSS, y
-por eso aquí no se usa `dangerouslySetInnerHTML` y el token dura 30 minutos. El razonamiento
-completo está en [`techContext.md`](../../memory-bank/techContext.md).
+datos desde el servidor: `AuthGuard` oculta la vista si no hay sesión, `lib/api.ts` no deja salir
+peticiones sin ella y la API exige el token en cada una, que es el candado de verdad. El riesgo de
+`localStorage` es el XSS: por eso el token dura 30 minutos y `dangerouslySetInnerHTML` solo se usa
+en `InlineScript`, con un texto fijo del código, nunca con datos. El razonamiento completo está en
+[`techContext.md`](../../memory-bank/techContext.md).
 
 **Los formularios no navegan: navega la sesión.** Entrar guarda el token y cerrar sesión lo
 borra, nada más. Las guardias ven el cambio y deciden adónde ir. Así, cerrar sesión aquí, en otra
@@ -542,6 +599,10 @@ estática y no necesita `<Suspense>`.
 
 **Las pantallas de recuperación son solo sin sesión.** Con sesión, `GuestGuard` lleva al panel:
 quien ha entrado cambia la contraseña desde su cuenta, sabiendo la actual.
+
+**Lo que solo aparece tras una acción se descarga entonces.** El informe del CSV y el formulario de
+tarifa van con `React.lazy`. Cuánto ahorran, y por qué no `next/dynamic`, en
+[`CACHING_REPORT.md`](../../CACHING_REPORT.md).
 
 ### Inventario
 

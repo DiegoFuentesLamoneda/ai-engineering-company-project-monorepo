@@ -25,6 +25,10 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(engine.dialect.driver, "psycopg2")
         engine.dispose()
 
+    def test_a_failed_query_does_not_log_its_values(self) -> None:
+        engine = build_engine("postgresql://u:p@host-que-no-existe.invalid:6543/postgres")
+        self.assertTrue(engine.hide_parameters)
+
 
 if __name__ == "__main__":
     unittest.main()

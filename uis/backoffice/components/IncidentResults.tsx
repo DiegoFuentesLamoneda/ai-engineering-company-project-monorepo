@@ -160,7 +160,7 @@ function InvalidRecords({ analysis }: { analysis: IncidentAnalysis }) {
                     <td className="px-3 py-2 tabular-nums text-white">{muestra.line}</td>
                     <td className="px-3 py-2 font-mono text-slate-300">
                       {muestra.ticket_id || (
-                        <span className="font-sans text-slate-500">Sin identificador válido</span>
+                        <span className="font-sans text-slate-400">Sin identificador válido</span>
                       )}
                     </td>
                     <td className="px-3 py-2 text-slate-300">

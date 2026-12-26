@@ -104,7 +104,8 @@ class AssetTests(InventoryRoutesTestCase):
         response = self.call("POST", "/inventory/products", LAPTOP_VLC)
         self.assertEqual(response.status_code, 201)
         body = response.json()
-        self.assertEqual(body, {**LAPTOP_VLC, "id": body["id"], "current_stock": 0})
+        defaults = {"product_category": None, "programme_id": None, "min_stock": 6}
+        self.assertEqual(body, {**LAPTOP_VLC, **defaults, "id": body["id"], "current_stock": 0})
         self.assertEqual(response.headers["location"], f"/inventory/products/{body['id']}")
 
     def test_stock_cannot_be_set_directly(self):
@@ -167,7 +168,8 @@ class StockTests(InventoryRoutesTestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(body["user_uuid"], str(self.ana.id))
-        self.assertEqual(body["asset"]["sku"], "NXV-IT-001")
+        self.assertEqual(body["asset_sku"], "NXV-IT-001")
+        self.assertNotIn("asset", body)
         self.assertIsNotNone(body["created_at"])
         self.assertEqual(self.stock(laptop), 10)
 
@@ -238,6 +240,77 @@ class OutboundRulesTests(InventoryRoutesTestCase):
         self.assertEqual(self.stock(self.laptop), 3)
 
 
+class CostVarianceTests(InventoryRoutesTestCase):
+    """`cost_variance`: lo que el backoffice convierte en `kit_cost_variance_detected`."""
+
+    def setUp(self):
+        super().setUp()
+        self.laptop = self.create(LAPTOP_VLC)
+
+    def buy(self, unit_cost, supplier="TechDistrib", asset_id=None):
+        response = self.call("POST", "/inventory/orders/inbound", {
+            "asset_id": asset_id or self.laptop, "quantity": 1, "supplier": supplier,
+            "office": "Valencia", "unit_cost": unit_cost,
+        })
+        self.assertEqual(response.status_code, 201)
+        return response.json()
+
+    def test_the_first_purchase_has_nothing_to_compare_with(self):
+        body = self.buy(100)
+        self.assertEqual(body["unit_cost"], 100)
+        self.assertIsNone(body["cost_variance"])
+
+    def test_compares_with_the_mean_of_previous_purchases(self):
+        self.buy(100)
+        self.buy(110)
+        self.assertEqual(
+            self.buy(126)["cost_variance"],
+            {"baseline_unit_cost": 105, "variance_pct": 20, "threshold_pct": 10, "baseline_orders": 2},
+        )
+
+    def test_a_cheaper_purchase_is_negative(self):
+        self.buy(100)
+        self.assertEqual(self.buy(80)["cost_variance"]["variance_pct"], -20)
+
+    def test_exactly_the_threshold_does_not_count(self):
+        self.buy(100)
+        self.assertIsNone(self.buy(110)["cost_variance"])
+
+    def test_the_supplier_ignores_case_and_spaces(self):
+        self.buy(100, "Tech  Distrib")
+        self.assertIsNotNone(self.buy(150, "tech distrib")["cost_variance"])
+
+    def test_other_suppliers_and_assets_do_not_count(self):
+        self.buy(100, "Otro proveedor")
+        mouse = self.create({**LAPTOP_VLC, "sku": "NXV-PER-001"})
+        self.buy(10, asset_id=mouse)
+        self.assertIsNone(self.buy(500)["cost_variance"])
+
+    def test_purchases_without_cost_do_not_count(self):
+        self.inbound(self.laptop, 1, supplier="TechDistrib")
+        self.assertIsNone(self.buy(500)["cost_variance"])
+
+    def test_an_invalid_cost_is_422(self):
+        for unit_cost in (0, -1, 1.234, "caro"):
+            with self.subTest(unit_cost=unit_cost):
+                response = self.call("POST", "/inventory/orders/inbound", {
+                    "asset_id": self.laptop, "quantity": 1, "supplier": "X",
+                    "office": "Valencia", "unit_cost": unit_cost,
+                })
+                self.assertEqual(response.status_code, 422)
+
+
+class StockAlertTests(InventoryRoutesTestCase):
+    """`stock_alert`: lo que el backoffice convierte en `stock_threshold_triggered`."""
+
+    def test_only_the_exit_that_crosses_the_minimum_alerts(self):
+        laptop = self.create({**LAPTOP_VLC, "min_stock": 3})
+        self.inbound(laptop, 5)
+        # 5 → 3 no baja del mínimo; 3 → 2 lo cruza; 2 → 1 ya estaba por debajo.
+        alerts = [self.outbound(laptop, units).json()["stock_alert"] for units in (2, 1, 1)]
+        self.assertEqual(alerts, [None, {"stock_after": 2, "min_stock": 3}, None])
+
+
 class OrdersListTests(InventoryRoutesTestCase):
     def test_lists_entries_and_exits_with_asset_data_newest_first(self):
         laptop = self.create(LAPTOP_VLC)
@@ -246,8 +319,12 @@ class OrdersListTests(InventoryRoutesTestCase):
         self.inbound(hub, 4, office="Miami", supplier="Office Depot Miami")
         self.outbound(laptop, 1, "allocation", "Lucía Ferrer")
         orders = self.call("GET", "/inventory/orders").json()
-        self.assertEqual([e["asset"]["sku"] for e in orders["entries"]], ["NXV-PER-002", "NXV-IT-001"])
-        self.assertEqual(orders["exits"][0]["asset"]["name"], 'Portátil 14" Business')
+        self.assertEqual([e["asset_sku"] for e in orders["entries"]], ["NXV-PER-002", "NXV-IT-001"])
+        self.assertEqual(orders["exits"][0]["asset_name"], 'Portátil 14" Business')
+        # El activo va en plano: ni objeto anidado ni datos repetidos.
+        common = {"id", "asset_id", "asset_name", "asset_sku", "quantity", "office", "created_at", "user_uuid"}
+        self.assertEqual(set(orders["entries"][0]), common | {"supplier"})
+        self.assertEqual(set(orders["exits"][0]), common | {"exit_type", "assigned_to"})
         self.assertEqual({o["user_uuid"] for o in orders["entries"] + orders["exits"]}, {str(self.ana.id)})
 
         miami = self.call("GET", "/inventory/orders?office=Miami").json()

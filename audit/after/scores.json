@@ -1,0 +1,246 @@
+[
+  {
+    "page": "website-home",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 4,
+    "fcpMs": 946,
+    "lcpMs": 1059,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 51,
+    "failing": [
+      "cache-insight",
+      "document-latency-insight"
+    ]
+  },
+  {
+    "page": "website-home",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 15,
+    "fcpMs": 260,
+    "lcpMs": 260,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 51,
+    "failing": [
+      "cache-insight",
+      "document-latency-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 952,
+    "lcpMs": 952,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 62,
+    "failing": [
+      "unminified-javascript",
+      "cache-insight",
+      "document-latency-insight"
+    ]
+  },
+  {
+    "page": "website-application",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 257,
+    "lcpMs": 257,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 62,
+    "failing": [
+      "unminified-javascript",
+      "cache-insight",
+      "document-latency-insight"
+    ]
+  },
+  {
+    "page": "backoffice-login",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 5,
+    "fcpMs": 759,
+    "lcpMs": 759,
+    "tbtMs": 5,
+    "cls": 0,
+    "transferKb": 217,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-login",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 207,
+    "lcpMs": 207,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 217,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-panel",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 757,
+    "lcpMs": 757,
+    "tbtMs": 5,
+    "cls": 0,
+    "transferKb": 307,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-panel",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 207,
+    "lcpMs": 207,
+    "tbtMs": 0,
+    "cls": 0,
+    "transferKb": 314,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-incidents",
+    "mode": "mobile",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 757,
+    "lcpMs": 757,
+    "tbtMs": 9,
+    "cls": 0.001,
+    "transferKb": 264,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  {
+    "page": "backoffice-incidents",
+    "mode": "desktop",
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "performanceRuns": [
+      100,
+      100,
+      100
+    ],
+    "ttfbMs": 3,
+    "fcpMs": 207,
+    "lcpMs": 207,
+    "tbtMs": 0,
+    "cls": 0.002,
+    "transferKb": 272,
+    "failing": [
+      "unused-javascript",
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+]

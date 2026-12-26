@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError, createSupplier } from "@/lib/api";
 import {
   CATEGORY_LABELS,
@@ -44,7 +45,7 @@ const PATRON_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 const CLASE_ETIQUETA = "mb-1 block text-xs uppercase tracking-wide text-slate-400";
@@ -116,6 +117,7 @@ export default function SupplierForm() {
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("supplier_create");
 
   // La moneda no se elige: la fija el pais (Espana factura en EUR, EE. UU. en USD).
   const moneda = valores.country ? CURRENCY_BY_COUNTRY[valores.country] : null;
@@ -149,6 +151,7 @@ export default function SupplierForm() {
     if (Object.keys(erroresLocales).length > 0 || !valores.country || !moneda) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      telemetria.failed();
       return;
     }
 
@@ -171,10 +174,12 @@ export default function SupplierForm() {
 
     try {
       await createSupplier(input);
+      telemetria.completed();
       // refresh() invalida la cache para que el directorio muestre el alta.
       router.push("/suppliers");
       router.refresh();
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido registrar el proveedor. Inténtalo de nuevo.");
         return;
@@ -199,7 +204,7 @@ export default function SupplierForm() {
   }
 
   return (
-    <form onSubmit={enviar} noValidate>
+    <form onSubmit={enviar} onChange={telemetria.onChange} noValidate>
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="name" className={CLASE_ETIQUETA}>
@@ -241,7 +246,7 @@ export default function SupplierForm() {
           </select>
           <MensajeError id="country" texto={errores.country} />
           {!errores.country && (
-            <p id="currency-hint" className="mt-1 text-xs text-slate-500">
+            <p id="currency-hint" className="mt-1 text-xs text-slate-400">
               {moneda
                 ? `Factura en ${moneda}: la moneda la fija el país.`
                 : "La moneda se fija con el país."}

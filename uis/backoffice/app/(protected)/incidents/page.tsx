@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import IncidentManager from "@/components/IncidentManager";
 
@@ -38,10 +37,7 @@ export default function IncidentsPage() {
         </div>
       </header>
 
-      {/* useSearchParams necesita una frontera de Suspense para poder prerenderizar. */}
-      <Suspense fallback={<p className="text-sm text-slate-400">Cargando…</p>}>
-        <IncidentManager />
-      </Suspense>
+      <IncidentManager />
     </div>
   );
 }
