@@ -33,6 +33,10 @@ _EVENTS = table(
 # Una orden rechazada por falta de stock no está: ahí el sistema funciona bien.
 ERROR_TYPES = ["api_request_failed", "frontend_error_captured"]
 
+# Cómo puede acabar un intento de entrar. Son los nombres del plan de telemetría:
+# el enunciado los llama `user_login_failed` y `user_login_succeeded`.
+LOGIN_TYPES = ["login_failed", "login_succeeded"]
+
 
 def _load(
     connection: Connection,
@@ -155,3 +159,30 @@ def page_load_by_route(
     )
     result["lcp_ms_p95"] = groups["lcp_ms"].quantile(0.95)
     return _serve(result.round(1).reset_index())
+
+
+def auth_failure_rate(
+    connection: Connection, start_date: datetime, end_date: datetime
+) -> list[dict[str, Any]]:
+    """¿Qué parte de los intentos de entrar falla cada día?
+
+    MÉTRICA = login_failed / (login_failed + login_succeeded), por día.
+
+    Un día sin intentos no sale: no hay nada que dividir.
+    """
+    df = _load(
+        connection,
+        start_date,
+        end_date,
+        columns=["timestamp", "event_type"],
+        event_types=LOGIN_TYPES,
+    )
+    df = _add_date(df)
+    per_day = df.groupby(["date", "event_type"])["timestamp"].count().unstack(fill_value=0)
+    # Si en todo el período falta uno de los dos tipos, su columna no existe: se añade con 0.
+    per_day = per_day.reindex(columns=LOGIN_TYPES, fill_value=0)
+    result = pd.DataFrame(
+        {"failed": per_day["login_failed"], "attempts": per_day.sum(axis="columns")}
+    )
+    result["failure_rate"] = (result["failed"] / result["attempts"]).round(4)
+    return _serve(result.reset_index())

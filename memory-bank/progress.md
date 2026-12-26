@@ -296,9 +296,9 @@ Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyec
 
 - [x] **Análisis:** [`services/telemetry/analysis.py`](../services/telemetry/analysis.py), con `events_per_day`, `error_rate_by_type` y `page_load_by_route`. Probado con los 80 eventos de Supabase. 487 pruebas en la API.
 - [x] **Ruta:** `GET /telemetry/report`, solo para administradores, con 7 días por defecto y caché de 60 s. Probada con los 80 eventos de Supabase. 500 pruebas en la API.
-- [ ] **Adicional:** `auth_failure_rate`.
+- [x] **Adicional:** `auth_failure_rate`, con los eventos `login_failed` y `login_succeeded`. Probada con datos reales. 503 pruebas en la API.
 - [ ] **Adicional:** página `/telemetry` en el backoffice.
-- [ ] **Datos de más días:** los 80 eventos son todos del 24/12/2026. Hay que usar el backoffice en local otros días antes de sacar la muestra de la PR.
+- [ ] **Datos de más días:** hay eventos del 24/12 y del 26/12/2026 (días UTC), 136 en total. Los del 24 salen de la ventana de 7 días el 31/12: sacar antes la muestra de la PR.
 - [ ] **Cierre:** PR hacia `main`.
 
 ## Próximo

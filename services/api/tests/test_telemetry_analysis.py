@@ -11,7 +11,12 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from nexova_telemetry.analysis import error_rate_by_type, events_per_day, page_load_by_route
+from nexova_telemetry.analysis import (
+    auth_failure_rate,
+    error_rate_by_type,
+    events_per_day,
+    page_load_by_route,
+)
 from sqlmodel import Session
 
 from app.domains.telemetry.models import TelemetryEventRow
@@ -19,7 +24,7 @@ from sql_db import sqlite_engine
 
 START = datetime(2026, 12, 24, tzinfo=UTC)
 END = datetime(2026, 12, 27, tzinfo=UTC)
-METRICS = (events_per_day, error_rate_by_type, page_load_by_route)
+METRICS = (events_per_day, error_rate_by_type, page_load_by_route, auth_failure_rate)
 
 
 class AnalysisTestCase(unittest.TestCase):
@@ -55,6 +60,7 @@ class CommonRulesTests(AnalysisTestCase):
     def test_twice_gives_the_same_and_it_is_valid_json(self):
         self.add("page_load_recorded", START, route="/login", lcp_ms=200)
         self.add("api_request_failed", START, route="/")
+        self.add("login_failed", START, route="/login", reason="invalid_credentials")
         for metric in METRICS:
             with self.subTest(metric.__name__):
                 first = self.run_metric(metric)
@@ -158,6 +164,35 @@ class PageLoadTests(AnalysisTestCase):
         rows = self.run_metric(page_load_by_route)
         self.assertEqual([(r["route"], r["loads"], r["lcp_ms_avg"]) for r in rows], [("/login", 1, 100.0)])
         self.assertIsNone(rows[0]["ttfb_ms_avg"])
+
+
+class AuthFailureRateTests(AnalysisTestCase):
+    def test_failed_attempts_divided_by_all_the_attempts_of_each_day(self):
+        self.add("login_failed", START)
+        for _ in range(3):
+            self.add("login_succeeded", START)
+        # Los demás eventos del día no son intentos de entrar.
+        self.add("page_viewed", START)
+        self.add("session_expired", START)
+        self.add("login_succeeded", START + timedelta(days=2))
+        self.assertEqual(
+            self.run_metric(auth_failure_rate),
+            [
+                {"date": "2026-12-24", "failed": 1, "attempts": 4, "failure_rate": 0.25},
+                {"date": "2026-12-26", "failed": 0, "attempts": 1, "failure_rate": 0.0},
+            ],
+        )
+
+    def test_a_period_with_only_failures_is_a_rate_of_1(self):
+        self.add("login_failed", START)
+        self.assertEqual(
+            self.run_metric(auth_failure_rate),
+            [{"date": "2026-12-24", "failed": 1, "attempts": 1, "failure_rate": 1.0}],
+        )
+
+    def test_a_day_without_attempts_is_not_in_the_list(self):
+        self.add("page_viewed", START)
+        self.assertEqual(self.run_metric(auth_failure_rate), [])
 
 
 if __name__ == "__main__":

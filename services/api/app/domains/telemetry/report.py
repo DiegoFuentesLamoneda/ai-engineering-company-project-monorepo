@@ -8,7 +8,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from nexova_telemetry.analysis import error_rate_by_type, events_per_day, page_load_by_route
+from nexova_telemetry.analysis import (
+    auth_failure_rate,
+    error_rate_by_type,
+    events_per_day,
+    page_load_by_route,
+)
 from sqlmodel import Session
 
 from .schemas import ReportPeriod, TelemetryReport
@@ -16,7 +21,7 @@ from .schemas import ReportPeriod, TelemetryReport
 DEFAULT_PERIOD = timedelta(days=7)
 
 # Añadir una métrica al informe es añadirla aquí. La clave del JSON es el nombre de la función.
-METRICS = (events_per_day, error_rate_by_type, page_load_by_route)
+METRICS = (events_per_day, error_rate_by_type, page_load_by_route, auth_failure_rate)
 
 
 class InvalidPeriodError(Exception):

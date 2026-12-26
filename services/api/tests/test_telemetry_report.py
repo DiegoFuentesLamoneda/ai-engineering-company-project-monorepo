@@ -24,7 +24,7 @@ from app.main import TELEMETRY_REPORT_TTL_SECONDS
 from sql_db import sqlite_engine
 from test_protected_routes import SECRET, ProtectedRoutesTestCase
 
-METRICS = {"events_per_day", "error_rate_by_type", "page_load_by_route"}
+METRICS = {"events_per_day", "error_rate_by_type", "page_load_by_route", "auth_failure_rate"}
 DAY = "2026-12-24"
 NEXT_DAY = "2026-12-25"
 NOW = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
