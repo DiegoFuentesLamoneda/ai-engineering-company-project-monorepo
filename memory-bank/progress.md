@@ -272,15 +272,24 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Stub:** `POST /telemetry/events` valida el sobre, lo apunta en el log y responde `{"received": N}`, sin guardar. `TELEMETRY_ENDPOINT` declarada en la API.
 - [x] **Servicio:** [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts), con `track()` como única entrada. Lotes de 10 s o 20 eventos, `sendBeacon` y tres reintentos, comprobado en Chrome.
 - [x] **Instrumentación:** 15 eventos, con los 5 obligatorios y el piso técnico; dónde se captura cada uno, en el [README del backoffice](../uis/backoffice/README.md#telemetría-qué-se-captura-y-dónde). Recorrido en Chrome: 109 eventos en 24 lotes, todos con 200, válidos contra el esquema y sin datos personales. 466 pruebas en la API.
-- [ ] **Base de datos de Supabase:** ejecutar [`001`](../services/api/sql/001_telemetry_inventory_columns.sql) antes de arrancar esta versión, y después [`002`](../services/api/sql/002_telemetry_inventory_values.sql). Probados solo en un Postgres local.
+- [x] **Base de datos de Supabase:** ejecutados [`001`](../services/api/sql/001_telemetry_inventory_columns.sql) y [`002`](../services/api/sql/002_telemetry_inventory_values.sql). Comprobado en Supabase el 24/12/2026.
 - [x] **Adicional:** `web_vital_recorded` (CLS e INP con su pantalla), `login_succeeded` y `login_failed` con su motivo. En total, 18 eventos instrumentados; el plan pasa de 27 a 28. Recorrido en Chrome: 25 eventos en 8 lotes, todos con 200, válidos y sin datos personales.
 - [x] **Captura de Network:** [cabeceras](../docs/screenshots/backoffice-telemetry-network-200.png), [lote](../docs/screenshots/backoffice-telemetry-network-payload.png) y [respuesta](../docs/screenshots/backoffice-telemetry-network-response.png).
 - [x] **Contenedores:** las dos imágenes construidas y probadas con una base de datos desechable: el lote llega a la API a través del proxy del backoffice.
 - [x] **Cierre:** PR hacia `main`: [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21), abierta el 24/12/2026. Incluye las #16 a #20 mientras sigan abiertas.
 
+## Almacenamiento de telemetría — en curso
+
+Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proyecto «Telemetría de tu compañía – Almacenamiento».
+
+- [x] **Tabla:** `telemetry_events` creada en Supabase, con ocho columnas y los índices de `timestamp`, `event_type` y `tags` (GIN). [Modelo](../services/api/app/domains/telemetry/models.py) y [`003`](../services/api/sql/003_telemetry_events.sql). El enunciado llegó sin la tabla de columnas: nombra cuatro, y Diego aprobó las otras cuatro el 24/12/2026.
+- [x] **Ruta:** `POST /telemetry/events` valida evento a evento, guarda los válidos en un solo INSERT y responde `received`, `stored` y `rejected`. Probada también en un Postgres 16 local. `TelemetryEvent` y el backoffice, sin cambios.
+- [x] **Recorrido completo** en Chrome contra los contenedores: entrada, salida, salida rechazada y fallo de login, con sus filas en Supabase (80 eventos, 2 de ellos del lote mixto a mano: `received` 5, `stored` 2, `rejected` 3). 480 pruebas en la API. Para ver eventos de órdenes hay que usar un material con categoría: el de oficina queda fuera de las métricas (R1 del plan).
+- [ ] **Cierre:** documentación, PR y ficha en la biblioteca.
+
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: guardar y consultar los eventos de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Contenedorización (infra-40) en revisión. Después: consultar los eventos de telemetría (6), pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
@@ -290,8 +299,8 @@ Contenedorización (infra-40) en revisión. Después: guardar y consultar los ev
 
 | Asunto | Estado |
 | --- | --- |
-| **Datos que faltan en el inventario para la telemetría** | Hechos en el código (`product_category`, `programme_id`, `min_stock` y `unit_cost`). Falta ejecutar los scripts de [`services/api/sql/`](../services/api/sql/) en Supabase. Los colores del stock siguen con la constante de la interfaz, no con `min_stock` |
-| **Infraestructura que pide el plan de telemetría** | La ruta que recibe los eventos existe como stub, sin guardar ni limitar la frecuencia. Sin implementar: cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`, que solo hará falta si la API emite también `login_failed`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
+| **Datos que faltan en el inventario para la telemetría** | Hechos en el código (`product_category`, `programme_id`, `min_stock` y `unit_cost`). Scripts de [`services/api/sql/`](../services/api/sql/) ya ejecutados en Supabase. Los colores del stock siguen con la constante de la interfaz, no con `min_stock` |
+| **Infraestructura que pide el plan de telemetría** | La ruta ya guarda los eventos. Sin implementar: límite de frecuencia y de tamaño, validación de los valores de `properties`, borrado al vencer la conservación, cola en disco, cabeceras `X-Request-ID` y `X-Session-ID` (también en CORS) y la clave secreta de `account_hash`, que solo hará falta si la API emite también `login_failed`. Antes de activarla hay que informar a la plantilla. Detalle en [`telemetry-plan.md`](../docs/telemetry/telemetry-plan.md) |
 | **El login no limita los intentos** | Detectado al diseñar la telemetría. `login_failed` avisará de una ráfaga, pero no la frena, y solo ve los intentos hechos desde el formulario: un ataque directo a la API no deja evento |
 | **Port del scoring a Python** | Abierto desde el hito 5. `talent-core` es TypeScript y FastAPI no puede importarlo. Se reimplementará dentro del dominio `recruitment` usando sus 112 pruebas como especificación. Hasta que el port esté completo, la lógica vive en dos lenguajes: riesgo de divergencia documentado en [`ARCHITECTURE_PROPOSAL.md`](../docs/ARCHITECTURE_PROPOSAL.md) §8 |
 | **Versionado de la API** | Aplazado. Se despliega sin prefijo de versión porque el ticket NXV-0201 exige las rutas literalmente bajo `/inventory`. Se introduce `/api/v1` cuando exista el primer consumidor externo |

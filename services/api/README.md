@@ -11,7 +11,7 @@ Los dominios de negocio:
 | [`incidents`](./app/domains/incidents/) | Analiza la exportación CSV del helpdesk de soporte (Roberto Díaz). La validación y las métricas son las del paquete [`packages/shared/incident-analysis/`](../../packages/shared/incident-analysis/), las mismas que usa el script [`scripts/analyze.py`](../../scripts/analyze.py). También es el gestor de incidencias centralizado: alta, consulta con filtros, cambio de estado por el ciclo de vida y resumen | `POST /api/incidents/analyze` · `GET /api/incidents/results/export` · el gestor en `/api/incidents` (ver abajo) |
 | [`suppliers`](./app/domains/suppliers/) | Directorio oficial de proveedores externos (Patricia Solís). Persistido en TinyDB, con las reglas del [BRIEFING](../../docs/contexts/proyectos/supplier-directory.es.md) | `/suppliers` (ver abajo) |
 | [`inventory`](./app/domains/inventory/) | Inventario de equipos y materiales de las oficinas de Valencia y Miami (ticket NXV-0201, Sergio Molina). Persistido en Supabase con SQLModel. El stock se calcula siempre a partir de las órdenes de entrada y salida; nunca se guarda | `/inventory` (ver abajo) |
-| [`telemetry`](./app/domains/telemetry/) | Recibe los eventos de uso del backoffice. **Hoy es un stub**: valida el formato y lo apunta en el log, sin guardar nada | `POST /telemetry/events` (ver abajo) |
+| [`telemetry`](./app/domains/telemetry/) | Recibe los eventos de uso del backoffice. Los valida uno a uno y guarda los válidos en Supabase | `POST /telemetry/events` (ver abajo) |
 
 ## Puesta en marcha
 
@@ -153,9 +153,12 @@ app/
    │  ├─ database.py    TinyDB. Uno a uno: un segundo perfil del mismo usuario se rechaza
    │  ├─ exceptions.py
    │  └─ dependencies.py
-   ├─ telemetry/        recepción de eventos (stub)
-   │  ├─ router.py      POST /telemetry/events: cuenta, apunta en el log y responde. No guarda
-   │  └─ schemas.py     TelemetryEvent, el sobre del plan. Lo reutilizará la ruta definitiva
+   ├─ telemetry/        eventos de uso del backoffice, en Supabase
+   │  ├─ router.py      HTTP: POST /telemetry/events. Responde cuántos eventos guarda y cuántos rechaza
+   │  ├─ service.py     valida evento a evento y guarda los válidos en un solo INSERT
+   │  ├─ allowlist.py   qué propiedades admite cada evento del backoffice
+   │  ├─ models.py      TelemetryEventRow, la tabla telemetry_events
+   │  └─ schemas.py     TelemetryEvent, el sobre del plan. TelemetryBatch y TelemetryReceipt
    └─ inventory/        inventario (NXV-0201), en Supabase
       ├─ router.py      HTTP: APIRouter(prefix="/inventory"), las 6 rutas. Traduce los errores a 400, 404 y 409
       ├─ service.py     el stock (una consulta para todos los activos) y las reglas del ticket. Devuelve schemas, nunca filas
@@ -336,23 +339,36 @@ Ticket **NXV-0201** ([`docs/contexts/05-backend-development.es.md`](../../docs/c
 
 ### Cambios en la base de datos ([`sql/`](./sql/))
 
-Se ejecutan a mano, una vez y en orden, en el SQL Editor de Supabase. **El 001 va antes de arrancar esta versión de la API**: sin él, el inventario da error. Los dos se pueden repetir sin efecto y están probados contra Postgres 16 con el esquema anterior.
+Se ejecutan a mano, una vez y en orden, en el SQL Editor de Supabase. **El 001 va antes de arrancar esta versión de la API**: sin él, el inventario da error. Los tres se pueden repetir sin efecto, están probados contra Postgres 16 y ya están aplicados en Supabase.
 
 | Script | Qué hace |
 | --- | --- |
 | [`001_telemetry_inventory_columns.sql`](./sql/001_telemetry_inventory_columns.sql) | Añade cuatro columnas. No cambia ninguna fila, y la versión anterior de la API sigue funcionando |
 | [`002_telemetry_inventory_values.sql`](./sql/002_telemetry_inventory_values.sql) | Clasifica los activos del ticket. Solo rellena huecos |
+| [`003_telemetry_events.sql`](./sql/003_telemetry_events.sql) | Crea `telemetry_events` con sus índices, igual que [`models.py`](./app/domains/telemetry/models.py). La API también la crea al arrancar si falta |
 
 ## Rutas de `telemetry`
 
 | Método y ruta | Qué hace | Respuestas |
 | --- | --- | --- |
-| `POST /telemetry/events` | **Pública.** `{"events": [...]}`, hasta 50 eventos. Cada uno lleva los ocho campos del [sobre](../../docs/telemetry/telemetry-plan.md#5-el-sobre-de-los-eventos-event-envelope). Apunta en el log cuántos llegan y de qué tipo | `200` con `{"received": N}` · `422` si algún evento no cumple el sobre: cae el lote entero |
+| `POST /telemetry/events` | **Pública.** Recibe `{"events": [...]}`, valida cada evento por separado y guarda los válidos en `telemetry_events` | `200` con `{"received": N, "stored": M, "rejected": R}` · `422` si no llega una lista `events` · `500` si no se puede guardar |
 
-- **Es temporal.** Sirve para ver los eventos fluir antes de construir el almacén. Entonces cambiará lo que hace la ruta, no su dirección ni [`TelemetryEvent`](./app/domains/telemetry/schemas.py).
-- **Es pública** porque un login fallido o una sesión caducada ocurren sin token.
-- **No comprueba todavía `properties`** contra el allowlist de [`event-schemas.json`](../../docs/telemetry/event-schemas.json), ni limita la frecuencia.
-- **Si el modelo se separa del contrato, falla una prueba:** compara los 28 tipos y los ocho campos con el JSON Schema.
+**Un evento se rechaza, sin afectar al resto del lote, si:**
+
+- No cumple el [sobre](../../docs/telemetry/telemetry-plan.md#5-el-sobre-de-los-eventos-event-envelope) de ocho campos ([`TelemetryEvent`](./app/domains/telemetry/schemas.py)).
+- Le sobra o le falta una propiedad según el [allowlist](./app/domains/telemetry/allowlist.py) de su tipo, o es un evento que solo emite la API.
+- Lleva un valor que Postgres no admite en JSONB: `NaN`, el carácter nulo o medio emoji. Uno solo haría fallar el INSERT de todos.
+- Es el número 51 o posterior del lote. El backoffice envía 20 como mucho.
+
+**Cómo se guarda:**
+
+- **Un solo INSERT por lote.** O entran todos los válidos o, si la base falla, ninguno.
+- **Un evento repetido no se duplica** (`ON CONFLICT DO NOTHING` por `event_id`) y cuenta en `stored`: el reintento de un lote que sí llegó recibe la misma respuesta. Con un `500`, el backoffice reintenta.
+- **Es pública** porque un login fallido o una sesión caducada ocurren sin token. El `user_id` sirve para medir uso, no como prueba.
+- **Al log solo van los tipos y las cantidades**, nunca `properties` ni `userId`.
+- **Si el código se separa del contrato, falla una prueba:** compara los 28 tipos, los ocho campos y el allowlist con [`event-schemas.json`](../../docs/telemetry/event-schemas.json).
+
+**Falta:** comprobar los *valores* de las propiedades (hoy solo sus nombres), limitar la frecuencia y el tamaño del envío, y borrar lo que supere el plazo de conservación del plan.
 
 ## Verificación manual en `/docs`
 

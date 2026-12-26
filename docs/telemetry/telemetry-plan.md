@@ -239,11 +239,11 @@ Todos los eventos llevan estos ocho campos, siempre presentes. Lo que cambia de 
 
 ### Cómo llegan los eventos del navegador
 
-El backoffice no escribe en el almacén de telemetría: envía sus eventos a `POST /telemetry/events`, una ruta de la API que hoy es un stub: valida el sobre y no guarda nada. La definitiva debe cumplir tres cosas:
+El backoffice no escribe en el almacén de telemetría: envía sus eventos a `POST /telemetry/events`, una ruta de la API que los valida y los guarda en Supabase. Cumple tres cosas:
 
 - **Aceptar eventos sin sesión.** `page_viewed` ocurre también en la pantalla de login, y `session_expired` cuando el token ya no vale.
 - **Tratar el `userId` del navegador como una pista, no como una prueba.** Lo escribe el backoffice y la ruta es pública, así que cualquiera podría enviar otro. Sirve para medir uso; para investigar un incidente valen los eventos que emite la API.
-- **Validar cada evento** contra el esquema y rechazar solo el que falla, no el envío entero. El stub todavía rechaza el envío entero.
+- **Validar cada evento** y rechazar solo el que falla, no el envío entero. Comprueba el sobre y qué propiedades lleva; los valores de las propiedades, todavía no.
 
 > **Cambios del 24/12/2026, al construir la captura.** Su enunciado contradice este plan en tres puntos, y Diego decidió que manda el enunciado:
 >
