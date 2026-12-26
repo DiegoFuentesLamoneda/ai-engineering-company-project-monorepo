@@ -279,7 +279,7 @@ Rama `feature/telemetry-capture`, que sale de `feature/telemetry-plan`. Proyecto
 - [x] **Captura de Network:** [cabeceras](../docs/screenshots/backoffice-telemetry-network-200.png), [lote](../docs/screenshots/backoffice-telemetry-network-payload.png) y [respuesta](../docs/screenshots/backoffice-telemetry-network-response.png).
 - [x] **Contenedores:** las dos imágenes construidas y probadas con una base de datos desechable: el lote llega a la API a través del proxy del backoffice.
 - [x] **Cierre:** PR hacia `main`: [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21), abierta el 24/12/2026. Incluye las #16 a #20 mientras sigan abiertas.
-- [x] **Producción:** desplegado en el VPS el 24/12/2026, que ahora sigue la rama `feature/telemetry-capture`, con la telemetría activa. Comprobado desde fuera: la web y el login responden y el lote llega a la API a través del proxy. Imágenes anteriores guardadas allí como `nexova-uis:pre-telemetria` y `nexova-api:pre-telemetria`.
+- [x] **Producción:** desplegado en el VPS el 24/12/2026, entonces en la rama `feature/telemetry-capture`, con la telemetría activa. Comprobado desde fuera: la web y el login responden y el lote llega a la API a través del proxy. Imágenes anteriores guardadas allí como `nexova-uis:pre-telemetria` y `nexova-api:pre-telemetria`.
 
 ## Almacenamiento de telemetría — terminado, en revisión
 
@@ -289,7 +289,7 @@ Rama `feature/telemetry-storage`, que sale de `feature/telemetry-capture`. Proye
 - [x] **Ruta:** `POST /telemetry/events` valida evento a evento, guarda los válidos en un solo INSERT y responde `received`, `stored` y `rejected`. Probada también en un Postgres 16 local. `TelemetryEvent` y el backoffice, sin cambios.
 - [x] **Recorrido completo** en Chrome contra los contenedores: entrada, salida, salida rechazada y fallo de login, con sus filas en Supabase (80 eventos, 2 de ellos del lote mixto a mano: `received` 5, `stored` 2, `rejected` 3). 480 pruebas en la API. Para ver eventos de órdenes hay que usar un material con categoría: el de oficina queda fuera de las métricas (R1 del plan).
 - [x] **Cierre:** PR hacia `main`: [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22), abierta el 26/12/2026. Incluye las #16 a #21 mientras sigan abiertas.
-- [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí los eventos aún no se guardan.
+- [x] **Producción:** desplegado en el VPS el 27/12/2026, junto con el reporte técnico. Los eventos de allí se guardan en el mismo Supabase que los de desarrollo.
 
 ## Reporte técnico de telemetría — terminado, en revisión
 
@@ -301,7 +301,7 @@ Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyec
 - [x] **Adicional:** página [`/telemetry`](../uis/backoffice/README.md#telemetría-telemetry) en el backoffice, con el período y una tabla por métrica, sin librerías nuevas. Comprobada en Chromium con el informe real de Supabase y respuestas simuladas de 403, vacío y error. Falta verla con un login real de administrador.
 - [x] **Muestra real:** 142 eventos del 24/12 y del 26/12/2026 (días UTC). La respuesta de la ruta está en la descripción de la PR.
 - [x] **Cierre:** PR hacia `main`: [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23), abierta el 27/12/2026. Incluye las #16 a #22 mientras sigan abiertas.
-- [ ] **Producción:** el VPS sigue en `feature/telemetry-capture`, así que allí no hay ni eventos guardados ni informe.
+- [x] **Producción:** desplegado en el VPS el 27/12/2026, que ahora sigue la rama `feature/telemetry-report`. Comprobado: la web, el login y `/telemetry` responden, la ruta del informe da 401 sin sesión y el informe se calcula allí con los eventos reales. Imágenes anteriores guardadas allí como `nexova-uis:pre-reporte` y `nexova-api:pre-reporte`.
 
 ## Próximo
 
