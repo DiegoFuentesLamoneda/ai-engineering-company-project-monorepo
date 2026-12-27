@@ -336,7 +336,7 @@ Rama `feature/business-pipeline-subflows`, que sale de `feature/business-pipelin
 - [x] **Horario:** `--serve` probado en contenedores tras dividir el flow, con una corrida a mano y otra del horario, las dos completadas.
 - [x] **Decidido (27/12/2026):** los nombres visibles de los programas se quedan como están: «Incorporación», «Liderazgo básico» y «Ventas B2B».
 
-## Procesos en segundo plano (DEV-53) — en curso
+## Procesos en segundo plano (DEV-53) — implementado, en revisión
 
 Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pipeline y lo anota en `job_runs`. Rama `feature/nightly-export-job`, que sale de `feature/business-pipeline-subflows`.
 
@@ -346,7 +346,9 @@ Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pi
 | 2. [`scripts/nightly_export.py`](../scripts/nightly_export.py) | ✅ Probado con un Postgres desechable |
 | 3. Demostrar bloqueo, repetición y fallos | ✅ [`test_nightly_export_runs.py`](../tests/scripts/test_nightly_export_runs.py), con un pipeline falso |
 | 4. Disparador: servicio `scheduler` de Docker Compose, a las 02:00 UTC | ✅ Primera ejecución contra Supabase el 27/12, lanzada a mano dentro del contenedor: día 2026-12-26, 70 eventos, `completed` en 16 s. La segunda copia se canceló y la repetición se omitió. Apagado en el VPS |
-| 5. Documentación y PR | ⬜ |
+| 5. Documentación y PR | ✅ [#27](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/27), abierta el 27/12/2026 con la etiqueta `cronjob`. Incluye las #16 a #26 mientras sigan abiertas |
+
+El servicio `scheduler` queda apagado también en local (decisión de Diego, 27/12/2026). Pendiente: ninguna noche real ha pasado todavía, y nada borra los CSV a los 90 días.
 
 ## Próximo
 
