@@ -11,6 +11,8 @@ The whole Nexova platform runs with `docker compose up` from the repository root
 
 Production runs the same stack on the VPS with `docker-compose.prod.yml` on top, behind Caddy with automatic HTTPS: https://46-101-176-226.sslip.io and https://backoffice.46-101-176-226.sslip.io.
 
+`docker compose --profile nightly up -d --build scheduler` starts the nightly process: it exports the telemetry and launches the business pipeline at 02:00 UTC. It is off on the VPS, which does not have the memory for it. See [`scripts/`](../scripts/README.md).
+
 Full documentation (files, hot reload, service-to-service communication, production deploy and known limitations) is in Spanish, the working language of this repository.
 
 > _Spanish version: [README.es.md](./README.es.md)._

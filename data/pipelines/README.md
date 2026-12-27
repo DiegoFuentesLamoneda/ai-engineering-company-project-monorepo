@@ -25,6 +25,8 @@ uv run --project data/pipelines python -m pytest tests/pipelines/test_pipeline.p
 
 To keep the weekly schedule running, use `docker compose --profile pipeline up --build`. The API serves the results from [`services/reporting/`](../../services/reporting/README.md), and the backoffice shows them at `/reporting`.
 
+The nightly process also launches it, from its own container: see [`scripts/nightly_export.py`](../../scripts/README.md).
+
 One-time setup is explained in the [Spanish README](./README.es.md), and the design in [`PIPELINE_DESIGN.md`](./PIPELINE_DESIGN.md) (in Spanish).
 
 > _Spanish version: [README.es.md](./README.es.md)._

@@ -12,5 +12,6 @@ Each subfolder inside `services/` must correspond to **one specific service** (f
 | Service | What it is | Technology |
 | --- | --- | --- |
 | [`api/`](./api/) | Nexova backend: a modular monolith split by domain. Today, the support incidents analyzer | Python, FastAPI |
+| [`job_runner/`](./job_runner/) | Record of the background processes (`job_runs` table): states, lock and queries. A module used by the scripts, unrelated to `api/` | Python, SQLAlchemy |
 
 > _Spanish version: [README.es.md](./README.es.md)._
