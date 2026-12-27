@@ -28,7 +28,7 @@ _Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | 6 — Reporte técnico de telemetría | `GET /telemetry/report` con cuatro métricas técnicas calculadas con Pandas, caché de 60 s y solo para administradores. Página `/telemetry` en el backoffice | [`services/telemetry/`](../services/telemetry/) · [`report.py`](../services/api/app/domains/telemetry/report.py) | `feature/telemetry-report` | [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23) · en revisión |
 | 6 — Diseño del pipeline de negocio | Documento de diseño del Reporte Semanal de Desempeño por Oficina y Programa. Parte 1 de 3, sin código | [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md) | `feature/business-pipeline-design` | [#24](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/24) · en revisión |
 | 6 — Pipeline de negocio | Flujo semanal con Prefect: reintentos, caché, carga idempotente y registro de corridas. Tres rutas `/reporting` para leerlo y lanzarlo. Parte 2 de 3 | [`data/pipelines/`](../data/pipelines/) · [`services/reporting/`](../services/reporting/) | `feature/business-pipeline` | [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25) · en revisión |
-| 6 — Subflows, pruebas y reporte | El flujo semanal dividido en un subflow por etapa, 25 pruebas en memoria y la página `/reporting` del backoffice, con aviso si el último cálculo falló. Parte 3 de 3 | [`pipeline.py`](../data/pipelines/pipeline.py) · [`tests/pipelines/`](../tests/pipelines/) · [`/reporting`](../uis/backoffice/README.md#reporte-semanal-reporting) | `feature/business-pipeline-subflows` | en revisión |
+| 6 — Subflows, pruebas y reporte | El flujo semanal dividido en un subflow por etapa, 25 pruebas en memoria y la página `/reporting` del backoffice, con aviso si el último cálculo falló. Parte 3 de 3 | [`pipeline.py`](../data/pipelines/pipeline.py) · [`tests/pipelines/`](../tests/pipelines/) · [`/reporting`](../uis/backoffice/README.md#reporte-semanal-reporting) | `feature/business-pipeline-subflows` | [#26](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/26) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -332,6 +332,7 @@ Rama `feature/business-pipeline-subflows`, que sale de `feature/business-pipelin
 - [x] **Pruebas:** 25 en [`test_pipeline.py`](../tests/pipelines/test_pipeline.py), en memoria, con los KPIs contrastados con el briefing.
 - [x] **Reporte:** página [`/reporting`](../uis/backoffice/README.md#reporte-semanal-reporting), solo para administradores. Comprobada en Chromium con datos de prueba, en escritorio y en móvil. Falta verla con filas reales.
 - [x] **Adicional:** aviso en la página si la última corrida falló.
+- [x] **Cierre:** PR hacia `main`: [#26](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/26), abierta el 27/12/2026. Incluye las #16 a #25 mientras sigan abiertas.
 - [ ] **Por decidir (Diego):** los nombres visibles de los programas («Incorporación», «Liderazgo básico», «Ventas B2B»).
 
 ## Próximo
