@@ -347,6 +347,7 @@ Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el deta
 - **La conexión del pipeline es la misma que la de la API.** El usuario propio con permisos mínimos se creará al activar el horario en un servidor.
 - **El servidor de Prefect necesita Python 3.13.** Con 3.12, la 3.9.9 no programa ninguna corrida.
 - **Fuera de Docker, `PREFECT_HOME` es el del usuario** y su conexión apunta a la Supabase real. En pruebas hay que fijar otro.
+- **Los CSV de `data/raw/telemetry_*.csv` llevan todas las columnas y no entran en git** (decisión de Diego, 27/12/2026): incluyen usuario y sesión.
 - **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.
 - **La API usa `fastapi` 0.165.2 por Prefect** (decisión de Diego, 27/12/2026): Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que había. No subir una sin mirar qué pide la otra.
 

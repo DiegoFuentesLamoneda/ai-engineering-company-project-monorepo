@@ -12,6 +12,7 @@ Esta carpeta contiene **scripts auxiliares** del monorepo: automatizaciones de d
 | [`analyze.py`](./analyze.py) | Analiza la exportación CSV del helpdesk de soporte: valida cada ticket, imprime las métricas en consola y, si se confirma, escribe `results.csv` (una métrica por fila) en la carpeta desde la que se ejecuta |
 | [`lighthouse-audit.mjs`](./lighthouse-audit.mjs) | Mide con Lighthouse la web y el backoffice, y guarda puntuaciones y capturas. Requisitos y uso en [`audit/README.md`](../audit/README.md) |
 | [`interaction-audit.mjs`](./interaction-audit.mjs) | Mide cuánto tardan la web y el backoffice en responder a clics y pulsaciones reales (INP). Mismos requisitos |
+| [`nightly_export.py`](./nightly_export.py) | Cada noche: exporta a CSV la telemetría del día anterior, lanza el pipeline de negocio y lo anota en `job_runs` |
 | [`seed_incidents.py`](./seed_incidents.py) | Carga en el gestor de incidencias el histórico de ese mismo CSV (`origin: customer`, `branch: central`). Lista en consola las filas rechazadas y se puede repetir sin duplicar |
 | [`seed_performance.py`](./seed_performance.py) | Rellena una copia local de la API con muchos datos inventados, para medir. Nunca toca los datos reales |
 | [`measure_api.py`](./measure_api.py) | Mide cada endpoint con pocos y con muchos datos e imprime la tabla de [`CACHING_REPORT.md`](../CACHING_REPORT.md) |
@@ -31,6 +32,27 @@ python scripts/analyze.py scripts/incidents-nexova.csv
   100 registros, 96 válidos y 4 inválidos.
 - `results.csv` está en `.gitignore`: es un resultado, no se versiona.
 - El email de los clientes no aparece en ninguna salida, ni siquiera en los errores.
+
+### `nightly_export.py`
+
+Desde la raíz del repositorio:
+
+```bash
+uv run --project data/pipelines python scripts/nightly_export.py
+TARGET_DATE=2026-12-20 uv run --project data/pipelines python scripts/nightly_export.py
+```
+
+- **Requisitos:** el entorno y la conexión del pipeline ([`data/pipelines/README.es.md`](../data/pipelines/README.es.md)) y la
+  tabla de [`services/job_runner/`](../services/job_runner/). No usa nada de la API.
+- **Qué día procesa:** ayer en UTC, o el de `TARGET_DATE`. No acepta un día sin terminar: su CSV saldría a medias.
+- **Qué escribe:** `data/raw/telemetry_AAAA-MM-DD.csv`, solo si no existe. Es una copia para auditoría; el pipeline lee
+  de la base de datos. Los eventos que lleguen después de exportar no están en el CSV.
+- **Datos de personas:** el CSV lleva `user_id` y `session_id`, así que git lo ignora. El plan de telemetría los conserva
+  90 días como máximo, y todavía no hay nada que borre los CSV antiguos.
+- **El pipeline es semanal:** se lanza sin opciones cada noche. Calcula la última semana cerrada y las que tengan eventos
+  tardíos, aunque se pida otro `TARGET_DATE`. Repetirlo no duplica nada.
+- **Si el día ya está completado o hay otra copia en marcha**, lo dice en el log y termina con código 0, sin crear fila.
+- **Si falla**, la fila queda en `failed` con el motivo y se puede repetir. Código 1, o 2 si la fecha no vale.
 
 ### `seed_incidents.py`
 
@@ -98,7 +120,7 @@ Mide el backoffice **compilado** contra una API con los datos `volume`. Tarda me
 
 ## Errores
 
-Los tres scripts siguen la misma regla: **un error es un mensaje en `stderr` y código de salida `1`, nunca una traza**.
+`analyze.py`, `seed_incidents.py` y `sync_contexts.py` siguen la misma regla: **un error es un mensaje en `stderr` y código de salida `1`, nunca una traza**.
 Así, una tarea programada o un pipeline que los lance se para y sabe por qué.
 
 - **`analyze.py` y `seed_incidents.py`:** fichero que no existe o no se puede abrir, CSV mal formado, configuración
