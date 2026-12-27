@@ -31,7 +31,7 @@
 | TypeScript | 5.x | tracker, `talent-core`, `talent-lab` |
 | Tailwind CSS | 4.x | website, `talent-lab`, tracker |
 | Node en CI | 20 (website) · 22 (`talent-core`) | workflows de GitHub Actions |
-| FastAPI | 0.162.0 | `services/api` |
+| FastAPI | 0.165.2 | `services/api` |
 | uvicorn | 0.54.0 | `services/api` |
 | python-multipart | 0.0.33 | `services/api` |
 | TinyDB | 4.9.0 | `services/api` |
@@ -336,7 +336,7 @@ Decidido el 27/12/2026. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipel
 - **Lee `telemetry_events` y escribe solo en el esquema `reporting`.** `services/telemetry/analysis.py` y `GET /telemetry/report` no se tocan.
 - **La unidad es la semana ISO en UTC**, que se recalcula entera en una transacción. Nunca se suma sobre lo guardado.
 - **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.
-- **Prefect 3.9.9 no se puede instalar con la API:** exige `fastapi` 0.165 y la API fija la 0.162.0. La 3.8.8 resuelve. Añadirla está pendiente de confirmar.
+- **La API usa `fastapi` 0.165.2 por Prefect** (decisión de Diego, 27/12/2026): Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que había. No subir una sin mirar qué pide la otra.
 
 ### CI acotada por rutas
 

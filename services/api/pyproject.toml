@@ -15,7 +15,7 @@ version = "0.1.0"
 description = "Backend de Nexova Solutions: un monolito modular por dominios sobre FastAPI"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi==0.162.0",
+    "fastapi==0.165.2",
     "uvicorn==0.54.0",
     # Lo necesita FastAPI para leer formularios: la subida de ficheros y el
     # formulario de login de OAuth2 (`POST /auth/login`).
