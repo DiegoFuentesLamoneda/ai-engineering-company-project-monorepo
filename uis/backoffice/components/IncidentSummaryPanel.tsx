@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PendingNumber from "@/components/PendingNumber";
 import { useIncidentSummary } from "@/hooks/useIncidentSummary";
 import {
   BRANCH_LABELS,
@@ -14,6 +15,7 @@ import {
   ORIGIN_VALUES,
   SLA_BREACH_CATEGORY,
 } from "@/lib/labels";
+import type { IncidentSummary } from "@/types/incident-manager";
 
 const CLASE_TARJETA =
   "rounded-lg border bg-marca-900 p-4 transition-colors focus-visible:outline-2 " +
@@ -26,10 +28,12 @@ interface RepartoProps {
   cuentas: Record<string, number>;
   /** Un valor que se pinta en rojo: las críticas en el reparto por categoría. */
   destacado?: string;
+  /** Primera carga: las etiquetas ya están y las cifras, no. */
+  pendiente: boolean;
 }
 
 /** Una lista de barras, en el orden del briefing, con todos los valores aunque estén a 0. */
-function Reparto({ titulo, valores, textos, cuentas, destacado }: RepartoProps) {
+function Reparto({ titulo, valores, textos, cuentas, destacado, pendiente }: RepartoProps) {
   const maximo = Math.max(1, ...valores.map((v) => cuentas[v] ?? 0));
 
   return (
@@ -50,7 +54,9 @@ function Reparto({ titulo, valores, textos, cuentas, destacado }: RepartoProps) 
                   style={{ width: `${(cuenta / maximo) * 100}%` }}
                 />
               </span>
-              <span className="w-6 shrink-0 text-right tabular-nums text-white">{cuenta}</span>
+              <span className="w-6 shrink-0 text-right tabular-nums text-white">
+                {pendiente ? <PendingNumber /> : cuenta}
+              </span>
             </li>
           );
         })}
@@ -91,19 +97,14 @@ export default function IncidentSummaryPanel({ revision }: Props) {
     );
   }
 
-  // Solo la primera carga muestra el aviso: al refrescar se ven los números anteriores.
-  if (!summary) {
-    return (
-      <p role="status" className="mb-8 text-sm text-slate-400">
-        {isLoading ? "Cargando el resumen…" : null}
-      </p>
-    );
-  }
+  // La primera carga pinta lo mismo sin las cifras, para que los filtros y la
+  // lista no salten al llegar. Al refrescar se ven los números anteriores.
+  const pendiente = isLoading && !summary;
 
   // Si a la respuesta le falta un reparto, sus cifras salen a 0 en vez de romper el panel.
-  const total = summary.total ?? 0;
-  const porEstado = summary.by_status ?? {};
-  const porCategoria = summary.by_category ?? {};
+  const total = summary?.total ?? 0;
+  const porEstado: Partial<IncidentSummary["by_status"]> = summary?.by_status ?? {};
+  const porCategoria: Partial<IncidentSummary["by_category"]> = summary?.by_category ?? {};
   const criticas = porCategoria[SLA_BREACH_CATEGORY] ?? 0;
 
   return (
@@ -112,9 +113,10 @@ export default function IncidentSummaryPanel({ revision }: Props) {
         <h2 id="titulo-resumen" className="text-lg font-semibold text-white">
           Resumen
         </h2>
-        <p className="text-xs text-slate-400">
-          {total} {total === 1 ? "incidencia" : "incidencias"} en total, sin
-          filtros
+        <p role="status" className="text-xs text-slate-400">
+          {pendiente
+            ? "Cargando el resumen…"
+            : `${total} ${total === 1 ? "incidencia" : "incidencias"} en total, sin filtros`}
         </p>
       </div>
 
@@ -132,7 +134,7 @@ export default function IncidentSummaryPanel({ revision }: Props) {
               {MANAGER_STATUS_LABELS[estado]}
             </span>
             <p className="mt-3 text-3xl font-semibold tabular-nums text-white">
-              {porEstado[estado] ?? 0}
+              {pendiente ? <PendingNumber /> : (porEstado[estado] ?? 0)}
             </p>
           </Link>
         ))}
@@ -143,7 +145,9 @@ export default function IncidentSummaryPanel({ revision }: Props) {
           className={`${CLASE_TARJETA} border-red-700 hover:border-red-500`}
         >
           <span className="text-xs font-medium text-red-200">Incumplimientos de SLA</span>
-          <p className="mt-3 text-3xl font-semibold tabular-nums text-white">{criticas}</p>
+          <p className="mt-3 text-3xl font-semibold tabular-nums text-white">
+            {pendiente ? <PendingNumber /> : criticas}
+          </p>
           <span className="text-xs text-slate-400">de cualquier estado</span>
         </Link>
       </div>
@@ -153,13 +157,15 @@ export default function IncidentSummaryPanel({ revision }: Props) {
           titulo="Por sede"
           valores={BRANCH_VALUES}
           textos={BRANCH_LABELS}
-          cuentas={summary.by_branch ?? {}}
+          cuentas={summary?.by_branch ?? {}}
+          pendiente={pendiente}
         />
         <Reparto
           titulo="Por quién la reporta"
           valores={ORIGIN_VALUES}
           textos={ORIGIN_LABELS}
-          cuentas={summary.by_origin ?? {}}
+          cuentas={summary?.by_origin ?? {}}
+          pendiente={pendiente}
         />
         <Reparto
           titulo="Por categoría"
@@ -167,6 +173,7 @@ export default function IncidentSummaryPanel({ revision }: Props) {
           textos={MANAGER_CATEGORY_LABELS}
           cuentas={porCategoria}
           destacado={SLA_BREACH_CATEGORY}
+          pendiente={pendiente}
         />
       </div>
     </section>

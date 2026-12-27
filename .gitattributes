@@ -1,0 +1,9 @@
+# Los scripts de shell se ejecutan dentro de contenedores Linux: siempre con
+# saltos de línea LF, también en la copia de trabajo de Windows con
+# core.autocrlf. Con CRLF, sh lee "set -eu\r" y el script falla al arrancar.
+*.sh text eol=lf
+
+# CSS generado del sitio web: dentro del contenedor, Tailwind en modo watch
+# lo reescribe con LF al arrancar. En LF también en la copia de trabajo, para
+# que esa reescritura no aparezca como un cambio en git status.
+uis/website/styles.css text eol=lf

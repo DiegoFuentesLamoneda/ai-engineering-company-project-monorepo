@@ -1,0 +1,8 @@
+# Filtro de packages/shared cuando entra como contexto adicional ("shared")
+# en el build de services/Dockerfile: el .dockerignore de services/ solo
+# filtra su propio contexto.
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/tests/
+**/node_modules

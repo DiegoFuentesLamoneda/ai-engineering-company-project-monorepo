@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { valorPermitido } from "@/lib/filters";
 import {
   BRANCH_VALUES,
   MANAGER_CATEGORY_VALUES,
@@ -8,11 +9,6 @@ import {
   ORIGIN_VALUES,
 } from "@/lib/labels";
 import type { IncidentFilters } from "@/types/incident-manager";
-
-/** El valor de la URL si es uno de los permitidos; si no, ningún filtro. */
-function valido<T extends string>(crudo: string | null, permitidos: readonly T[]): T | undefined {
-  return permitidos.includes(crudo as T) ? (crudo as T) : undefined;
-}
 
 /**
  * Lee los filtros del gestor desde la URL. Nunca se confía en el valor crudo:
@@ -23,9 +19,9 @@ export function useIncidentFilters(): IncidentFilters {
   const searchParams = useSearchParams();
 
   return {
-    status: valido(searchParams.get("status"), MANAGER_STATUS_VALUES),
-    origin: valido(searchParams.get("origin"), ORIGIN_VALUES),
-    branch: valido(searchParams.get("branch"), BRANCH_VALUES),
-    category: valido(searchParams.get("category"), MANAGER_CATEGORY_VALUES),
+    status: valorPermitido(searchParams.get("status"), MANAGER_STATUS_VALUES),
+    origin: valorPermitido(searchParams.get("origin"), ORIGIN_VALUES),
+    branch: valorPermitido(searchParams.get("branch"), BRANCH_VALUES),
+    category: valorPermitido(searchParams.get("category"), MANAGER_CATEGORY_VALUES),
   };
 }
