@@ -22,7 +22,7 @@ from ...schemas import ErrorResponse
 from ..users import service as users_service
 from ..users.database import UserRepository
 from ..users.dependencies import get_user_repository
-from ..users.exceptions import UserNotFoundError
+from ..users.exceptions import NotAllowedError, UserNotFoundError
 from ..users.schemas import User
 from .exceptions import InvalidTokenError
 from .security import decode_access_token_claims
@@ -34,6 +34,9 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 # El 401 en la documentación de `/docs`, para las rutas protegidas.
 UNAUTHORIZED = {401: {"model": ErrorResponse, "description": "Sin token, o token no válido o caducado"}}
+
+# Y el 403, para las que además usan `require_admin`.
+FORBIDDEN = {403: {"model": ErrorResponse, "description": "La cuenta no es de un administrador"}}
 
 
 def unauthorized(detail: str) -> HTTPException:
@@ -78,3 +81,11 @@ def _issued_before_password_change(issued_at: int, user: User) -> bool:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_admin(caller: CurrentUser) -> None:
+    """Para una ruta entera que solo es de administradores: `dependencies=[Depends(require_admin)]`."""
+    try:
+        users_service.ensure_admin(caller)
+    except NotAllowedError as error:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error

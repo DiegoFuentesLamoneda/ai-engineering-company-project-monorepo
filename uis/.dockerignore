@@ -1,0 +1,20 @@
+# Lo que no entra en el contexto de build de uis/Dockerfile.
+
+# Dependencias y builds del portátil: la imagen instala las suyas, para
+# Linux. Las de Windows ni siquiera funcionarían dentro del contenedor
+# (paquetes con binarios nativos, como el compilador de Next o Tailwind).
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+
+# Secretos y configuración local: la configuración llega en tiempo de
+# ejecución desde el .env de la raíz.
+**/.env*
+!**/.env.example
+
+# Logs.
+**/*.log
+
+# El banco de pruebas de talent-core no forma parte del ticket infra-40: el
+# contenedor de interfaces solo sirve el sitio web y el backoffice.
+talent-lab

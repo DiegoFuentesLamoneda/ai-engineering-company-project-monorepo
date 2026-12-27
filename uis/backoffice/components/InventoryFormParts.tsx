@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { INPUT_CLASS } from "@/components/FormField";
+import LoadError from "@/components/LoadError";
 import { OFFICE_LABELS } from "@/lib/labels";
 import type { Asset } from "@/types/inventory";
 
@@ -118,24 +119,22 @@ export function OrderConfirmation({ texto }: { texto: string | null }) {
 
 /** «Cargando…» o el error de la lista de activos, con su «Reintentar». */
 export function AssetsLoadError({ texto, onRetry }: { texto: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-      <p className="font-medium">No se han podido cargar los activos</p>
-      <p className="mt-1">{texto}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-      >
-        Reintentar
-      </button>
-    </div>
-  );
+  return <LoadError titulo="No se han podido cargar los activos" detalle={texto} onRetry={onRetry} />;
 }
 
 /** Una cantidad válida: entero mayor que cero. La API exige lo mismo (gt=0). */
 export function parseQuantity(texto: string): number | null {
   if (!/^\d+$/.test(texto.trim())) return null;
   const n = Number(texto);
+  return n > 0 ? n : null;
+}
+
+/**
+ * Un costo válido: mayor que cero, con dos decimales como mucho. Admite la
+ * coma, que es como se escribe en España.
+ */
+export function parseUnitCost(texto: string): number | null {
+  if (!/^\d{1,8}([.,]\d{1,2})?$/.test(texto.trim())) return null;
+  const n = Number(texto.trim().replace(",", "."));
   return n > 0 ? n : null;
 }

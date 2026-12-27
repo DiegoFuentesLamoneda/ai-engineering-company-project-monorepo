@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError, createIncident } from "@/lib/api";
 import {
   BRANCH_LABELS,
@@ -47,7 +48,7 @@ const VALORES_INICIALES: ValoresFormulario = {
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400 aria-[invalid=true]:border-red-400";
 
 const CLASE_ETIQUETA = "mb-1 block text-xs uppercase tracking-wide text-slate-400";
@@ -133,6 +134,7 @@ export default function IncidentForm() {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [registrada, setRegistrada] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry("incident_create");
 
   // Si la reporta personal de una oficina, la sede es la de esa oficina: se
   // resalta para que no se quede en la primera de la lista sin pensarlo.
@@ -164,6 +166,7 @@ export default function IncidentForm() {
     ) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      telemetria.failed();
       return;
     }
 
@@ -181,10 +184,12 @@ export default function IncidentForm() {
 
     try {
       const incidencia = await createIncident(input);
+      telemetria.completed();
       // Formulario limpio para la siguiente y confirmación con lo registrado.
       setValores(VALORES_INICIALES);
       setRegistrada(incidencia.title);
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido registrar la incidencia. Inténtalo de nuevo.");
         return;
@@ -213,7 +218,7 @@ export default function IncidentForm() {
     : "Si no corresponde a una oficina concreta, usa Central.";
 
   return (
-    <form onSubmit={enviar} noValidate>
+    <form onSubmit={enviar} onChange={telemetria.onChange} noValidate>
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="title" className={CLASE_ETIQUETA}>
@@ -234,7 +239,7 @@ export default function IncidentForm() {
           {errores.title ? (
             <MensajeError id="title" texto={errores.title} />
           ) : (
-            <p id="title-hint" className="mt-1 text-xs text-slate-500">
+            <p id="title-hint" className="mt-1 text-xs text-slate-400">
               {valores.title.length}/{MAX_TITULO} caracteres
             </p>
           )}
@@ -259,7 +264,7 @@ export default function IncidentForm() {
           {errores.description ? (
             <MensajeError id="description" texto={errores.description} />
           ) : (
-            <p id="description-hint" className="mt-1 text-xs text-slate-500">
+            <p id="description-hint" className="mt-1 text-xs text-slate-400">
               {valores.description.length}/{MAX_DESCRIPCION} caracteres
             </p>
           )}
@@ -291,7 +296,7 @@ export default function IncidentForm() {
             <MensajeError id="category" texto={errores.category} />
           ) : (
             valores.category && (
-              <p id="category-hint" className="mt-1 text-xs text-slate-500">
+              <p id="category-hint" className="mt-1 text-xs text-slate-400">
                 {MANAGER_CATEGORY_DESCRIPTIONS[valores.category]}
               </p>
             )
@@ -322,7 +327,7 @@ export default function IncidentForm() {
             <MensajeError id="origin" texto={errores.origin} />
           ) : (
             valores.origin && (
-              <p id="origin-hint" className="mt-1 text-xs text-slate-500">
+              <p id="origin-hint" className="mt-1 text-xs text-slate-400">
                 {ORIGIN_DESCRIPTIONS[valores.origin]}
               </p>
             )
@@ -360,7 +365,7 @@ export default function IncidentForm() {
           ) : (
             <p
               id="branch-hint"
-              className={`mt-1 text-xs ${sedeResaltada ? "text-acento-300" : "text-slate-500"}`}
+              className={`mt-1 text-xs ${sedeResaltada ? "text-acento-300" : "text-slate-400"}`}
             >
               {ayudaSede}
             </p>
