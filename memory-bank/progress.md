@@ -27,6 +27,7 @@ _Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | 6 — Almacenamiento de telemetría | La API valida evento a evento, guarda los válidos en Supabase con un solo INSERT y responde cuántos ha guardado y rechazado. El backoffice no cambia | [`domains/telemetry/`](../services/api/app/domains/telemetry/) · [`003`](../services/api/sql/003_telemetry_events.sql) | `feature/telemetry-storage` | [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22) · en revisión |
 | 6 — Reporte técnico de telemetría | `GET /telemetry/report` con cuatro métricas técnicas calculadas con Pandas, caché de 60 s y solo para administradores. Página `/telemetry` en el backoffice | [`services/telemetry/`](../services/telemetry/) · [`report.py`](../services/api/app/domains/telemetry/report.py) | `feature/telemetry-report` | [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23) · en revisión |
 | 6 — Diseño del pipeline de negocio | Documento de diseño del Reporte Semanal de Desempeño por Oficina y Programa. Parte 1 de 3, sin código | [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md) | `feature/business-pipeline-design` | [#24](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/24) · en revisión |
+| 6 — Pipeline de negocio | Flujo semanal con Prefect: reintentos, caché, carga idempotente y registro de corridas. Tres rutas `/reporting` para leerlo y lanzarlo. Parte 2 de 3 | [`data/pipelines/`](../data/pipelines/) · [`services/reporting/`](../services/reporting/) | `feature/business-pipeline` | [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -311,13 +312,14 @@ Rama `feature/business-pipeline-design`, que sale de `feature/telemetry-report`.
 - [x] **Contexto:** el apéndice de [`CONTEXT.md`](../CONTEXT.md) es ahora el briefing 06b, copiado sin cambios.
 - [x] **Diseño:** [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md), con estado actual, extracción, diagrama, idempotencia, registro de corridas, Prefect, endpoints y preguntas guía. El SQL se probó en un Postgres 16 desechable, no en Supabase.
 
-## Pipeline de desempeño de negocio, parte 2 de 3 — implementado
+## Pipeline de desempeño de negocio, parte 2 de 3 — implementado, en revisión
 
 Rama `feature/business-pipeline`, que sale de `feature/business-pipeline-design`.
 
 - [x] **Pipeline:** [`pipeline.py`](../data/pipelines/pipeline.py), dos flows y siete tasks de Prefect, con reintentos, caché de 1 hora en la transformación, carga idempotente y registro en `reporting.pipeline_runs`. Tablas creadas en Supabase con [`001_reporting.sql`](../data/pipelines/sql/001_reporting.sql).
 - [x] **Rutas:** las tres de [`services/reporting/`](../services/reporting/README.md), solo para administradores. 514 pruebas en la API. Recorrido completo probado en contenedores con un Postgres de prueba: 200, 202, 404, 409 y 503.
 - [x] **Primera corrida en Supabase:** `completed`, semana del 14/12/2026, 0 filas porque los eventos de telemetría empiezan en la semana del 21/12.
+- [x] **Cierre:** PR hacia `main`: [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25), abierta el 27/12/2026. Incluye las #16 a #24 mientras sigan abiertas.
 - [ ] **Corrida con filas reales:** la semana del 21/12 cierra el 28/12/2026 a las 00:00 UTC. Basta con repetir el comando.
 - [ ] **Por decidir (Diego):** activarlo en el VPS, tras medir la memoria; quién ve el reporte además de los administradores; por dónde llegan los avisos; y un usuario de base de datos propio.
 - [ ] **Parte 3:** subflows y pruebas del pipeline.
