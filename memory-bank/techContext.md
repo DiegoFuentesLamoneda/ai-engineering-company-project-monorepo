@@ -342,8 +342,8 @@ Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el deta
 - **La unidad es la semana ISO en UTC**, que se recalcula entera en una transacción. Nunca se suma sobre lo guardado.
 - **Prefect no calcula nada.** Los flows y las tasks están en `pipeline.py`; los cálculos y el SQL, en `business_performance/`, que se prueba sin él. La API lo importa solo al lanzar una corrida, porque tarda segundos en cargar.
 - **Una sola corrida a la vez.** La impone un índice único parcial en `reporting.pipeline_runs`, no el código. Una corrida `running` de más de 30 minutos se da por abandonada.
-- **Prefect y el proceso semanal son contenedores del perfil `pipeline`**, sin puertos publicados: su interfaz no pide contraseña. Ocupan unos 400 MiB y el VPS tiene 1 GB: medir antes de activarlos allí.
-- **La conexión del pipeline es la misma que la de la API.** Pendiente un usuario propio con permisos mínimos.
+- **Prefect y el proceso semanal son contenedores del perfil `pipeline`**, sin puertos publicados: su interfaz no pide contraseña. Ocupan unos 400 MiB y al VPS le quedan 241 disponibles (27/12/2026): no se activan allí, el pipeline se lanza a mano.
+- **La conexión del pipeline es la misma que la de la API.** El usuario propio con permisos mínimos se creará al activar el horario en un servidor.
 - **El servidor de Prefect necesita Python 3.13.** Con 3.12, la 3.9.9 no programa ninguna corrida.
 - **Fuera de Docker, `PREFECT_HOME` es el del usuario** y su conexión apunta a la Supabase real. En pruebas hay que fijar otro.
 - **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.

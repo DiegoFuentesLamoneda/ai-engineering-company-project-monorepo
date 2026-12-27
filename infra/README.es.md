@@ -131,7 +131,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 
 ### Limitaciones conocidas
 
-- **El pipeline de negocio no está activado en el VPS.** Necesita unos 400 MiB y el servidor tiene 1 GB para todo. Antes hay que medir la memoria libre.
+- **El pipeline de negocio no está activado en el VPS.** Necesita unos 400 MiB y quedan 241 disponibles (medido el 27/12/2026). Se lanza a mano hasta tener un servidor con 2 GB o más.
 - **Producción y desarrollo comparten el proyecto de Supabase.** Solo hay uno, así que el inventario es el mismo en los dos entornos. Lo correcto sería un proyecto por entorno.
 - **El TinyDB de producción empieza vacío.** Las cuentas se crean desde «Crear una cuenta» o con `docker compose ... exec api python -m app.create_admin`.
 - **Se construye en el propio VPS.** Con 1 vCPU, `next build` tarda unos minutos y tira de swap. El siguiente paso natural es construir las imágenes en CI y publicarlas en un registro.

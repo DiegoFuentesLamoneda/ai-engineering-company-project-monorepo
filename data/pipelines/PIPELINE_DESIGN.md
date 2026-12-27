@@ -508,7 +508,7 @@ La primera vez hay que crear las tablas y registrar la conexión: los pasos est�
 | Qué | Dónde | Por qué |
 | --- | --- | --- |
 | Conexión a Supabase | Block `SqlAlchemyConnector` llamado `nexova-supabase`, del paquete `prefect-sqlalchemy` | Prefect cifra la contraseña y no la enseña en su interfaz. El código solo conoce el nombre del block |
-| Usuario de esa conexión | **Hoy, el mismo que la API.** Pendiente: uno propio en Postgres, con lectura en `telemetry_events` y escritura solo en `reporting` | Con el propio, el modo «solo lectura» lo impondría la base de datos. Hoy depende del código, que solo hace `SELECT` sobre `telemetry_events`. Como no sería dueño de las tablas, necesitaría permiso explícito en RLS |
+| Usuario de esa conexión | **Hoy, el mismo que la API.** Se creará uno propio al activar el pipeline en un servidor: en Postgres, con lectura en `telemetry_events` y escritura solo en `reporting` | Con el propio, el modo «solo lectura» lo impondría la base de datos. Hoy depende del código, que solo hace `SELECT` sobre `telemetry_events`. Como no sería dueño de las tablas, necesitaría permiso explícito en RLS |
 | Horario | En el *deployment* del flow | Se cambia sin tocar los cálculos |
 | Monedas por oficina, reintentos y límites | Constantes en el código | No son secretos, y cambiarlos debe pasar por una revisión |
 
@@ -518,8 +518,9 @@ Ninguna credencial va en el repositorio ni en los parámetros de un flow, que se
 
 - **La versión de Prefect: decidida.** La **3.9.9**, con `fastapi` 0.165.2 también en la API. Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que tenía la API: la 3.8.8, propuesta al principio, se instala pero falla con `Body() got an unexpected keyword argument 'min_items'`. Las 503 pruebas de la API pasan con la nueva (27/12/2026).
 - **Dónde corre: implementado, sin desplegar.** Dos contenedores junto a la API: `prefect`, el servidor, y `pipelines`, el proceso con `--serve`. Solo arrancan con `docker compose --profile pipeline up`, y no publican ningún puerto porque la interfaz de Prefect no pide contraseña. Es software libre, sin cuota.
-- **Memoria.** Entre los dos ocupan unos 400 MiB: 250 el servidor y hasta 150 el proceso. El VPS tiene 1 GB de RAM para todo, así que **antes de activar el perfil allí hay que medir cuánta queda libre**. Mientras tanto, el pipeline se lanza con el comando de la [sección 4.4](#44-frecuencia-y-comando).
-- **Sin decidir: por dónde llegan los avisos** de la [sección 3.4](#34-cuándo-hay-que-avisar). El BRIEFING no fija un canal.
+- **Memoria.** Entre los dos ocupan unos 400 MiB: 250 el servidor y hasta 150 el proceso. **Decidido: no se activa en el VPS actual.** Medido el 27/12/2026, tiene 957 MiB en total y 241 disponibles, con 506 ya en swap. El pipeline se lanza a mano con el comando de la [sección 4.4](#44-frecuencia-y-comando) hasta que haya un servidor con 2 GB o más.
+- **El horario: probado el 27/12/2026** en contenedores, con una base de datos de prueba. `--serve` registra el lunes a las 05:00 UTC y completa tanto la corrida pedida a mano como la que lanza el horario, probada con un cron de cada minuto.
+- **Por dónde llegan los avisos: decidido.** Por ahora, solo en la página del reporte. Mientras el pipeline se lance a mano, quien lo lanza ve el fallo en la terminal. Al activar el horario hará falta un correo, porque nadie estará mirando ([sección 3.4](#34-cuándo-hay-que-avisar)).
 
 ---
 

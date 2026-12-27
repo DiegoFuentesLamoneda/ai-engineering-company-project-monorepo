@@ -322,7 +322,7 @@ Rama `feature/business-pipeline`, que sale de `feature/business-pipeline-design`
 - [x] **Primera corrida en Supabase:** `completed`, semana del 14/12/2026, 0 filas porque los eventos de telemetría empiezan en la semana del 21/12.
 - [x] **Cierre:** PR hacia `main`: [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25), abierta el 27/12/2026. Incluye las #16 a #24 mientras sigan abiertas.
 - [ ] **Corrida con filas reales:** la semana del 21/12 cierra el 28/12/2026 a las 00:00 UTC. Basta con repetir el comando.
-- [ ] **Por decidir (Diego):** activarlo en el VPS, tras medir la memoria; por dónde llegan los avisos; y un usuario de base de datos propio.
+- [x] **Decidido (27/12/2026):** no se activa en el VPS actual, con 241 MiB disponibles de los 400 que necesita: se lanza a mano. Los avisos, solo en la página del reporte. El correo y el usuario de base de datos propio se harán al activar el horario en un servidor mayor. Detalle en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md), secciones 4.5 y 4.6.
 
 ## Pipeline de desempeño de negocio, parte 3 de 3 — implementado, en revisión
 
@@ -333,7 +333,8 @@ Rama `feature/business-pipeline-subflows`, que sale de `feature/business-pipelin
 - [x] **Reporte:** página [`/reporting`](../uis/backoffice/README.md#reporte-semanal-reporting), solo para administradores. Comprobada en Chromium con datos de prueba, en escritorio y en móvil. Falta verla con filas reales.
 - [x] **Adicional:** aviso en la página si la última corrida falló.
 - [x] **Cierre:** PR hacia `main`: [#26](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/26), abierta el 27/12/2026. Incluye las #16 a #25 mientras sigan abiertas.
-- [ ] **Por decidir (Diego):** los nombres visibles de los programas («Incorporación», «Liderazgo básico», «Ventas B2B»).
+- [x] **Horario:** `--serve` probado en contenedores tras dividir el flow, con una corrida a mano y otra del horario, las dos completadas.
+- [x] **Decidido (27/12/2026):** los nombres visibles de los programas se quedan como están: «Incorporación», «Liderazgo básico» y «Ventas B2B».
 
 ## Próximo
 
