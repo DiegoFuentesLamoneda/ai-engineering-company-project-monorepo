@@ -20,7 +20,7 @@
 | [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría), `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`) y `telemetry` (valida los eventos del backoffice y los guarda en Supabase, y sirve el informe técnico a los administradores). Todo menos el registro, el login, la recuperación de contraseña y el envío de telemetría pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
 | [`docker-compose.yml`](../docker-compose.yml) · [`docker-compose.prod.yml`](../docker-compose.prod.yml) · [`uis/Dockerfile`](../uis/Dockerfile) · [`services/Dockerfile`](../services/Dockerfile) · [`infra/caddy/`](../infra/caddy/) | Entorno en contenedores: `uis` (website :3000 y backoffice :3001) y `api` (:8000) en desarrollo; en el VPS, además, Caddy con HTTPS | Docker, Compose v2, Node 24 Alpine, Python 3.12 slim, Caddy 2 | infra-40 |
 
-Las carpetas `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
+`data/pipelines/` solo tiene por ahora el [diseño del pipeline de negocio](../data/pipelines/PIPELINE_DESIGN.md). El resto de `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
 
 ## Versiones fijadas
 
@@ -328,6 +328,15 @@ Decidido el 27/12/2026. Qué mide cada función, en [`services/telemetry/README.
 - **La página `/telemetry` está en el menú de todos**, con el aviso «solo administradores»: la interfaz no mira el rol y quien bloquea es la API. Su evento `page_viewed` va en la sección `other`, para no ampliar el contrato.
 - **Un tipo de evento o una pantalla nuevos necesitan su etiqueta** en [`lib/labels.ts`](../uis/backoffice/lib/labels.ts); el tipo de evento, además, en `types/telemetry-report.ts`.
 - **La clave de su caché son las fechas pedidas, no el período resuelto:** sin fechas, «ahora» cambia en cada petición y nunca acertaría. Los eventos nuevos no la invalidan. `TTLCache` borra las claves caducadas al guardar.
+
+### Pipeline de desempeño de negocio: diseñado, sin implementar
+
+Decidido el 27/12/2026. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md).
+
+- **Lee `telemetry_events` y escribe solo en el esquema `reporting`.** `services/telemetry/analysis.py` y `GET /telemetry/report` no se tocan.
+- **La unidad es la semana ISO en UTC**, que se recalcula entera en una transacción. Nunca se suma sobre lo guardado.
+- **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.
+- **Prefect 3.9.9 no se puede instalar con la API:** exige `fastapi` 0.165 y la API fija la 0.162.0. La 3.8.8 resuelve. Añadirla está pendiente de confirmar.
 
 ### CI acotada por rutas
 

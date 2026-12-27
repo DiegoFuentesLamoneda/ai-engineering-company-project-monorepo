@@ -97,6 +97,17 @@ Lo fija el briefing [`06a-telemetry.es.md`](../docs/contexts/06a-telemetry.es.md
 | `product_category`: `training_kit`, `certification`, `onboarding_equipment` | `Asset.product_category` | **No equivale a `category`**: `training_materials` puede ser un kit o un certificado |
 | `programme_id` | `Asset.programme_id` | Programa o área al que pertenece el material. Los equipos, `onboarding` (decisión de Diego, 24/12/2026) |
 
+### Vocabulario del reporte semanal de negocio
+
+Lo fija el briefing [`06b-data-pipelines.es.md`](../docs/contexts/06b-data-pipelines.es.md). El **Reporte Semanal de Desempeño por Oficina y Programa** es para Laura (CEO) y Elena (Gerente de L&D), listo cada lunes por la mañana. Una fila por `office`, `programme_id` y `week_start`:
+
+| Campo | Qué es |
+| --- | --- |
+| `total_material_cost` | Suma de `quantity × unit_cost` de las entradas, en la moneda de la oficina |
+| `kits_delivered_count` | Número de órdenes de salida, **no de unidades** (decisión de Diego, 27/12/2026) |
+| `shortage_events_count` | Veces que el stock cayó por debajo del mínimo |
+| `cost_variance_events_count` | Variaciones de costo, **subidas y bajadas** (decisión de Diego, 27/12/2026) |
+
 ### Vocabulario de tickets de soporte — analizador de incidencias
 
 Lo fija el briefing [`incidents-file-analysis.es.md`](../docs/contexts/proyectos/incidents-file-analysis.es.md). Interlocutor: **Roberto Díaz** (Customer Support Lead). Los valores se usan literalmente:
@@ -171,3 +182,4 @@ Anotadas para que nadie invente una respuesta:
 
 - El briefing del analizador de incidencias dice en su introducción que el fichero de prueba tiene **1,000 filas**, y en "Distribución de datos" que tiene **100**. El fichero entregado tiene 100 y los valores esperados son de 100.
 - `CONTEXT.md` nombra a **Megan Clarke** como responsable de Ventas en la descripción de la organización y a **Marcos Ibáñez** en la ficha del departamento. No está resuelto cuál es el vigente. Si un entregable necesita ese nombre, hay que preguntar antes de elegir.
+- El briefing 06b no dice quién puede abrir el reporte semanal ni por dónde se avisa si falla. Hay que decidirlo antes de implementarlo.

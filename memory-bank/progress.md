@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23)._
+_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; diseño del pipeline de negocio terminado)._
 
 ## Entregado
 
@@ -26,6 +26,7 @@ _Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | 6 — Captura de telemetría | 18 eventos del backoffice por una única función `track()`, con lotes, `sendBeacon` y reintentos. La API los valida y responde, sin guardar | [`lib/telemetry.ts`](../uis/backoffice/lib/telemetry.ts) · [`services/api/`](../services/api/) | `feature/telemetry-capture` | [#21](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/21) · en revisión |
 | 6 — Almacenamiento de telemetría | La API valida evento a evento, guarda los válidos en Supabase con un solo INSERT y responde cuántos ha guardado y rechazado. El backoffice no cambia | [`domains/telemetry/`](../services/api/app/domains/telemetry/) · [`003`](../services/api/sql/003_telemetry_events.sql) | `feature/telemetry-storage` | [#22](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/22) · en revisión |
 | 6 — Reporte técnico de telemetría | `GET /telemetry/report` con cuatro métricas técnicas calculadas con Pandas, caché de 60 s y solo para administradores. Página `/telemetry` en el backoffice | [`services/telemetry/`](../services/telemetry/) · [`report.py`](../services/api/app/domains/telemetry/report.py) | `feature/telemetry-report` | [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23) · en revisión |
+| 6 — Diseño del pipeline de negocio | Documento de diseño del Reporte Semanal de Desempeño por Oficina y Programa. Parte 1 de 3, sin código | [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md) | `feature/business-pipeline-design` | En revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -303,9 +304,18 @@ Rama `feature/telemetry-report`, que sale de `feature/telemetry-storage`. Proyec
 - [x] **Cierre:** PR hacia `main`: [#23](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/23), abierta el 27/12/2026. Incluye las #16 a #22 mientras sigan abiertas.
 - [x] **Producción:** desplegado en el VPS el 27/12/2026, que ahora sigue la rama `feature/telemetry-report`. Comprobado: la web, el login y `/telemetry` responden, la ruta del informe da 401 sin sesión y el informe se calcula allí con los eventos reales. Imágenes anteriores guardadas allí como `nexova-uis:pre-reporte` y `nexova-api:pre-reporte`.
 
+## Pipeline de desempeño de negocio, parte 1 de 3 — diseño terminado, en revisión
+
+Rama `feature/business-pipeline-design`, que sale de `feature/telemetry-report`. Solo diseño: no hay código, tablas ni dependencias nuevas.
+
+- [x] **Contexto:** el apéndice de [`CONTEXT.md`](../CONTEXT.md) es ahora el briefing 06b, copiado sin cambios.
+- [x] **Diseño:** [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md), con estado actual, extracción, diagrama, idempotencia, registro de corridas, Prefect, endpoints y preguntas guía. El SQL se probó en un Postgres 16 desechable, no en Supabase.
+- [ ] **Parte 2 (implementación):** decidir antes la versión de Prefect, dónde corre, quién ve el reporte y por dónde llegan los avisos.
+- [ ] **Parte 3:** subflows y pruebas.
+
 ## Próximo
 
-Contenedorización (infra-40) en revisión. Después: pipelines de datos (6b), RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Pipeline de desempeño de negocio, partes 2 y 3 (6b). Después: RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 
