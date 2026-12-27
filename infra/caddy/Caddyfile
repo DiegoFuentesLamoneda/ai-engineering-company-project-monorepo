@@ -1,0 +1,36 @@
+# Caddy: la única puerta de entrada al stack de producción del VPS
+# (servicio caddy de docker-compose.prod.yml).
+#
+# Por cada nombre de host, Caddy pide y renueva solo el certificado de
+# Let's Encrypt y redirige HTTP a HTTPS. Detrás, habla con el contenedor de
+# interfaces por nombre de servicio (uis) dentro de la red nexova-net. La API
+# no tiene entrada propia: el backoffice la alcanza por su proxy /nexova-api.
+#
+# Los hosts vienen del .env del VPS. Sin dominio propio se usa sslip.io, un
+# DNS público que resuelve <ip-con-guiones>.sslip.io a esa IP, por ejemplo:
+#   NEXOVA_WEBSITE_HOST=46-101-176-226.sslip.io
+#   NEXOVA_BACKOFFICE_HOST=backoffice.46-101-176-226.sslip.io
+
+{$NEXOVA_WEBSITE_HOST} {
+	encode zstd gzip
+
+	# http-server solo admite una caducidad para todo el sitio; aquí se separa
+	# por tipo de archivo. Se reemplaza la cabecera que ya viene de él (">": al
+	# salir la respuesta), así que un 404, que no la trae, no se guarda.
+	#   - Imágenes: un día, y una semana más sirviendo la copia mientras se
+	#     actualiza. Una versión antigua no rompe nada.
+	#   - El resto (páginas, JavaScript, CSS): se pregunta siempre si ha
+	#     cambiado. Sus nombres no llevan versión: con caducidad, tras un
+	#     despliegue se mezclaría un HTML nuevo con un JavaScript antiguo.
+	@imagenes path *.svg
+	@resto not path *.svg
+	header @imagenes >Cache-Control ^.*$ "public, max-age=86400, stale-while-revalidate=604800"
+	header @resto >Cache-Control ^.*$ no-cache
+
+	reverse_proxy uis:3000
+}
+
+{$NEXOVA_BACKOFFICE_HOST} {
+	encode zstd gzip
+	reverse_proxy uis:3001
+}

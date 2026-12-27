@@ -22,6 +22,7 @@ from ..profiles import service as profiles_service
 from ..profiles.database import ProfileRepository
 from ..profiles.dependencies import get_profile_repository
 from ..profiles.exceptions import ProfileNotFoundError
+from ..profiles.schemas import ProfileRead
 from ..users import service as users_service
 from ..users.database import UserRepository
 from ..users.dependencies import get_user_repository
@@ -74,4 +75,9 @@ def me(
         profile = profiles_service.get_profile(profiles, caller.id)
     except ProfileNotFoundError as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from None
-    return Me(id=caller.id, email=caller.email, role=caller.role, profile=profile)
+    return Me(
+        id=caller.id,
+        email=caller.email,
+        role=caller.role,
+        profile=ProfileRead.model_validate(profile, from_attributes=True),
+    )

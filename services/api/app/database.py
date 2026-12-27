@@ -5,7 +5,7 @@ La API trabaja con **dos bases de datos a la vez**, y cada una guarda lo suyo:
 | Base de datos | Qué guarda | Dónde se abre |
 | --- | --- | --- |
 | TinyDB (ficheros JSON en `storage/`) | Cuentas, perfiles, tokens de contraseña, proveedores, incidencias | El `database.py` de cada dominio. `main.lifespan` los abre al arrancar |
-| Postgres en Supabase | El inventario: activos, entradas y salidas | Aquí: `build_engine`. `main.lifespan` lo crea al arrancar |
+| Postgres en Supabase | El inventario (activos, entradas y salidas) y los eventos de telemetría | Aquí: `build_engine`. `main.lifespan` lo crea al arrancar |
 
 Las órdenes del inventario guardan el `user_uuid` de quien las registra, que
 es el `id` de su cuenta en TinyDB. En Supabase no hay tabla de usuarios: el
@@ -47,12 +47,15 @@ def build_engine(database_url: str):
     - El pool es pequeño a propósito: el *transaction pooler* de Supabase ya
       reparte las conexiones reales a Postgres entre todos sus clientes, y el
       plan gratuito limita cuántas acepta.
+    - `hide_parameters`: si una consulta falla, su error no lleva los valores.
+      Acabarían en el log, y entre ellos hay datos de personas.
     """
     return create_engine(
         _with_psycopg2(database_url),
         pool_pre_ping=True,
         pool_size=5,
         max_overflow=5,
+        hide_parameters=True,
     )
 
 

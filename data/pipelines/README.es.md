@@ -6,3 +6,7 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 
 - **Propósito principal**: unificar en un único lugar la lógica de movimiento y transformación de datos que soporta las aplicaciones y analíticas de la compañía.
 - **Recomendación**: documenta aquí los pipelines que vayas añadiendo, describiendo su objetivo, orígenes/destinos de datos, dependencias y cómo ejecutarlos en desarrollo, pruebas y producción.
+
+## Pipelines
+
+- [`PIPELINE_DESIGN.md`](./PIPELINE_DESIGN.md): diseño del pipeline de desempeño de negocio, que producirá el Reporte Semanal de Desempeño por Oficina y Programa. Todavía sin código.

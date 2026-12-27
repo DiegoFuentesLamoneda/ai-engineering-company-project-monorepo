@@ -29,8 +29,9 @@ relaciones (`Relationship`), y esa línea los convierte en texto.
 """
 
 from datetime import UTC, datetime
+from decimal import Decimal
 
-from sqlmodel import CheckConstraint, DateTime, Field, Relationship, SQLModel
+from sqlmodel import CheckConstraint, DateTime, Field, Numeric, Relationship, SQLModel
 
 # Valores permitidos, literales del ticket. Se repiten en `schemas.py`, que
 # es donde se validan las peticiones; aquí sirven para que Postgres también
@@ -39,6 +40,11 @@ from sqlmodel import CheckConstraint, DateTime, Field, Relationship, SQLModel
 CATEGORIES = ("hardware", "peripherals", "office_supplies", "training_materials")
 OFFICES = ("Valencia", "Miami")
 EXIT_TYPES = ("allocation", "consumption")
+# Los tres tipos de material del BRIEFING de telemetría (CONTEXT.md). No
+# sustituyen a CATEGORIES: aquella clasifica el activo, esta agrupa las métricas.
+PRODUCT_CATEGORIES = ("training_kit", "certification", "onboarding_equipment")
+# Equivale al «stock bajo» que enseña el backoffice: de 1 a 5 unidades.
+DEFAULT_MIN_STOCK = 6
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -60,6 +66,9 @@ class Asset(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint(_in("category", CATEGORIES), name="asset_category_valid"),
         CheckConstraint(_in("office", OFFICES), name="asset_office_valid"),
+        # Un CHECK con NULL no falla: el material de oficina la deja vacía.
+        CheckConstraint(_in("product_category", PRODUCT_CATEGORIES), name="asset_product_category_valid"),
+        CheckConstraint("min_stock >= 1", name="asset_min_stock_positive"),
     )
 
     # `None` hasta que se guarda: el número lo pone Postgres (autoincremental).
@@ -69,6 +78,14 @@ class Asset(SQLModel, table=True):
     sku: str = Field(unique=True, index=True)
     category: str
     office: str
+    # Los tres datos que piden las métricas (docs/telemetry/telemetry-plan.md,
+    # R1 a R3). `create_all` no añade columnas a una tabla que ya existe: en
+    # Supabase las crea `sql/001_telemetry_inventory_columns.sql`.
+    product_category: str | None = None
+    programme_id: str | None = None
+    min_stock: int = Field(
+        default=DEFAULT_MIN_STOCK, sa_column_kwargs={"server_default": str(DEFAULT_MIN_STOCK)}
+    )
 
     # Relaciones: `asset.entries` y `asset.exits` dan sus órdenes. No son
     # columnas; las rellena SQLModel con una consulta cuando se piden.
@@ -83,6 +100,7 @@ class AssetEntry(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint("quantity > 0", name="asset_entry_quantity_positive"),
         CheckConstraint(_in("office", OFFICES), name="asset_entry_office_valid"),
+        CheckConstraint("unit_cost > 0", name="asset_entry_unit_cost_positive"),
     )
 
     id: int | None = Field(default=None, primary_key=True)
@@ -93,6 +111,9 @@ class AssetEntry(SQLModel, table=True):
     quantity: int
     supplier: str
     office: str
+    # Costo por unidad en la moneda de la oficina: euros en Valencia, dólares
+    # en Miami (R4). Nulo en las entradas anteriores a esta columna.
+    unit_cost: Decimal | None = Field(default=None, sa_type=Numeric(10, 2))
     created_at: datetime = Field(default_factory=_now_utc, sa_type=DateTime(timezone=True))
     # UUID de la cuenta de TinyDB que registró la entrada. Sin clave foránea.
     user_uuid: str = Field(index=True)
