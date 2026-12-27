@@ -21,7 +21,9 @@ from app.domains.suppliers.database import SupplierRepository
 from app.main import create_app
 from http_client import request
 
-DOMAINS = Path(__file__).parents[1] / "app" / "domains"
+API = Path(__file__).parents[1]
+# El router del reporte de negocio vive fuera de la API, pero se publica con ella.
+ROUTERS = [*(API / "app" / "domains").glob("*/router.py"), API.parent / "reporting" / "router.py"]
 METHODS = {"get", "post", "put", "patch", "delete"}
 
 # Lo que se guarda: en TinyDB o en las tablas de Supabase. Nunca se publica.
@@ -33,7 +35,7 @@ SECRET_FIELDS = {"hashed_password", "password_changed_at", "token_hash", "user_i
 
 def route_decorators():
     """Cada `@router.get(...)` del código, con el nombre de su función."""
-    for path in sorted(DOMAINS.glob("*/router.py")):
+    for path in sorted(ROUTERS):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue

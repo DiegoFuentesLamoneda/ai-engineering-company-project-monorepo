@@ -18,8 +18,9 @@ Todo Nexova arranca con un solo comando, igual en cualquier máquina del equipo 
 | [`docker-compose.yml`](../docker-compose.yml) | Entorno de **desarrollo**: dos servicios, `uis` y `api`, con recarga en caliente |
 | [`docker-compose.prod.yml`](../docker-compose.prod.yml) | Lo que cambia en **producción**. Se aplica encima del anterior |
 | [`uis/Dockerfile`](../uis/Dockerfile) · [`uis/start.sh`](../uis/start.sh) | Contenedor de interfaces: el sitio web en el 3000 y el backoffice en el 3001. Tiene dos destinos de build, `dev` y `prod` |
+| [`data/pipelines/Dockerfile`](../data/pipelines/Dockerfile) | Contenedor de Prefect y del pipeline de negocio: Python 3.13. Solo con el perfil `pipeline` |
 | [`services/Dockerfile`](../services/Dockerfile) | Contenedor de la API: Python 3.12, `uv` y `uvicorn` |
-| `uis/.dockerignore` · `services/.dockerignore` · `packages/shared/.dockerignore` | Lo que no entra en cada imagen: dependencias del portátil, secretos, pruebas, logs y datos |
+| `uis/.dockerignore` · `services/.dockerignore` · `packages/shared/.dockerignore` · `data/pipelines/.dockerignore` | Lo que no entra en cada imagen: dependencias del portátil, secretos, pruebas, logs y datos |
 | [`caddy/Caddyfile`](./caddy/Caddyfile) | La puerta de entrada de producción, con HTTPS automático |
 | [`.env.example`](../.env.example) | Todas las variables, sin secretos. Se copia a `.env` |
 
@@ -42,6 +43,8 @@ Los secretos que hay que rellenar en el `.env` son `NEXOVA_API_JWT_SECRET_KEY` y
 | http://localhost:3001 | Backoffice |
 | http://localhost:8000/docs | API (documentación interactiva) |
 
+**Con el pipeline de negocio:** `docker compose --profile pipeline up --build` arranca dos servicios más, `prefect` y `pipelines`, que calculan el reporte cada lunes. No publican puertos. Ocupan unos 400 MiB. Ver [`data/pipelines/`](../data/pipelines/README.es.md).
+
 Otros comandos útiles:
 - `docker compose ps`: estado de los servicios.
 - `docker compose logs -f uis`: los logs de un servicio en directo.
@@ -56,7 +59,7 @@ El código del host entra en cada contenedor con un bind mount, así que no hace
 | --- | --- | --- |
 | `uis/website/*.html` o `src/input.css` | Tailwind en modo watch reescribe `styles.css`; `http-server` sirve sin caché | Recargar el navegador |
 | `uis/backoffice/**` | `next dev` | Al momento (Fast Refresh) |
-| `services/api/app/**` o el paquete `incident-analysis` | `uvicorn --reload` | En unos 3 s |
+| `services/api/app/**`, `services/telemetry/`, `services/reporting/`, `data/pipelines/business_performance/` o el paquete `incident-analysis` | `uvicorn --reload` | En unos 3 s |
 
 Los `node_modules` y el `.next` de dentro del contenedor no son los del host: los tapan volúmenes anónimos. Los del portátil son de Windows y no funcionarían en Linux.
 
@@ -128,6 +131,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 
 ### Limitaciones conocidas
 
+- **El pipeline de negocio no está activado en el VPS.** Necesita unos 400 MiB y el servidor tiene 1 GB para todo. Antes hay que medir la memoria libre.
 - **Producción y desarrollo comparten el proyecto de Supabase.** Solo hay uno, así que el inventario es el mismo en los dos entornos. Lo correcto sería un proyecto por entorno.
 - **El TinyDB de producción empieza vacío.** Las cuentas se crean desde «Crear una cuenta» o con `docker compose ... exec api python -m app.create_admin`.
 - **Se construye en el propio VPS.** Con 1 vCPU, `next build` tarda unos minutos y tira de swap. El siguiente paso natural es construir las imágenes en CI y publicarlas en un registro.

@@ -1,8 +1,9 @@
 # Entorno de desarrollo de Nexova en contenedores (ticket infra-40).
 #
 #   docker compose up        → levanta toda la plataforma
-#   docker compose ps        → estado de los dos servicios
+#   docker compose ps        → estado de los servicios
 #   docker compose down      → la para y borra los contenedores
+#   docker compose --profile pipeline up → además, Prefect y el pipeline semanal
 #
 # Antes de la primera vez: copiar .env.example a .env y rellenar los
 # secretos. Todas las variables salen de ese .env; aquí no hay ningún valor
@@ -12,6 +13,13 @@
 # | -------- | --------------------------------- | --------------------- |
 # | uis      | website (estático) y backoffice   | :3000 y :3001         |
 # | api      | API FastAPI con --reload          | :8000 (/docs)         |
+#
+# Con el perfil `pipeline`, dos más, sin puerto en el host:
+#
+# | Servicio  | Qué corre                                                  |
+# | --------- | ---------------------------------------------------------- |
+# | prefect   | Servidor de Prefect: horario, estados y logs               |
+# | pipelines | Lanza el reporte de negocio cada lunes, o cuando lo pide la API |
 #
 # Los servicios se hablan por la red nexova-net y por nombre de servicio: el
 # backoffice llega a la API en http://api:8000, nunca en localhost (dentro de
@@ -66,6 +74,8 @@ services:
       # vez de abrir todo el repositorio al build.
       additional_contexts:
         shared: ./packages/shared
+        # Y el reporte de negocio importa sus consultas de data/pipelines.
+        pipelines: ./data/pipelines
     # El CMD de la imagen, con la recarga limitada al código: sin
     # --reload-dir, uvicorn vigilaría también el .venv del host que entra con
     # el bind mount (más de mil archivos .py que no son nuestros).
@@ -82,6 +92,10 @@ services:
       - --reload-dir
       - /repo/services/telemetry
       - --reload-dir
+      - /repo/services/reporting
+      - --reload-dir
+      - /repo/data/pipelines/business_performance
+      - --reload-dir
       - /repo/packages/shared/incident-analysis/incident_analysis
     ports:
       - "8000:8000"
@@ -95,12 +109,17 @@ services:
       NEXOVA_API_CORS_ORIGINS: ${NEXOVA_API_CORS_ORIGINS:?Falta NEXOVA_API_CORS_ORIGINS en .env}
       # Con valor por defecto: un .env anterior a la telemetría sigue sirviendo.
       TELEMETRY_ENDPOINT: ${TELEMETRY_ENDPOINT:-http://localhost:8000/telemetry/events}
+      # Sin el perfil `pipeline` no hay nadie ahí: lanzar una corrida a mano
+      # responde 503, y el resto de la API funciona igual.
+      PREFECT_API_URL: ${PREFECT_API_URL:-http://prefect:4200/api}
     volumes:
       # El código de la API y el del paquete compartido, del host: --reload
       # recoge cada cambio. Los datos de TinyDB (storage/) también llegan por
       # aquí: en desarrollo son los mismos usuarios que fuera de Docker.
       - ./services/api:/repo/services/api
       - ./services/telemetry:/repo/services/telemetry
+      - ./services/reporting:/repo/services/reporting
+      - ./data/pipelines/business_performance:/repo/data/pipelines/business_performance
       - ./packages/shared/incident-analysis/incident_analysis:/repo/packages/shared/incident-analysis/incident_analysis
     healthcheck:
       # Lista cuando /docs responde. python está en la imagen; curl no.
@@ -111,6 +130,50 @@ services:
       start_period: 10s
     networks:
       - nexova
+
+  # Sin puerto en el host a propósito: la interfaz de Prefect no pide
+  # contraseña, y desde ella se pueden lanzar corridas.
+  prefect:
+    profiles: ["pipeline"]
+    build: ./data/pipelines
+    image: nexova-pipelines
+    command: ["prefect", "server", "start", "--host", "0.0.0.0"]
+    environment:
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    volumes:
+      # Horario, historial de corridas y conexión cifrada.
+      - prefect-data:/root/.prefect
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - nexova
+
+  pipelines:
+    profiles: ["pipeline"]
+    image: nexova-pipelines
+    # La imagen la construye el servicio prefect.
+    pull_policy: never
+    # Registra la conexión en cada arranque: si cambia la contraseña en .env,
+    # basta con recrear el contenedor.
+    command: ["sh", "-c", "python -m business_performance.database && exec python pipeline.py --serve"]
+    init: true
+    environment:
+      PREFECT_API_URL: ${PREFECT_API_URL:-http://prefect:4200/api}
+      # Por ahora, el mismo usuario que la API. Uno con menos permisos está
+      # pendiente: data/pipelines/PIPELINE_DESIGN.md, sección 4.5.
+      NEXOVA_PIPELINE_DATABASE_URL: ${NEXOVA_API_DATABASE_URL:?Falta NEXOVA_API_DATABASE_URL en .env}
+    depends_on:
+      prefect:
+        condition: service_healthy
+    networks:
+      - nexova
+
+volumes:
+  prefect-data:
 
 networks:
   nexova:

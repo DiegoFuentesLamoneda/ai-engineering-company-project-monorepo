@@ -36,6 +36,13 @@ services:
       - api-storage:/repo/services/api/storage
     restart: unless-stopped
 
+  # Solo con --profile pipeline.
+  prefect:
+    restart: unless-stopped
+
+  pipelines:
+    restart: unless-stopped
+
   caddy:
     image: caddy:2-alpine
     ports:

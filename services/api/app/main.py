@@ -10,14 +10,16 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from nexova_reporting.router import build_router as build_reporting_router
 from sqlmodel import SQLModel
 
 from .cache import TTLCache
 from .config import Settings, load_settings
-from .database import build_engine, close_data_api
+from .database import build_engine, close_data_api, get_db
+from .domains.auth.dependencies import FORBIDDEN, UNAUTHORIZED, require_admin
 from .domains.auth.router import router as auth_router
 from .domains.incidents.database import IncidentRepository
 from .domains.incidents.router import manager as incident_manager_router
@@ -169,6 +171,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(suppliers_router)
     app.include_router(inventory_router)
     app.include_router(telemetry_router)
+    # Vive fuera de la API (services/reporting/), así que la sesión y el candado se los da ella.
+    app.include_router(
+        build_reporting_router(get_db),
+        dependencies=[Depends(require_admin)],
+        responses={**UNAUTHORIZED, **FORBIDDEN},
+    )
     return app
 
 

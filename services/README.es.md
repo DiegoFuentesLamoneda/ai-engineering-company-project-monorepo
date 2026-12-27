@@ -12,6 +12,7 @@ Cada subcarpeta dentro de `services/` debe corresponder a **un servicio concreto
 | Servicio | Qué es | Tecnología |
 | --- | --- | --- |
 | [`api/`](./api/) | Backend de Nexova: monolito modular por dominios. Autenticación, incidencias, proveedores e inventario. Usa dos bases de datos a la vez: TinyDB y Postgres en Supabase | Python, FastAPI, TinyDB, SQLModel |
+| [`reporting/`](./reporting/) | Rutas del reporte de desempeño de negocio: leerlo, ver la última corrida y lanzar otra. También es un paquete que instala `api/`; los cálculos están en [`data/pipelines/`](../data/pipelines/) | Python, FastAPI |
 | [`telemetry/`](./telemetry/) | Análisis de la telemetría: métricas técnicas a partir de los eventos guardados. No es un servicio aparte: es un paquete que instala `api/` | Python, Pandas |
 
-[`Dockerfile`](./Dockerfile) construye la imagen de la API para `docker compose` (ver [`infra/README.es.md`](../infra/README.es.md)). Su contexto de build es esta carpeta; el paquete compartido `packages/shared/incident-analysis` entra como contexto adicional.
+[`Dockerfile`](./Dockerfile) construye la imagen de la API para `docker compose` (ver [`infra/README.es.md`](../infra/README.es.md)). Su contexto de build es esta carpeta; el paquete compartido `packages/shared/incident-analysis` y la carpeta `data/pipelines` entran como contextos adicionales.

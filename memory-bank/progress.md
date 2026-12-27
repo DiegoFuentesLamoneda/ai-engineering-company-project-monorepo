@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; diseño del pipeline de negocio terminado)._
+_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; diseño e implementación del pipeline de negocio terminados)._
 
 ## Entregado
 
@@ -310,12 +310,21 @@ Rama `feature/business-pipeline-design`, que sale de `feature/telemetry-report`.
 
 - [x] **Contexto:** el apéndice de [`CONTEXT.md`](../CONTEXT.md) es ahora el briefing 06b, copiado sin cambios.
 - [x] **Diseño:** [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md), con estado actual, extracción, diagrama, idempotencia, registro de corridas, Prefect, endpoints y preguntas guía. El SQL se probó en un Postgres 16 desechable, no en Supabase.
-- [ ] **Parte 2 (implementación):** decidir antes la versión de Prefect, dónde corre, quién ve el reporte y por dónde llegan los avisos.
-- [ ] **Parte 3:** subflows y pruebas.
+
+## Pipeline de desempeño de negocio, parte 2 de 3 — implementado
+
+Rama `feature/business-pipeline`, que sale de `feature/business-pipeline-design`.
+
+- [x] **Pipeline:** [`pipeline.py`](../data/pipelines/pipeline.py), dos flows y siete tasks de Prefect, con reintentos, caché de 1 hora en la transformación, carga idempotente y registro en `reporting.pipeline_runs`. Tablas creadas en Supabase con [`001_reporting.sql`](../data/pipelines/sql/001_reporting.sql).
+- [x] **Rutas:** las tres de [`services/reporting/`](../services/reporting/README.md), solo para administradores. 514 pruebas en la API. Recorrido completo probado en contenedores con un Postgres de prueba: 200, 202, 404, 409 y 503.
+- [x] **Primera corrida en Supabase:** `completed`, semana del 14/12/2026, 0 filas porque los eventos de telemetría empiezan en la semana del 21/12.
+- [ ] **Corrida con filas reales:** la semana del 21/12 cierra el 28/12/2026 a las 00:00 UTC. Basta con repetir el comando.
+- [ ] **Por decidir (Diego):** activarlo en el VPS, tras medir la memoria; quién ve el reporte además de los administradores; por dónde llegan los avisos; y un usuario de base de datos propio.
+- [ ] **Parte 3:** subflows y pruebas del pipeline.
 
 ## Próximo
 
-Pipeline de desempeño de negocio, partes 2 y 3 (6b). Después: RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
+Pipeline de desempeño de negocio, parte 3 (6b). Después: RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).
 
 **Qué proyecto toca lo marca la web de 4Geeks**, y Diego pega el enunciado al empezar. Que un contexto esté en `docs/contexts/` no lo convierte en el siguiente.
 

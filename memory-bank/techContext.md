@@ -18,9 +18,11 @@
 | [`scripts/seed_incidents.py`](../scripts/seed_incidents.py) | Carga en el gestor de incidencias las filas válidas del CSV del analizador, sin duplicar | Python 3, usa `incident-analysis` y la API | Gestor de incidencias |
 | [`scripts/sync_contexts.py`](../scripts/sync_contexts.py) | Descarga los contextos del syllabus y los coloca en `docs/contexts/` | Python 3, solo stdlib | — |
 | [`services/api/`](../services/api/) | Backend de Nexova. Dominios: `incidents` (análisis del CSV subido y exportación del último análisis, y el gestor de incidencias centralizado sobre TinyDB), `suppliers` (directorio de proveedores con su seeder, `uv run seed`), `users` y `profiles` (cuentas y sus datos personales, con `uv run create-admin`) `auth` (login con JWT), `password_resets` (enlace de restablecimiento por email, cambio de contraseña y su auditoría), `inventory` (activos, entradas y salidas en Postgres de Supabase, con su seeder, `uv run seed-inventory`) y `telemetry` (valida los eventos del backoffice y los guarda en Supabase, y sirve el informe técnico a los administradores). Todo menos el registro, el login, la recuperación de contraseña y el envío de telemetría pide token. Envía email con Resend. **Dos bases de datos a la vez**: TinyDB y Supabase | Python 3.11+, FastAPI, Pydantic 2, uvicorn, TinyDB, SQLModel + psycopg2 (Postgres en Supabase), python-jose, libpass, uv | Analizador de incidencias · Directorio de proveedores · Autenticación (AUTH-01) · AUTH-03 · Gestor de incidencias · Inventario (hito 5) |
+| [`data/pipelines/`](../data/pipelines/) | Pipeline semanal de desempeño de negocio: lee `telemetry_events` y escribe los KPIs en el esquema `reporting` | Python 3.13, Prefect 3.9.9, SQLAlchemy, uv | Pipelines de datos (6b) |
+| [`services/reporting/`](../services/reporting/) | Rutas `/reporting` del reporte de negocio: leerlo, ver la última corrida y lanzar otra. Paquete que instala `services/api/` | Python, FastAPI | Pipelines de datos (6b) |
 | [`docker-compose.yml`](../docker-compose.yml) · [`docker-compose.prod.yml`](../docker-compose.prod.yml) · [`uis/Dockerfile`](../uis/Dockerfile) · [`services/Dockerfile`](../services/Dockerfile) · [`infra/caddy/`](../infra/caddy/) | Entorno en contenedores: `uis` (website :3000 y backoffice :3001) y `api` (:8000) en desarrollo; en el VPS, además, Caddy con HTTPS | Docker, Compose v2, Node 24 Alpine, Python 3.12 slim, Caddy 2 | infra-40 |
 
-`data/pipelines/` solo tiene por ahora el [diseño del pipeline de negocio](../data/pipelines/PIPELINE_DESIGN.md). El resto de `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
+El resto de `data/`, `agents/`, `mcps/`, `workflows/` e `internal/` existen con su README pero **están vacías a propósito**. Se llenarán en los hitos que las necesiten. No se crean subcarpetas "por si acaso".
 
 ## Versiones fijadas
 
@@ -329,12 +331,18 @@ Decidido el 27/12/2026. Qué mide cada función, en [`services/telemetry/README.
 - **Un tipo de evento o una pantalla nuevos necesitan su etiqueta** en [`lib/labels.ts`](../uis/backoffice/lib/labels.ts); el tipo de evento, además, en `types/telemetry-report.ts`.
 - **La clave de su caché son las fechas pedidas, no el período resuelto:** sin fechas, «ahora» cambia en cada petición y nunca acertaría. Los eventos nuevos no la invalidan. `TTLCache` borra las claves caducadas al guardar.
 
-### Pipeline de desempeño de negocio: diseñado, sin implementar
+### Pipeline de desempeño de negocio
 
-Decidido el 27/12/2026. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md).
+Implementado el 27/12/2026 (parte 2 de 3), sin desplegar en el VPS. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md).
 
 - **Lee `telemetry_events` y escribe solo en el esquema `reporting`.** `services/telemetry/analysis.py` y `GET /telemetry/report` no se tocan.
 - **La unidad es la semana ISO en UTC**, que se recalcula entera en una transacción. Nunca se suma sobre lo guardado.
+- **Prefect no calcula nada.** Los flows y las tasks están en `pipeline.py`; los cálculos y el SQL, en `business_performance/`, que se prueba sin él. La API lo importa solo al lanzar una corrida, porque tarda segundos en cargar.
+- **Una sola corrida a la vez.** La impone un índice único parcial en `reporting.pipeline_runs`, no el código. Una corrida `running` de más de 30 minutos se da por abandonada.
+- **Prefect y el proceso semanal son contenedores del perfil `pipeline`**, sin puertos publicados: su interfaz no pide contraseña. Ocupan unos 400 MiB y el VPS tiene 1 GB: medir antes de activarlos allí.
+- **La conexión del pipeline es la misma que la de la API.** Pendiente un usuario propio con permisos mínimos.
+- **El servidor de Prefect necesita Python 3.13.** Con 3.12, la 3.9.9 no programa ninguna corrida.
+- **Fuera de Docker, `PREFECT_HOME` es el del usuario** y su conexión apunta a la Supabase real. En pruebas hay que fijar otro.
 - **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.
 - **La API usa `fastapi` 0.165.2 por Prefect** (decisión de Diego, 27/12/2026): Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que había. No subir una sin mirar qué pide la otra.
 
@@ -354,13 +362,14 @@ No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde s
 
 | Carpeta | Comandos |
 | --- | --- |
-| raíz | `docker compose up` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
+| raíz | `docker compose up` · `docker compose --profile pipeline up` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
 | `uis/website/` | `npm run dev` (http-server en :3000) · `npm run build:css` · `npm run watch:css` |
 | `uis/talent-lab/` | `npm run dev` · `npm run build` (compila la librería + el CSS) |
 | `uis/backoffice/` | `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` |
 | `packages/talent-core/` | `npm run typecheck` · `npm test` · `npm run demo` · `npm run build` |
 | `packages/shared/incident-analysis/` | `python -m unittest discover -s tests -t tests` |
 | `scripts/` | `python analyze.py incidents-nexova.csv` |
+| `data/pipelines/` | Desde la raíz: `uv run --project data/pipelines python data/pipelines/pipeline.py` (`--help` para las opciones) |
 | `services/api/` | `uv sync` · `uv run seed` · `uv run python ../../scripts/seed_incidents.py` · `uv run create-admin` · `uv run --env-file .env seed-inventory <email>` · `uv run --env-file .env uvicorn app.main:app --reload --port 8000` · `uv run python -m unittest discover -s tests` |
 
 ## Restricciones técnicas

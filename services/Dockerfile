@@ -2,13 +2,16 @@
 #
 # Imagen del backend de Nexova: la API FastAPI de services/api.
 #
-# Se construye desde docker-compose.yml, que pasa dos contextos:
+# Se construye desde docker-compose.yml, que pasa tres contextos:
 #   - el principal, esta carpeta (services/);
 #   - "shared", la carpeta packages/shared: la API depende del paquete
 #     packages/shared/incident-analysis, que vive fuera de services/ y Docker
-#     no deja copiar nada de fuera del contexto.
+#     no deja copiar nada de fuera del contexto;
+#   - "pipelines", la carpeta data/pipelines: el reporte de negocio importa de
+#     ahí sus consultas.
 # A mano, el equivalente es:
-#   docker build --build-context shared=packages/shared -t nexova-api services
+#   docker build --build-context shared=packages/shared \
+#     --build-context pipelines=data/pipelines -t nexova-api services
 #
 # Ningún secreto entra en la imagen: la configuración llega en tiempo de
 # ejecución como variables de entorno (ver .env.example en la raíz).
@@ -41,12 +44,18 @@ COPY --from=shared incident-analysis/incident_analysis /repo/packages/shared/inc
 # Del análisis de telemetría basta con su definición: requirements.txt lo
 # instala en modo editable, y su código se copia después, con el de la API.
 COPY telemetry/pyproject.toml telemetry/__init__.py /repo/services/telemetry/
+# Lo mismo con el reporte de negocio y el pipeline del que lee.
+COPY reporting/pyproject.toml reporting/__init__.py /repo/services/reporting/
+COPY --from=pipelines pyproject.toml pipeline.py /repo/data/pipelines/
+COPY --from=pipelines business_performance/__init__.py /repo/data/pipelines/business_performance/
 COPY api/requirements.txt ./
 RUN uv pip install --system --no-cache -r requirements.txt
 
 # Después el código. En desarrollo, el bind mount de docker-compose.yml lo
 # tapa con la carpeta del host, y --reload recoge cada cambio.
 COPY telemetry/ /repo/services/telemetry/
+COPY reporting/ /repo/services/reporting/
+COPY --from=pipelines business_performance /repo/data/pipelines/business_performance
 COPY api/ ./
 
 EXPOSE 8000

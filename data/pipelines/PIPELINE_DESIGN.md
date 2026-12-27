@@ -1,6 +1,6 @@
 # Diseño del pipeline de desempeño de negocio
 
-Diseño del pipeline que produce el **Reporte Semanal de Desempeño por Oficina y Programa** de Nexova, para Laura (CEO) y Elena (Gerente de L&D). Es la parte 1 de 3: aquí se decide qué se construye y por qué. El código llega en la parte 2, y los subflows y las pruebas, en la parte 3.
+Diseño del pipeline que produce el **Reporte Semanal de Desempeño por Oficina y Programa** de Nexova, para Laura (CEO) y Elena (Gerente de L&D). Aquí se decide qué se construye y por qué. Es la parte 1 de 3. La parte 2, el código, está implementada y este documento recoge lo que cambió al hacerla. Los subflows y las pruebas del pipeline son la parte 3.
 
 Los nombres de eventos, campos y tablas son los del BRIEFING: [`06b-data-pipelines.es.md`](../../docs/contexts/06b-data-pipelines.es.md).
 
@@ -191,7 +191,7 @@ flowchart TD
 
 La transformación sigue este orden:
 
-1. **Validar.** Se descarta y se cuenta el evento que incumpla alguna regla: `office` es `valencia` o `miami`; `currency` es la de esa oficina (`EUR` en Valencia, `USD` en Miami); `programme_id` no está vacío; `quantity` es un entero de 1 o más; `unit_cost` es mayor que 0 en las entradas; `timestamp` no va más de 5 minutos por delante de `received_at` ni más de 7 días por detrás.
+1. **Validar.** Se descarta y se cuenta el evento que incumpla alguna regla: `office` es `valencia` o `miami`; `currency` es la de esa oficina (`EUR` en Valencia, `USD` en Miami); `programme_id` no está vacío; `order_id` y `quantity` son enteros de 1 o más; `unit_cost` es mayor que 0 en las entradas; `timestamp` no va más de 5 minutos por delante de `received_at` ni más de 7 días por detrás.
 2. **Quitar duplicados** por `event_type` y `order_id`. Se conserva el primero que llegó.
 3. **Calcular** `quantity × unit_cost` en decimal exacto, no en coma flotante, porque es dinero.
 4. **Agrupar** por `office` × `programme_id` y sumar o contar. Si un grupo tuvo actividad pero no de cierto tipo, ese campo vale 0.
@@ -227,11 +227,14 @@ where event_type in (
   )
   and received_at >  :last_received_until - interval '10 minutes'
   and received_at <= :received_until
-  and "timestamp" <  date_trunc('week', now() at time zone 'UTC') at time zone 'UTC';
+  and received_at - "timestamp" <= interval '7 days'
+  and "timestamp" <  :current_week_start;
 ```
 
 - **La última semana cerrada se añade siempre**, aunque no tenga eventos nuevos.
 - **Los 10 minutos de margen** cubren un evento que recibió su hora antes de la corrida y se guardó después. Releerlo no duplica nada, porque la semana se recalcula entera.
+- **El plazo de 7 días** es el mismo de la validación. `POST /telemetry/events` es pública: sin este filtro, un evento con fecha de hace tres años haría recalcular una semana cuyos eventos ya se han borrado.
+- **La primera corrida no tiene marca anterior**, así que solo calcula la última semana cerrada. El histórico se calcula con `backfill_weekly_performance`.
 - **Si un lunes no hubo corrida, la siguiente lo recupera sola:** las semanas pendientes siguen teniendo eventos posteriores a la última marca.
 - **Una corrida manual de una semana concreta no mueve la marca.** Guarda `received_until` vacío. Si la moviera, la programada se saltaría eventos de otras semanas.
 
@@ -311,7 +314,7 @@ Repetir una corrida deja el mismo resultado que hacerla una vez. Lo garantizan t
 
 1. **Se recalcula la semana entera** desde `telemetry_events`, sin partir de lo ya guardado.
 2. **La carga de cada semana es una sola transacción:** el upsert de todas sus filas y el borrado de las sobrantes entran juntos o no entra nada.
-3. **El registro de la corrida se escribe fuera de esa transacción.** Si fuera dentro, el fallo desharía también la anotación del fallo.
+3. **Cada semana se anota en `pipeline_runs` dentro de esa misma transacción**, con sus recuentos. Así el registro nunca dice que guardó algo que no guardó, ni al revés. La fase y los fallos se escriben aparte: dentro, el fallo desharía también su propia anotación.
 
 **Ejemplo.** Lunes 20/07/2026, 05:00 UTC. La semana del 13/07 tiene 22 filas y la conexión se corta tras escribir 14.
 
@@ -338,6 +341,7 @@ Según dónde falle:
 - **Fallo pasajero**, como un corte de conexión: cada etapa que toca la base de datos se reintenta 3 veces, a los 30 s, 2 min y 5 min. Un error en los datos o en el código no se reintenta, porque volvería a fallar igual.
 - **Solo una corrida a la vez.** Un índice único parcial impide que haya dos filas en `running` para el mismo pipeline. Si alguien lanza una a mano mientras corre la del lunes, la segunda no empieza y se le avisa. No se usa un *advisory lock* de sesión porque el *transaction pooler* de Supabase puede repartir una misma sesión entre varias conexiones.
 - **Una corrida que murió no bloquea para siempre.** El pipeline tiene un máximo de 20 minutos. Si al empezar una corrida hay otra en `running` desde hace más de 30, se marca como `failed` con el error `abandoned` y se sigue.
+- **Y si en realidad seguía viva, ya no puede escribir.** Al guardar una semana, la carga comprueba que su corrida sigue en `running`. Si no, se deshace entera.
 
 ### 3.3 Registro de ejecución
 
@@ -345,7 +349,7 @@ Una fila por corrida en `reporting.pipeline_runs`. Se crea al empezar, no al aca
 
 | Campo | Tipo | Por qué está |
 | --- | --- | --- |
-| `run_id` | `uuid`, clave primaria | Identifica la corrida en los logs, en Prefect y en la respuesta del disparo manual |
+| `run_id` | `uuid`, clave primaria | Identifica la corrida en los logs, en Prefect y en la respuesta del disparo manual. Si no se indica otro, es el id de la corrida en Prefect |
 | `pipeline_name` | `text` | Permite usar la misma tabla para futuros pipelines, como sugiere el BRIEFING |
 | `trigger` | `text`: `schedule`, `manual` | Distingue la corrida del lunes de la que lanzó una persona. Si falta la del lunes, falla el horario |
 | `requested_week_start` | `date`, admite nulo | La semana pedida a mano. Nulo si la corrida eligió las semanas |
@@ -414,7 +418,7 @@ Prefect pone el horario, los reintentos y el estado de cada etapa. Las cifras no
 | Flow | Parámetros | Cuándo corre | Qué hace |
 | --- | --- | --- | --- |
 | `weekly_office_program_performance` (principal) | `week_start` y `run_id`, los dos opcionales | Lunes a las 05:00 UTC (cron `0 5 * * 1`), o a mano | Sin `week_start`, calcula la última semana cerrada y las que tengan eventos tardíos. Con él, solo esa semana |
-| `backfill_weekly_performance` | `from_week`, `to_week` | Solo a mano | Llama al flow principal una vez por semana del rango, en orden. Sirve para recalcular el histórico tras cambiar una regla. Rechaza semanas de hace más de 24 meses, porque sus eventos ya se habrán borrado |
+| `backfill_weekly_performance` | `from_week`, `to_week` | Solo a mano | Llama al flow principal una vez por semana del rango, en orden. Sirve para recalcular el histórico tras cambiar una regla. Si una falla, sigue con las demás y al final dice cuáles faltan. Rechaza semanas de hace más de 24 meses, porque sus eventos ya se habrán borrado |
 
 El flow principal procesa las semanas de una en una. En la parte 3, extraer, transformar y cargar una semana pasará a ser un subflow, `process_week`, y cada semana tendrá su propio estado en Prefect.
 
@@ -426,13 +430,16 @@ El flow principal procesa las semanas de una en una. En la parte 3, extraer, tra
 | 2 | `resolve_weeks` | Preparación | Decide qué semanas toca calcular | Sí |
 | 3 | `extract_inventory_events` | **Extracción** | Lee los cuatro eventos de una semana y cuenta el total de eventos | Sí |
 | 4 | `transform_weekly_performance` | **Transformación** | Valida, quita duplicados, calcula y agrupa | No: con los mismos datos fallaría igual |
-| 5 | `load_weekly_performance` | **Carga** | Upsert y borrado de sobrantes en una transacción | Sí |
-| 6 | `finish_run` | Registro | Anota `completed`, los recuentos y la marca de avance | Sí |
+| 5 | `load_weekly_performance` | **Carga** | Upsert, borrado de sobrantes y anotación de la semana, en una transacción | Sí |
+| 6 | `export_validation_snapshot` | Validación (**opcional**) | Guarda en `data/eval/` un resumen de la semana, sin costos, para revisarla sin entrar en la base de datos. Si falla, el flow sigue: el reporte ya está guardado | No |
+| 7 | `finish_run` | Registro | Anota `completed` y la marca de avance. Los recuentos ya los sumó cada carga | Sí |
 
 - **Los reintentos son 3, a los 30 s, 2 min y 5 min**, y solo ante errores de conexión, con la excepción del cerrojo que se explica abajo. Se configuran con `retries`, `retry_delay_seconds` y `retry_condition_fn`.
 - **Repetir `start_run` no crea dos filas:** usa siempre el mismo `run_id`. Si esa fila ya está cerrada, por ejemplo porque se dio por abandonada mientras esperaba, la corrida se detiene.
 - **Si la corrida del lunes encuentra el cerrojo ocupado, espera** con esos mismos reintentos, unos 7 minutos en total. Si sigue ocupado, queda en `Failed` en Prefect y no crea fila. Una corrida a mano se rechaza al momento.
-- **Sin caché ni resultados guardados en las tasks.** Una extracción en caché ignoraría los eventos tardíos, y los costos quedarían copiados fuera de la base de datos.
+- **Solo la transformación tiene caché, de 1 hora.** Así, relanzar la corrida tras un fallo en la carga no repite un cálculo que ya fue bien. La clave es el contenido de los eventos más el código de `transform.py`: un evento tardío o una regla corregida dan otra clave, y se recalcula.
+- **La extracción y la carga no llevan caché.** Una extracción en caché ignoraría los eventos tardíos, y una carga en caché daría por escrito algo que quizá ya no está.
+- **El resultado en caché incluye costos.** Queda en `$PREFECT_HOME/storage`, en la máquina del pipeline y fuera del repositorio. Al caducar deja de usarse, pero **Prefect no borra el archivo**: esa carpeta se protege como la base de datos y se vacía de vez en cuando.
 
 ### 4.3 Estados
 
@@ -444,7 +451,7 @@ El flow principal procesa las semanas de una en una. En la parte 3, extraer, tra
 | `AwaitingRetry` · `Retrying` | Un corte de conexión, a la espera del siguiente intento | `running` |
 | `Completed` | Todas las semanas se han guardado | `completed` |
 | `Failed` | Error de datos o de código, o reintentos agotados | `failed`, con `error_message` |
-| `TimedOut` | Superó los 20 minutos | `failed` |
+| `TimedOut` | Superó los 20 minutos. Si hay una consulta en curso, se corta cuando esta vuelve. **Prefect no aplica este límite en Windows**: ahí solo queda el cierre a los 30 minutos | `failed` |
 | `Cancelled` | Alguien la detiene a mano | `failed`, con el error `cancelled` |
 | `Crashed` | Se cayó el proceso o el contenedor | `failed` si llega a anotarlo. Si no, sigue en `running` hasta que la siguiente corrida lo marque como abandonado |
 
@@ -452,22 +459,46 @@ El fallo lo anotan los *hooks* `on_failure`, `on_cancellation` y `on_crashed` de
 
 **Por qué hay dos registros.** Prefect guarda el detalle técnico: cada task, sus reintentos y sus logs. `reporting.pipeline_runs` guarda lo que necesita el negocio: semanas, recuentos y marca de avance. `services/reporting/` solo lee el segundo, así que el reporte se puede consultar aunque Prefect esté apagado.
 
-### 4.4 Configuración y credenciales
+### 4.4 Frecuencia y comando
+
+**Cada lunes a las 05:00 UTC.** El reporte es semanal y la semana cierra el lunes a las 00:00 UTC. Las cinco horas dejan entrar los eventos retrasados, y el resultado está listo antes de que abra Valencia. Más a menudo no aportaría nada: la semana en curso no se publica.
+
+Desde la raíz del repositorio:
+
+```bash
+# La última semana cerrada, más las que tengan eventos tardíos
+uv run --project data/pipelines python data/pipelines/pipeline.py
+```
+
+| Opción | Qué hace |
+| --- | --- |
+| `--week 2026-07-13` | Solo esa semana. Se indica por su lunes |
+| `--from-week 2026-06-01 --to-week 2026-07-13` | Recalcula el histórico, semana a semana |
+| `--serve` | Se queda en marcha y lanza la corrida cada lunes. Necesita un servidor de Prefect en `PREFECT_API_URL` |
+
+- **Código de salida:** 0 si va bien, 1 si la corrida falla y 2 si las opciones no son válidas.
+- **Si el proceso está parado un lunes**, la corrida queda pendiente en Prefect y sale en cuanto vuelve.
+- **El servidor de Prefect necesita Python 3.13.** Con una versión anterior, la 3.9.9 no programa ninguna corrida (`tzinfo must be of type ZoneInfo`) y solo se ve en su log. La versión está fijada en `.python-version`.
+
+La primera vez hay que crear las tablas y registrar la conexión: los pasos están en el [README](./README.es.md).
+
+### 4.5 Configuración y credenciales
 
 | Qué | Dónde | Por qué |
 | --- | --- | --- |
 | Conexión a Supabase | Block `SqlAlchemyConnector` llamado `nexova-supabase`, del paquete `prefect-sqlalchemy` | Prefect cifra la contraseña y no la enseña en su interfaz. El código solo conoce el nombre del block |
-| Usuario de esa conexión | Uno propio en Postgres, con lectura en `telemetry_events` y escritura solo en `reporting` | El modo «solo lectura» lo impone la base de datos, no la buena voluntad del código. Como no es dueño de las tablas, necesita permiso explícito en RLS |
+| Usuario de esa conexión | **Hoy, el mismo que la API.** Pendiente: uno propio en Postgres, con lectura en `telemetry_events` y escritura solo en `reporting` | Con el propio, el modo «solo lectura» lo impondría la base de datos. Hoy depende del código, que solo hace `SELECT` sobre `telemetry_events`. Como no sería dueño de las tablas, necesitaría permiso explícito en RLS |
 | Horario | En el *deployment* del flow | Se cambia sin tocar los cálculos |
 | Monedas por oficina, reintentos y límites | Constantes en el código | No son secretos, y cambiarlos debe pasar por una revisión |
 
 Ninguna credencial va en el repositorio ni en los parámetros de un flow, que se ven en la interfaz de Prefect.
 
-### 4.5 Qué hay que decidir en la parte 2
+### 4.6 Decisiones de la parte 2
 
-- **La versión de Prefect.** La última, 3.9.9, exige `fastapi` 0.165 y la API fija la 0.162.0, así que no pueden instalarse juntas. Sin tocar la API, la versión compatible es la **3.8.8** (comprobado el 27/12/2026 resolviendo las dependencias con `uv`). Es la propuesta.
-- **Dónde corre.** La propuesta es un servidor de Prefect propio y un proceso con `flow.serve()`, en contenedores junto a la API y sin publicar su puerto. Es software libre, sin cuota. Falta medir si el VPS tiene memoria suficiente.
-- **Por dónde llegan los avisos** de la [sección 3.4](#34-cuándo-hay-que-avisar). El BRIEFING no fija un canal.
+- **La versión de Prefect: decidida.** La **3.9.9**, con `fastapi` 0.165.2 también en la API. Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que tenía la API: la 3.8.8, propuesta al principio, se instala pero falla con `Body() got an unexpected keyword argument 'min_items'`. Las 503 pruebas de la API pasan con la nueva (27/12/2026).
+- **Dónde corre: implementado, sin desplegar.** Dos contenedores junto a la API: `prefect`, el servidor, y `pipelines`, el proceso con `--serve`. Solo arrancan con `docker compose --profile pipeline up`, y no publican ningún puerto porque la interfaz de Prefect no pide contraseña. Es software libre, sin cuota.
+- **Memoria.** Entre los dos ocupan unos 400 MiB: 250 el servidor y hasta 150 el proceso. El VPS tiene 1 GB de RAM para todo, así que **antes de activar el perfil allí hay que medir cuánta queda libre**. Mientras tanto, el pipeline se lanza con el comando de la [sección 4.4](#44-frecuencia-y-comando).
+- **Sin decidir: por dónde llegan los avisos** de la [sección 3.4](#34-cuándo-hay-que-avisar). El BRIEFING no fija un canal.
 
 ---
 
@@ -482,12 +513,17 @@ services/api/  →  services/reporting/  →  data/pipelines/business_performanc
 
 Las flechas van en una sola dirección: `data/pipelines/` no importa nada de `services/`, así que el pipeline funciona aunque la API esté parada. `services/reporting/` no contiene SQL ni cálculos.
 
+El punto de entrada es `data/pipelines/pipeline.py`: los flows y las tasks de la [sección 4](#4-orquestación-con-prefect), que llaman a los archivos de esta tabla.
+
 | Archivo de `data/pipelines/business_performance/` | Qué contiene |
 | --- | --- |
+| `weeks.py` | Las semanas ISO: cuál es la última cerrada y si se puede calcular la pedida |
+| `resolve.py` | Qué semanas calcula una corrida: la última cerrada y las que tienen eventos tardíos |
+| `database.py` | La conexión, a partir del block de Prefect |
 | `extract.py` · `transform.py` · `load.py` | Las tres etapas, como funciones normales, sin Prefect |
+| `snapshot.py` | El resumen de validación, un archivo por semana en `data/eval/` |
 | `runs.py` | Crear, cerrar y consultar corridas en `pipeline_runs` |
 | `queries.py` | Leer el resultado ya calculado |
-| `flows.py` | Los flows y las tasks de la [sección 4](#4-orquestación-con-prefect), que llaman a los anteriores |
 | `trigger.py` | Pedir a Prefect una corrida a mano |
 
 `transform.py` no va en `data/process/`, reservada a transformaciones reutilizables: sus reglas solo sirven para este reporte. Si otro pipeline las necesita, se mueven.
@@ -496,8 +532,8 @@ Las flechas van en una sola dirección: `data/pipelines/` no importa nada de `se
 
 | Endpoint de `services/reporting/` | Importa de `data/pipelines/` | Qué hace esa función |
 | --- | --- | --- |
-| `GET /reporting/weekly-office-program-performance` | `queries.get_weekly_performance(session, week_start)` | Lee las filas de una semana. Nunca calcula |
-| `GET /reporting/pipeline-runs/latest` | `runs.get_latest_run(session)` | Lee la última fila de `pipeline_runs` |
+| `GET /reporting/weekly-office-program-performance` | `queries.get_weekly_performance(connection, week_start)` | Lee las filas de una semana. Nunca calcula |
+| `GET /reporting/pipeline-runs/latest` | `runs.get_latest_run(connection)` | Lee la última fila de `pipeline_runs` |
 | `POST /reporting/pipeline-runs` | `trigger.request_manual_run(session, week_start)` | Crea la corrida y lanza el flow `weekly_office_program_performance` sin esperar a que acabe |
 
 **`GET /reporting/weekly-office-program-performance`**
@@ -515,7 +551,7 @@ Una semana cuenta como calculada si aparece en `weeks` de alguna corrida: ese ca
 
 **`GET /reporting/pipeline-runs/latest`**
 
-- Devuelve `run_id`, `trigger`, `weeks`, `status`, `phase`, `started_at`, `finished_at`, los recuentos y `error_message`.
+- Devuelve `run_id`, `trigger`, `requested_week_start`, `weeks`, `status`, `phase`, `started_at`, `finished_at`, los recuentos y `error_message`.
 - Responde 404 si no ha habido ninguna corrida.
 
 **`POST /reporting/pipeline-runs`**
@@ -529,13 +565,15 @@ Una semana cuenta como calculada si aparece en `weeks` de alguna corrida: ese ca
 | 202 | Corrida aceptada. Devuelve el `run_id`; el resultado se consulta en `/latest` |
 | 409 | Ya hay otra corrida en marcha. Devuelve su `run_id` |
 | 422 | `week_start` no es lunes, la semana no ha terminado o tiene más de 24 meses |
-| 503 | Prefect no responde. La fila se cierra como `failed` para no dejar el cerrojo puesto |
+| 503 | Prefect no responde. La fila se cierra como `failed` para no dejar el cerrojo puesto. Puede tardar unos 17 s: Prefect reintenta la conexión antes de rendirse |
+
+**Límite conocido:** si el servidor de Prefect responde pero el proceso con `--serve` está parado, la respuesta es 202 y la fila se queda en `running` hasta que el proceso vuelva. Pasados 30 minutos, la siguiente corrida la cierra como abandonada.
 
 ### 5.3 Acceso y montaje
 
 - **Los tres endpoints piden una cuenta de administrador**, igual que `GET /telemetry/report`: muestran costos, y hoy no existe otro rol. Laura y Elena necesitarían una cuenta así o un rol de solo lectura. **Está por decidir**, porque el BRIEFING no lo dice.
 - **El candado lo pone `services/api/`** al montar el router. Así `services/reporting/` no tiene que importar nada de la API.
-- **Los dos paquetes nuevos se instalan en la API** como ya se hace con `services/telemetry/`. La imagen de Docker solo copia `services/` y `packages/shared/`: en la parte 2 habrá que añadirle `data/pipelines/`.
+- **Los dos paquetes nuevos se instalan en la API** como ya se hace con `services/telemetry/`. La imagen de Docker recibe `data/pipelines/` como contexto adicional.
 
 ---
 
@@ -588,7 +626,7 @@ Son consultas de diagnóstico, no parte del reporte. La última lee las tablas d
 
 ### Recuperabilidad
 
-**Caída de la base de datos.** Si falla el guardado tras agrupar con Pandas, `pipeline_runs` conserva `phase = load`. Primero se reintenta solo la carga, con las filas aún en memoria. Si los reintentos se agotan, la siguiente corrida **empieza la semana desde la extracción**. La fase guardada sirve para diagnosticar, no para saltarse etapas: recalcular una semana cuesta poco, y guardar resultados intermedios obligaría a comprobar si siguen siendo válidos.
+**Caída de la base de datos.** Si falla el guardado tras agrupar, `pipeline_runs` conserva `phase = load`. Primero se reintenta solo la carga, con las filas aún en memoria. Si los reintentos se agotan, la siguiente corrida **empieza la semana desde la extracción**. La fase guardada sirve para diagnosticar, no para saltarse etapas: la extracción siempre se repite, para ver los eventos tardíos. Solo se ahorra la transformación, y solo si los eventos son los mismos que hace menos de una hora ([sección 4.2](#42-tasks)).
 
 Si la base de datos tampoco deja anotar el fallo, queda en Prefect, y la fila en `running` se cierra como abandonada en la siguiente corrida.
 
