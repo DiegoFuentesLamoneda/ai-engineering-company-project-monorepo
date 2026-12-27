@@ -26,6 +26,8 @@ dependencies = [
     "nexova-telemetry",
     # Reporte de desempeño de negocio: services/reporting/, que trae data/pipelines/.
     "nexova-reporting",
+    # Cola de tareas asíncronas, con Celery y Redis: services/task_queue/.
+    "nexova-task-queue",
     # Base de datos documental en un fichero JSON: directorio de proveedores.
     "tinydb==4.9.0",
     # Firma y verificación de los tokens JWT de la autenticación.
@@ -56,6 +58,7 @@ seed-inventory = "app.seed_inventory:main"
 nexova-incident-analysis = { path = "../../packages/shared/incident-analysis", editable = true }
 nexova-telemetry = { path = "../telemetry", editable = true }
 nexova-reporting = { path = "../reporting", editable = true }
+nexova-task-queue = { path = "../task_queue", editable = true }
 nexova-pipelines = { path = "../../data/pipelines", editable = true }
 
 [tool.setuptools.packages.find]

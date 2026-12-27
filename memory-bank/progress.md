@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 27 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; las tres partes del pipeline de negocio, terminadas)._
+_Última actualización: 28 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; las tres partes del pipeline de negocio, terminadas)._
 
 ## Entregado
 
@@ -349,6 +349,18 @@ Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pi
 | 5. Documentación y PR | ✅ [#27](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/27), abierta el 27/12/2026 con la etiqueta `cronjob`. Incluye las #16 a #26 mientras sigan abiertas |
 
 El servicio `scheduler` queda apagado también en local (decisión de Diego, 27/12/2026). Pendiente: ninguna noche real ha pasado todavía, y nada borra los CSV a los 90 días.
+
+## Colas de mensajes y tareas asíncronas (DEV-55) — en curso
+
+El reporte semanal pasa a calcularse en un worker de Celery. Rama `feature/async-tasks`, que sale de `feature/nightly-export-job`.
+
+| Fase | Estado |
+| --- | --- |
+| 0. Medir y elegir la operación | ✅ Reporte semanal: 15-17 s con un Postgres casi vacío |
+| 1. Redis, Celery, worker y Flower en Docker | ✅ El worker conecta, sigue vivo con la API parada y un mensaje sobrevive a un reinicio de Redis |
+| 2. Tarea, `202` con `task_id` y `GET /tasks/{task_id}` | ⬜ |
+| 3. Reintentos, cola de fallidas, límites y logs | ⬜ |
+| 4. Demostración, documentación y PR | ⬜ |
 
 ## Próximo
 

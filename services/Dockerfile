@@ -46,6 +46,8 @@ COPY --from=shared incident-analysis/incident_analysis /repo/packages/shared/inc
 COPY telemetry/pyproject.toml telemetry/__init__.py /repo/services/telemetry/
 # Lo mismo con el reporte de negocio y el pipeline del que lee.
 COPY reporting/pyproject.toml reporting/__init__.py /repo/services/reporting/
+# Y con la cola de tareas: el worker y Flower corren con esta misma imagen.
+COPY task_queue/pyproject.toml task_queue/__init__.py /repo/services/task_queue/
 COPY --from=pipelines pyproject.toml pipeline.py /repo/data/pipelines/
 COPY --from=pipelines business_performance/__init__.py /repo/data/pipelines/business_performance/
 COPY api/requirements.txt ./
@@ -55,6 +57,7 @@ RUN uv pip install --system --no-cache -r requirements.txt
 # tapa con la carpeta del host, y --reload recoge cada cambio.
 COPY telemetry/ /repo/services/telemetry/
 COPY reporting/ /repo/services/reporting/
+COPY task_queue/ /repo/services/task_queue/
 COPY --from=pipelines business_performance /repo/data/pipelines/business_performance
 COPY api/ ./
 

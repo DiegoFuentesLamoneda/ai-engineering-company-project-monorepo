@@ -39,6 +39,16 @@ docker compose up
 
 Sitio web en http://localhost:3000, backoffice en http://localhost:3001 y API en http://localhost:8000/docs, con recarga en caliente. Producción, la misma idea en el VPS: https://46-101-176-226.sslip.io. Todo el detalle está en [`infra/README.es.md`](./infra/README.es.md).
 
+**El worker de tareas** es un proceso aparte de la API y arranca con el mismo comando. Su monitor, Flower, está en http://localhost:5555.
+
+```bash
+docker compose up -d worker       # levantarlo (arranca también Redis)
+docker compose logs -f worker     # ver qué hace
+docker compose stop worker        # detenerlo: las tareas pendientes esperan en Redis
+```
+
+Más en [`services/task_queue/`](./services/task_queue/README.md).
+
 ---
 
 ## Cómo entender este monorepo

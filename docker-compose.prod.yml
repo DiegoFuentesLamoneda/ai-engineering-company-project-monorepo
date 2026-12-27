@@ -36,6 +36,23 @@ services:
       - api-storage:/repo/services/api/storage
     restart: unless-stopped
 
+  # Solo con --profile async. En el VPS no se activa: no tiene memoria para ello.
+  redis:
+    profiles: ["async"]
+    ports: !reset []
+    restart: unless-stopped
+
+  worker:
+    profiles: ["async"]
+    volumes: !reset []
+    restart: unless-stopped
+
+  flower:
+    profiles: ["async"]
+    ports: !reset []
+    volumes: !reset []
+    restart: unless-stopped
+
   # Solo con --profile pipeline.
   prefect:
     restart: unless-stopped

@@ -15,11 +15,11 @@ Todo Nexova arranca con un solo comando, igual en cualquier máquina del equipo 
 
 | Archivo | Qué es |
 | --- | --- |
-| [`docker-compose.yml`](../docker-compose.yml) | Entorno de **desarrollo**: dos servicios, `uis` y `api`, con recarga en caliente |
+| [`docker-compose.yml`](../docker-compose.yml) | Entorno de **desarrollo**: `uis` y `api`, con recarga en caliente, y la cola de tareas: `redis`, `worker` y `flower` |
 | [`docker-compose.prod.yml`](../docker-compose.prod.yml) | Lo que cambia en **producción**. Se aplica encima del anterior |
 | [`uis/Dockerfile`](../uis/Dockerfile) · [`uis/start.sh`](../uis/start.sh) | Contenedor de interfaces: el sitio web en el 3000 y el backoffice en el 3001. Tiene dos destinos de build, `dev` y `prod` |
 | [`data/pipelines/Dockerfile`](../data/pipelines/Dockerfile) | Contenedor de Prefect y del pipeline de negocio: Python 3.13. Tiene dos destinos: `pipeline` y `scheduler`, que añade el proceso nocturno y su cron. Solo con los perfiles `pipeline` y `nightly` |
-| [`services/Dockerfile`](../services/Dockerfile) | Contenedor de la API: Python 3.12, `uv` y `uvicorn` |
+| [`services/Dockerfile`](../services/Dockerfile) | Contenedor de la API: Python 3.12, `uv` y `uvicorn`. El worker y Flower usan la misma imagen |
 | `uis/.dockerignore` · `services/.dockerignore` · `packages/shared/.dockerignore` · `data/pipelines/.dockerignore` | Lo que no entra en cada imagen: dependencias del portátil, secretos, pruebas, logs y datos |
 | [`caddy/Caddyfile`](./caddy/Caddyfile) | La puerta de entrada de producción, con HTTPS automático |
 | [`.env.example`](../.env.example) | Todas las variables, sin secretos. Se copia a `.env` |
@@ -42,6 +42,9 @@ Los secretos que hay que rellenar en el `.env` son `NEXOVA_API_JWT_SECRET_KEY` y
 | http://localhost:3000 | Sitio web público |
 | http://localhost:3001 | Backoffice |
 | http://localhost:8000/docs | API (documentación interactiva) |
+| http://localhost:5555 | Flower: estado de la cola de tareas |
+
+**La cola de tareas** (`redis`, `worker` y `flower`) arranca con todo lo demás y ocupa unos 180 MiB en reposo. En el VPS no se activa: allí lleva el perfil `async`. Cómo levantar y detener el worker: [`services/task_queue/`](../services/task_queue/README.md).
 
 **Con el pipeline de negocio:** `docker compose --profile pipeline up --build` arranca dos servicios más, `prefect` y `pipelines`, que calculan el reporte cada lunes. No publican puertos. Ocupan unos 400 MiB. Ver [`data/pipelines/`](../data/pipelines/README.es.md).
 

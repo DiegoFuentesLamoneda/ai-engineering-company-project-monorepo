@@ -14,6 +14,9 @@
 # | -------- | --------------------------------- | --------------------- |
 # | uis      | website (estático) y backoffice   | :3000 y :3001         |
 # | api      | API FastAPI con --reload          | :8000 (/docs)         |
+# | redis    | Cola de tareas y sus resultados   | :6379 (solo local)    |
+# | worker   | Celery: ejecuta las tareas        | —                     |
+# | flower   | Monitor de la cola                | :5555 (solo local)    |
 #
 # Con el perfil `pipeline`, dos más, sin puerto en el host:
 #
@@ -74,6 +77,8 @@ services:
       - nexova
 
   api:
+    # La misma imagen sirve para el worker y Flower, que no la construyen.
+    image: nexova-api
     build:
       context: ./services
       # La API depende de packages/shared/incident-analysis, fuera de
@@ -101,6 +106,8 @@ services:
       - --reload-dir
       - /repo/services/reporting
       - --reload-dir
+      - /repo/services/task_queue
+      - --reload-dir
       - /repo/data/pipelines/business_performance
       - --reload-dir
       - /repo/packages/shared/incident-analysis/incident_analysis
@@ -119,6 +126,7 @@ services:
       # Sin el perfil `pipeline` no hay nadie ahí: lanzar una corrida a mano
       # responde 503, y el resto de la API funciona igual.
       PREFECT_API_URL: ${PREFECT_API_URL:-http://prefect:4200/api}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     volumes:
       # El código de la API y el del paquete compartido, del host: --reload
       # recoge cada cambio. Los datos de TinyDB (storage/) también llegan por
@@ -126,6 +134,7 @@ services:
       - ./services/api:/repo/services/api
       - ./services/telemetry:/repo/services/telemetry
       - ./services/reporting:/repo/services/reporting
+      - ./services/task_queue:/repo/services/task_queue
       - ./data/pipelines/business_performance:/repo/data/pipelines/business_performance
       - ./packages/shared/incident-analysis/incident_analysis:/repo/packages/shared/incident-analysis/incident_analysis
     healthcheck:
@@ -135,6 +144,65 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+    networks:
+      - nexova
+
+  # La cola de tareas (DEV-55). Los puertos de redis y flower solo se abren en esta máquina:
+  # ninguno pide contraseña.
+  redis:
+    image: redis:8-alpine
+    # noeviction: con la memoria llena, Redis rechaza lo nuevo en vez de borrar tareas.
+    # appendonly: la cola se guarda en disco y sobrevive a un reinicio.
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - nexova
+
+  # Un proceso aparte de la API: si una se para, el otro sigue.
+  worker:
+    image: nexova-api
+    # La imagen la construye el servicio api.
+    pull_policy: never
+    # Una tarea a la vez: el pipeline no admite dos corridas simultáneas. No recarga el
+    # código: tras un cambio, `docker compose restart worker`.
+    command: ["celery", "-A", "nexova_task_queue.celery_app", "worker", "--loglevel", "INFO", "--concurrency", "1"]
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    volumes:
+      - ./services/task_queue:/repo/services/task_queue
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A nexova_task_queue.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - nexova
+
+  flower:
+    image: nexova-api
+    pull_policy: never
+    command: ["celery", "-A", "nexova_task_queue.celery_app", "flower", "--port=5555"]
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    ports:
+      - "127.0.0.1:5555:5555"
+    volumes:
+      - ./services/task_queue:/repo/services/task_queue
+    depends_on:
+      redis:
+        condition: service_healthy
     networks:
       - nexova
 
@@ -207,6 +275,7 @@ services:
 
 volumes:
   prefect-data:
+  redis-data:
 
 networks:
   nexova:

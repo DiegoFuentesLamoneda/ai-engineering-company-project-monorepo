@@ -361,6 +361,15 @@ Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el deta
 - **El cerrojo es un índice único parcial de `job_runs`**, no un fichero: vale aunque las dos copias estén en máquinas distintas.
 - **Apagado en el VPS:** llega a unos 690 MiB y allí quedan 241 disponibles.
 
+### Cola de tareas
+
+[`services/task_queue/`](../services/task_queue/), con Redis, Celery y Flower (DEV-55). El detalle de cada ajuste está en su README.
+
+- **La operación que pasa a la cola es el reporte semanal** (`POST /reporting/pipeline-runs`). Decisión de Diego, 28/12/2026.
+- **El worker y Flower usan la imagen de la API** (`nexova-api`), con otro comando: el código es el mismo y no hay una segunda imagen que mantener.
+- **La API no espera a Redis para arrancar:** si la cola se cae, el resto de rutas sigue funcionando.
+- **Apagada en el VPS** (perfil `async`), por memoria.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):
@@ -377,7 +386,7 @@ No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde s
 
 | Carpeta | Comandos |
 | --- | --- |
-| raíz | `docker compose up` · `docker compose --profile pipeline up` · `docker compose --profile nightly up -d --build scheduler` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
+| raíz | `docker compose up` · `docker compose --profile pipeline up` · `docker compose --profile nightly up -d --build scheduler` · `docker compose restart worker` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
 | `uis/website/` | `npm run dev` (http-server en :3000) · `npm run build:css` · `npm run watch:css` |
 | `uis/talent-lab/` | `npm run dev` · `npm run build` (compila la librería + el CSS) |
 | `uis/backoffice/` | `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` |

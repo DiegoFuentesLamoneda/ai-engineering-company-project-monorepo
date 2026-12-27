@@ -6,6 +6,8 @@
     # via nexova-api
 -e ../reporting
     # via nexova-api
+-e ../task_queue
+    # via nexova-api
 -e ../telemetry
     # via nexova-api
 aiosqlite==0.22.1
@@ -14,6 +16,8 @@ alembic==1.20.1
     # via prefect
 amplitude-analytics==1.3.0
     # via prefect
+amqp==5.4.2
+    # via kombu
 annotated-doc==0.0.6
     # via
     #   fastapi
@@ -44,12 +48,18 @@ bcrypt==5.0.0
     # via libpass
 beartype==0.23.1
     # via py-key-value-aio
+billiard==4.3.2
+    # via celery
 burner-redis==0.1.7
     # via pydocket
 cachetools==8.0.5
     # via
     #   prefect
     #   py-key-value-aio
+celery==5.7.0
+    # via
+    #   flower
+    #   nexova-task-queue
 certifi==2026.11.20
     # via
     #   apprise
@@ -64,8 +74,18 @@ charset-normalizer==3.5.3
 click==8.5.1
     # via
     #   apprise
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
     #   prefect
     #   uvicorn
+click-didyoumean==0.3.1
+    # via celery
+click-plugins==1.1.1.2
+    # via celery
+click-repl==0.4.1
+    # via celery
 cloudpickle==3.1.3
     # via
     #   prefect
@@ -99,6 +119,8 @@ fastapi==0.165.2
     #   nexova-api
     #   nexova-reporting
     #   prefect
+flower==2.2.0
+    # via nexova-task-queue
 fsspec==2026.9.0
     # via prefect
 graphviz==0.21
@@ -129,6 +151,7 @@ httpx==0.29.0
     # via prefect
 humanize==4.17.0
     # via
+    #   flower
     #   jinja2-humanize-extension
     #   prefect
 hyperframe==6.2.1
@@ -152,6 +175,8 @@ jsonschema==4.26.0
     # via prefect
 jsonschema-specifications==2025.9.1
     # via jsonschema
+kombu==5.7.0
+    # via celery
 libpass==1.9.4
     # via nexova-api
 mako==1.4.3
@@ -177,8 +202,10 @@ opentelemetry-api==1.45.2
     #   fastapi
     #   prefect
     #   pydocket
-packaging==26.4
-    # via prefect
+packaging==26.3
+    # via
+    #   kombu
+    #   prefect
 pandas==3.1.2
     # via nexova-telemetry
 pathspec==1.1.1
@@ -195,8 +222,11 @@ prefect-sqlalchemy==0.7.0
     # via nexova-pipelines
 prometheus-client==0.27.0
     # via
+    #   flower
     #   prefect
     #   pydocket
+prompt-toolkit==3.0.53
+    # via click-repl
 psycopg2-binary==2.9.13
     # via
     #   nexova-api
@@ -233,6 +263,7 @@ pygments==2.21.1
     #   rich-rst
 python-dateutil==2.9.0.post0
     # via
+    #   celery
     #   dateparser
     #   pandas
     #   pendulum
@@ -250,6 +281,7 @@ python-slugify==9.2.1
 pytz==2026.6
     # via
     #   dateparser
+    #   flower
     #   prefect
 pywin32==312 ; sys_platform == 'win32'
     # via docker
@@ -261,6 +293,7 @@ readchar==4.2.2
     # via prefect
 redis==8.2.1
     # via
+    #   kombu
     #   prefect
     #   py-key-value-aio
     #   pydocket
@@ -334,12 +367,15 @@ tinydb==4.9.0
     # via nexova-api
 toml==0.10.2
     # via prefect
+tornado==6.6.2
+    # via flower
 typer==0.30.1
     # via pydocket
 typing-extensions==4.16.0
     # via
     #   alembic
     #   anyio
+    #   click-repl
     #   exceptiongroup
     #   fastapi
     #   opentelemetry-api
@@ -363,6 +399,7 @@ typing-inspection==0.4.5
 tzdata==2026.6 ; python_full_version < '3.13' or sys_platform == 'emscripten' or sys_platform == 'win32'
     # via
     #   apprise
+    #   kombu
     #   pandas
     #   pendulum
     #   pydocket
@@ -370,6 +407,7 @@ tzdata==2026.6 ; python_full_version < '3.13' or sys_platform == 'emscripten' or
     #   whenever
 tzlocal==5.4.5
     # via
+    #   celery
     #   dateparser
     #   whenever
 uncalled-for==0.7.0
@@ -383,8 +421,15 @@ uvicorn==0.54.0
     # via
     #   nexova-api
     #   prefect
+vine==5.1.0
+    # via
+    #   amqp
+    #   celery
+    #   kombu
 watchfiles==1.3.0
     # via pydocket
+wcwidth==0.9.6
+    # via prompt-toolkit
 websockets==17.4
     # via prefect
 whenever==0.11.1

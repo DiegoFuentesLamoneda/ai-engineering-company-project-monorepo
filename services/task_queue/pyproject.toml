@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexova-task-queue"
+version = "0.1.0"
+description = "Cola de tareas asíncronas de Nexova: Celery sobre Redis"
+requires-python = ">=3.11"
+dependencies = [
+    # El extra trae el cliente `redis` en una versión que Celery admite.
+    "celery[redis]>=5.5,<6",
+    # El panel de monitoreo. Corre con la misma imagen que el worker.
+    "flower>=2,<3",
+]
+
+# Como en services/telemetry/: esta carpeta se importa con otro nombre.
+#   from nexova_task_queue.celery_app import app
+[tool.setuptools]
+packages = ["nexova_task_queue"]
+package-dir = { nexova_task_queue = "." }
