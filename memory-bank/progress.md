@@ -336,6 +336,18 @@ Rama `feature/business-pipeline-subflows`, que sale de `feature/business-pipelin
 - [x] **Horario:** `--serve` probado en contenedores tras dividir el flow, con una corrida a mano y otra del horario, las dos completadas.
 - [x] **Decidido (27/12/2026):** los nombres visibles de los programas se quedan como están: «Incorporación», «Liderazgo básico» y «Ventas B2B».
 
+## Procesos en segundo plano (DEV-53) — en curso
+
+Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pipeline y lo anota en `job_runs`. Rama `feature/nightly-export-job`, que sale de `feature/business-pipeline-subflows`.
+
+| Fase | Estado |
+| --- | --- |
+| 1. Tabla `job_runs` y módulo [`services/job_runner/`](../services/job_runner/) | ✅ Falta ejecutar el SQL en Supabase |
+| 2. `scripts/nightly_export.py` | ⬜ |
+| 3. Demostrar bloqueo, repetición y fallos | ⬜ |
+| 4. Disparador | ⬜ |
+| 5. Documentación y PR | ⬜ |
+
 ## Próximo
 
 RAG sobre la base de candidatos (7), memoria y harness de agentes (8), workflows agénticos (9) y tiempo real (10).

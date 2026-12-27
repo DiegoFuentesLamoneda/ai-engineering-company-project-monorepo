@@ -12,6 +12,7 @@ Cada subcarpeta dentro de `services/` debe corresponder a **un servicio concreto
 | Servicio | Qué es | Tecnología |
 | --- | --- | --- |
 | [`api/`](./api/) | Backend de Nexova: monolito modular por dominios. Autenticación, incidencias, proveedores e inventario. Usa dos bases de datos a la vez: TinyDB y Postgres en Supabase | Python, FastAPI, TinyDB, SQLModel |
+| [`job_runner/`](./job_runner/) | Registro de los procesos en segundo plano (tabla `job_runs`): estados, cerrojo y consultas. Es un módulo que usan los scripts, sin relación con `api/` | Python, SQLAlchemy |
 | [`reporting/`](./reporting/) | Rutas del reporte de desempeño de negocio: leerlo, ver la última corrida y lanzar otra. También es un paquete que instala `api/`; los cálculos están en [`data/pipelines/`](../data/pipelines/) | Python, FastAPI |
 | [`telemetry/`](./telemetry/) | Análisis de la telemetría: métricas técnicas a partir de los eventos guardados. No es un servicio aparte: es un paquete que instala `api/` | Python, Pandas |
 
