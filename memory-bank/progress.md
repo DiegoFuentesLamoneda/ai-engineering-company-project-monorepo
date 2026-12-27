@@ -342,9 +342,9 @@ Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pi
 
 | Fase | Estado |
 | --- | --- |
-| 1. Tabla `job_runs` y módulo [`services/job_runner/`](../services/job_runner/) | ✅ Falta ejecutar el SQL en Supabase |
+| 1. Tabla `job_runs` y módulo [`services/job_runner/`](../services/job_runner/) | ✅ SQL ejecutado en Supabase (27/12) |
 | 2. [`scripts/nightly_export.py`](../scripts/nightly_export.py) | ✅ Probado con un Postgres desechable |
-| 3. Demostrar bloqueo, repetición y fallos | ⬜ |
+| 3. Demostrar bloqueo, repetición y fallos | ✅ [`test_nightly_export_runs.py`](../tests/scripts/test_nightly_export_runs.py), con un pipeline falso. Falta una ejecución contra Supabase |
 | 4. Disparador | ⬜ |
 | 5. Documentación y PR | ⬜ |
 

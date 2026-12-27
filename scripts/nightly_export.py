@@ -190,9 +190,9 @@ def run(engine: Engine, target_date: date) -> int:
     if run_id is None:
         return 0
 
-    log(logging.INFO, "processing", f"{target_date}: inicio, ejecución {run_id}")
     error_message: str | None = "interrupted"
     try:
+        log(logging.INFO, "processing", f"{target_date}: inicio, ejecución {run_id}")
         process(engine, target_date)
         with engine.begin() as connection:
             job_runs.complete_run(connection, run_id)

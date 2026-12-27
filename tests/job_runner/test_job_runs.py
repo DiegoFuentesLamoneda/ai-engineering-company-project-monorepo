@@ -1,14 +1,13 @@
 """Pruebas del registro `job_runs` contra un Postgres de verdad.
 
 El cerrojo lo pone un índice de Postgres: con una base simulada no se probaría nada.
-Vacían la tabla, así que se niegan a usar una base que no esté en esta máquina.
+La base la prepara tests/conftest.py.
 
 Desde la raíz del repositorio, con Docker arrancado (ver services/job_runner/README.md):
 
     uv run --project data/pipelines python -m pytest tests/job_runner
 """
 
-import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -16,40 +15,15 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "services"))
 
 from job_runner import job_runs  # noqa: E402  (va después de ajustar sys.path)
 
-DATABASE_URL_VARIABLE = "NEXOVA_TEST_DATABASE_URL"
-SCHEMA_FILE = REPO_ROOT / "services" / "job_runner" / "sql" / "001_job_runs.sql"
 JOB = "nightly_export"
 DAY = date(2026, 7, 14)
-
-
-@pytest.fixture(scope="module")
-def engine():
-    url = os.environ.get(DATABASE_URL_VARIABLE)
-    if not url:
-        pytest.skip(f"Falta {DATABASE_URL_VARIABLE}")
-    if make_url(url).host not in ("localhost", "127.0.0.1"):
-        pytest.fail(f"{DATABASE_URL_VARIABLE} tiene que apuntar a esta máquina")
-    engine = create_engine(url)
-    schema = SCHEMA_FILE.read_text(encoding="utf-8")
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        connection.exec_driver_sql(schema)
-        connection.exec_driver_sql(schema)  # Se tiene que poder repetir.
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture(autouse=True)
-def empty_table(engine):
-    with engine.begin() as connection:
-        connection.execute(text("truncate public.job_runs"))
 
 
 def start(engine, job_name=JOB, target_date=DAY):

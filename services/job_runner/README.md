@@ -1,6 +1,6 @@
 # `job_runner` — registro de los procesos en segundo plano
 
-Anota en la tabla `job_runs` cada ejecución de un proceso en segundo plano: qué día procesó, cuándo y cómo acabó. Lo usará el proceso nocturno `nightly_export` (ticket DEV-53).
+Anota en la tabla `job_runs` cada ejecución de un proceso en segundo plano: qué día procesó, cuándo y cómo acabó. Lo usa el proceso nocturno [`nightly_export`](../../scripts/nightly_export.py) (ticket DEV-53).
 
 No es un servicio que se arranque ni importa nada de la API. Es un módulo de funciones que solo necesita SQLAlchemy.
 
@@ -30,11 +30,16 @@ No es un servicio que se arranque ni importa nada de la API. Es un módulo de fu
 
 ## Pruebas
 
-En [`tests/job_runner/`](../../tests/job_runner/), contra un Postgres desechable. Sin la variable, se saltan. Desde la raíz, en Git Bash:
+Contra un Postgres desechable. Sin la variable, se saltan.
+
+- [`tests/job_runner/`](../../tests/job_runner/): los estados y el cerrojo.
+- [`tests/scripts/test_nightly_export_runs.py`](../../tests/scripts/test_nightly_export_runs.py): el proceso nocturno entero, con un pipeline falso. Lanza dos copias reales a la vez, repite un día y provoca cada fallo: exportación, pipeline con error o colgado, interrupción y muerte repentina. La de `SIGTERM` se salta en Windows, que no tiene esa señal.
+
+Desde la raíz, en Git Bash:
 
 ```bash
 docker run -d --name nexova-jobs-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:5434:5432 postgres:16-alpine
 NEXOVA_TEST_DATABASE_URL=postgresql+psycopg2://postgres:test@localhost:5434/postgres \
-  uv run --project data/pipelines python -m pytest tests/job_runner
+  uv run --project data/pipelines python -m pytest tests/job_runner tests/scripts
 docker rm -f nexova-jobs-db
 ```
