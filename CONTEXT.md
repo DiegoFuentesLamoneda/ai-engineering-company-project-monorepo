@@ -139,79 +139,126 @@ The AI challenges at Nexova include semantic search over a candidate database, f
 
 ---
 
-> **Brief for the current milestone.** Unmodified copy of [`docs/contexts/06a-telemetry.en.md`](./docs/contexts/06a-telemetry.en.md), the context the syllabus publishes for the telemetry projects. Design decisions are documented separately, in [`docs/telemetry/telemetry-plan.md`](./docs/telemetry/telemetry-plan.md), [`AGENTS.md`](./AGENTS.md) and [`memory-bank/`](./memory-bank/).
+> **Brief for the current milestone.** Unmodified copy of [`docs/contexts/06b-data-pipelines.en.md`](./docs/contexts/06b-data-pipelines.en.md), the context the syllabus publishes for the data pipeline projects. The `CONTEXT-nexova.md` (telemetry) it mentions is [`docs/contexts/06a-telemetry.en.md`](./docs/contexts/06a-telemetry.en.md). Design decisions are documented separately, in [`data/pipelines/PIPELINE_DESIGN.md`](./data/pipelines/PIPELINE_DESIGN.md), [`AGENTS.md`](./AGENTS.md) and [`memory-bank/`](./memory-bank/).
 
-## Telemetry Projects (Plan · Capture · Storage · Report)
+## Data Pipeline Projects (Design · Implementation · Subflows & Tests)
 
----
-
-## 1. Your Company
-
-Nexova is an HR consulting firm with three business lines: headhunting, customer support outsourcing, and corporate training. Unlike a restaurant chain or a logistics operator, Nexova doesn't sell physical products — but it does manage a real inventory that is critical to the business: the **training and certification material** that Elena (L&D) produces and distributes to clients, candidates, and Nexova's own consultants, and the **onboarding kits** (laptops, credentials, manuals) that Patricia (HR) hands out to every new hire, including Roberto's 30 outsourced support agents.
-
-The inventory system controls that material: how many kits of each programme exist, how many have been delivered, and when they need restocking.
-
-Your Telemetry Plan, capture, storage, and technical report all revolve around that system. Later on, this same telemetry will feed Elena's L&D dashboard and Laura's weekly executive report.
+This file is self-contained: it gives you everything you need to scope, build, and test the business performance pipeline for Nexova, without having to go hunting through other documents. It builds directly on the mandatory metrics already defined in your `CONTEXT-nexova.md` (telemetry) — read that first if you haven't.
 
 ---
 
-## 2. Inventory System Entities at Nexova
+## 1. The business deliverable
 
-| Entity          | At Nexova this means...                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| `Product`      | A training or onboarding material item: e.g. `B2B sales certification kit`, `support onboarding manual`, `access credential`, `temporary assignment laptop`. Each product has a category (`training_kit`, `certification`, `onboarding_equipment`) and belongs to a programme or area. |
-| `InboundOrder`  | An inbound order: arrival of a new batch of material from a supplier (printer, e-learning platform, hardware vendor). |
-| `OutboundOrder` | An outbound order: delivery of a kit or certificate to a client, candidate, consultant, or support agent.       |
-| `office`        | Valencia or Miami.                                                                                               |
-| `programme`     | The training or certification programme the material belongs to (e.g. `b2b-sales`, `basic-leadership`).        |
+Laura (CEO) wants a **weekly report** she can open without calling Elena or Patricia, comparing how each office is doing on training material investment and delivery — the two things L&D keeps raising but that nobody currently tracks centrally across Valencia and Miami.
 
----
+> **Target deliverable:** a weekly, per-office, per-programme rollup of material cost, kits delivered, and material shortage activity — the "Weekly Office & Programme Performance Report."
 
-## 3. Mandatory Telemetry Metrics
+This is the **one concrete deliverable** your pipeline exists to produce. Everything in your `PIPELINE_DESIGN.md` should trace back to it.
 
-These are the metrics Nexova needs to measure **from day one**, regardless of what else you identify in your own catalogue. They go straight into the floor of your Telemetry Plan (Phase 1) and must be instrumented end-to-end by the end of the project series.
-
-> These metrics will feed, further along in the course, Elena's L&D dashboard (enrolments by programme, completion rate) and Laura's weekly executive report. Design them with the future in mind — they will need to be aggregated by office and by programme.
-
-| `event_type`                    | Fires when...                                                                                | Business hypothesis                                                                                        | Decision it enables                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `inbound_order_created`           | A new batch of training or onboarding material arrives from a supplier                            | We need to know how much material is being produced/purchased, for which programme, and at what cost           | Plan material production based on expected enrolment demand (Elena)                                     |
-| `outbound_order_created`          | A kit or certificate is delivered to a client, candidate, consultant, or agent                     | We need to know which programmes consume the most material, and at what rate                                    | Anticipate restocking needs before a large enrolment wave (Elena)                                       |
-| `stock_threshold_triggered`       | The stock of a material item falls below the configured minimum                                    | We need to know how often a programme runs out of available material                                            | Adjust the minimum threshold or speed up reprinting/reproduction of that material                        |
-| `direct_stock_edit_rejected`      | A user attempts to modify stock directly (outside an order) and the system rejects it              | We need to know if staff are attempting to bypass material traceability controls                                 | Reinforce training or permissions at the office where this happens most (Patricia)                       |
-| `kit_cost_variance_detected`      | The unit cost of an inbound order varies more than a threshold (e.g. 10%) from the historical value for that material/supplier | We need to know when a material supplier raises prices abnormally                                               | Alert Elena and Laura to renegotiate or find an alternate supplier                                        |
-
-**Minimum `properties` fields for inventory events** (in addition to the standard envelope): `office` (`valencia`/`miami`), `product_id`, `product_category` (`training_kit`/`certification`/`onboarding_equipment`), `programme_id`, `quantity`, `currency` (`EUR`/`USD`).
-
-⚠️ Do not include candidate, client, or consultant names in `properties` — use only the programme or kit identifier, never personal data.
+**Audience:** Laura (CEO) and Elena (L&D Manager) — non-technical stakeholders who need numbers, not raw events.
+**Cadence:** weekly (fresh as of Monday morning, matching the existing "automated weekly report" expectation leadership already has).
 
 ---
 
-## 4. How These Metrics Connect to the Future
+## 2. KPIs to Measure
 
-These metrics are not just for today's technical report. As the course progresses, this same data will be reused for automation and for executive-level reporting — at a level of aggregation and polish well beyond what you're building right now. Design them as if someone else, later on, will depend on them without being able to ask you how they work.
+**These are the KPIs this pipeline exists to produce.** Everything else in this document — source events, aggregation logic, table schema — is implementation detail in service of these four numbers. If you're unsure what to build next, come back to this list.
 
----
+| KPI                            | What it measures                                                                                          | Why it matters to Nexova                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Material Cost per Office/Programme** | How much an office spent acquiring training or onboarding material for a given programme during the week. | Shows where L&D investment concentrates, and whether it matches enrolment demand.                              |
+| **Kits Delivered**             | How many kits or certificates were actually delivered to clients, candidates, consultants, or agents during the week. | The adoption signal — spending on material only matters if it reaches the people who need it.                 |
+| **Shortage Frequency**         | How many times during the week a programme's material stock ran below the configured minimum.            | A leading indicator that Elena needs to reprint or reorder before a large enrolment wave is affected.          |
+| **Cost Variance Frequency**    | How many times during the week a material supplier's cost spiked abnormally versus its historical price.  | Signals when Elena and Laura need to renegotiate or find an alternate supplier.                                |
 
-## 5. Suggested Seed Data
-
-Generate at least:
-
-- 6–8 distinct material items, covering all 3 categories (`training_kit`, `certification`, `onboarding_equipment`)
-- At least 3 distinct programmes
-- 12–15 inbound orders distributed between Valencia and Miami
-- 12–15 outbound orders (deliveries)
-- At least 2 cases that trigger `stock_threshold_triggered` and 1 case of `kit_cost_variance_detected`
+Everything below this point exists only to compute these four numbers correctly, reliably, and auditable.
 
 ---
 
-## 6. Business Constraints
+## 3. Source data
 
-- Amounts must be recorded in the office's local currency (`EUR` for Valencia, `USD` for Miami) — do not convert currencies at the telemetry layer.
-- Stock is never modified directly: every modification goes through `InboundOrder` or `OutboundOrder`, traceable to a user.
-- Do not mix interface language (Spanish/English) with office — these are independent dimensions.
+> **A quick schema check first:** this pipeline needs a cost value on `inbound_order_created` (e.g. a `unit_cost` or `total_cost` field in `properties`) to compute material cost. If your telemetry schema from the earlier milestone doesn't have one yet, add it now — it's a natural extension of an existing mandatory event, not a new event type.
+
+Your source is `telemetry_events`, filtered to the mandatory metrics already defined in your telemetry CONTEXT:
+
+| `event_type`                  | Feeds which KPI(s)                        |
+| -------------------------------- | ---------------------------------------------- |
+| `inbound_order_created`        | Material Cost per Office/Programme             |
+| `outbound_order_created`       | Kits Delivered                                 |
+| `stock_threshold_triggered`    | Shortage Frequency                              |
+| `kit_cost_variance_detected`   | Cost Variance Frequency                         |
+
+You don't need any event outside this list for v1 — resist the urge to widen scope.
 
 ---
 
-_Internal document — 4Geeks Academy · AI Engineering Track_
-_Context for exclusive use in the generation of programme projects_
+## 4. Required aggregation
+
+- **Grain:** one row per `office` per `programme_id` per ISO week (`week_start` = the Monday of that week, UTC).
+- **Dimensions:** `office` (`valencia`/`miami`), `programme_id`, `week_start`.
+- **Computed fields per row (each maps directly to a KPI from section 2):**
+  - `total_material_cost` — Material Cost per Office/Programme: sum of `inbound_order_created` costs for the week, in the office's local currency
+  - `kits_delivered_count` — Kits Delivered: count of `outbound_order_created` for the week
+  - `shortage_events_count` — Shortage Frequency: count of `stock_threshold_triggered` for the week
+  - `cost_variance_events_count` — Cost Variance Frequency: count of `kit_cost_variance_detected` for the week
+  - `currency` — `EUR` or `USD`, matching the office. **Do not convert currencies in this pipeline** — that is a v2 concern once you have an FX rate source.
+
+---
+
+## 5. Destination table
+
+Create this table under a dedicated `reporting` schema — never write into `telemetry_events`:
+
+```sql
+create table reporting.weekly_office_program_performance (
+  id uuid primary key default gen_random_uuid(),
+  office text not null,
+  programme_id text not null,
+  week_start date not null,
+  total_material_cost numeric not null default 0,
+  kits_delivered_count integer not null default 0,
+  shortage_events_count integer not null default 0,
+  cost_variance_events_count integer not null default 0,
+  currency text not null,
+  computed_at timestamptz not null default now(),
+  unique (office, programme_id, week_start)
+);
+```
+
+The `unique (office, programme_id, week_start)` constraint is what your idempotency strategy (upsert) should rely on.
+
+---
+
+## 6. New reporting endpoint
+
+Expose this pipeline's output through a **new** module, `services/reporting/`, separate from `services/telemetry/`:
+
+- `GET /reporting/weekly-office-program-performance` — accepts optional `week_start` (defaults to the most recent computed week); returns all office/programme combinations for that week:
+
+```json
+{
+  "week_start": "2026-07-13",
+  "entries": [
+    {
+      "office": "valencia",
+      "programme_id": "b2b-sales",
+      "total_material_cost": 1240.50,
+      "kits_delivered_count": 18,
+      "shortage_events_count": 1,
+      "cost_variance_events_count": 0,
+      "currency": "EUR"
+    }
+  ]
+}
+```
+
+- `GET /reporting/pipeline-runs/latest` — status and metadata of the last pipeline run (this can be the same pattern you'll reuse for any future pipeline).
+- `POST /reporting/pipeline-runs` — triggers a manual run.
+
+---
+
+## 7. Business constraints
+
+- Never mix currencies in a single aggregate row — `EUR` (Valencia) and `USD` (Miami) are reported separately, side by side, not summed together.
+- This pipeline reads `telemetry_events` **read-only**. It never writes back to it.
+- `services/telemetry/analysis.py` and `GET /telemetry/report` are out of scope for this milestone — do not modify them.
