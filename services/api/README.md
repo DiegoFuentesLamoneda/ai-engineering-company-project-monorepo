@@ -90,7 +90,8 @@ Se lee del entorno **una sola vez, al arrancar** ([`app/config.py`](./app/config
 | `NEXOVA_API_PASSWORD_RESETS_DB_PATH` | `storage/password_resets.json` (dentro de esta carpeta) | Fichero de TinyDB de los tokens de restablecimiento y su registro de auditoría |
 | `NEXOVA_API_DATABASE_URL` | — (obligatoria para arrancar) | **Secreta**: lleva la contraseña. Postgres de Supabase para el inventario: el `DATABASE_URL` del enunciado. Se copia del panel de Supabase en *Connect → Direct → Transaction pooler*, tipo URI, cambiando `[YOUR-PASSWORD]` por la contraseña **sin los corchetes**. Va en `.env`, nunca en el código |
 | `TELEMETRY_ENDPOINT` | `http://localhost:8000/telemetry/events` | URL que recibe los eventos de telemetría. Declarada y todavía sin uso. No lleva el prefijo `NEXOVA_API_` porque el nombre lo fija el enunciado |
-| `PREFECT_API_URL` | — (opcional) | Servidor de Prefect. Solo lo usa `POST /reporting/pipeline-runs`; sin él responde `503`. La lee Prefect, no `app/config.py`. En Docker ya viene puesta |
+| `PREFECT_API_URL` | — (opcional) | Servidor de Prefect. Ninguna ruta lo usa desde que el reporte pasa por la cola |
+| `REDIS_URL` | `redis://localhost:6379/0` | La [cola de tareas](../task_queue/). Sin Redis, `POST /reporting/pipeline-runs` y `GET /tasks/{task_id}` responden `503`. En Docker ya viene puesta |
 
 Los tres secretos (el del JWT, la API key de Resend y la URL de Supabase) van en `.env`, que no se versiona. [`.env.example`](./.env.example) es la plantilla: lleva las variables, sin el valor, y el comando para generar uno. El seeder no necesita el secreto, porque no firma tokens. Las demás variables no son secretas y se pueden cambiar para una sesión con `$env:NEXOVA_API_MAX_UPLOAD_MB = "5"`.
 

@@ -297,7 +297,7 @@ def weekly_office_program_performance(
 ) -> list[date]:
     """Calcula y guarda el reporte semanal. Devuelve las semanas guardadas.
 
-    `run_id` solo llega cuando la API ya ha creado la fila de la corrida.
+    `run_id` llega cuando la pide otro proceso, que necesita saber cuál es la suya.
     """
     logger = get_run_logger()
     run = start_run(run_id or FlowRunContext.get().flow_run.id, week_start)
@@ -378,6 +378,9 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
     )
     monday = {"type": date.fromisoformat, "metavar": "AAAA-MM-DD"}
     parser.add_argument("--week", **monday, help="calcula solo la semana que empieza ese lunes")
+    parser.add_argument(
+        "--run-id", type=UUID, help="id de la corrida; si ya está en marcha, la continúa"
+    )
     parser.add_argument("--from-week", **monday, help="recalcula el histórico desde ese lunes")
     parser.add_argument("--to-week", **monday, help="hasta ese lunes, incluido")
     parser.add_argument(
@@ -391,6 +394,8 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
         parser.error("--from-week y --to-week van juntas")
     if sum([options.week is not None, options.from_week is not None, options.serve]) > 1:
         parser.error("elige solo una: --week, --from-week con --to-week, o --serve")
+    if options.run_id and (options.from_week or options.serve):
+        parser.error("--run-id es de una sola corrida: no va con --from-week ni con --serve")
     if options.serve and not PREFECT_API_URL.value():
         # Sin él, Prefect arranca uno temporal que no programa las corridas, y no avisa.
         parser.error("--serve necesita un servidor de Prefect: indica PREFECT_API_URL")
@@ -411,7 +416,9 @@ def main(arguments: list[str] | None = None) -> int:
     if options.from_week:
         state = backfill_weekly_performance(options.from_week, options.to_week, return_state=True)
     else:
-        state = weekly_office_program_performance(options.week, return_state=True)
+        state = weekly_office_program_performance(
+            options.week, options.run_id, return_state=True
+        )
     if state.is_completed():
         return 0
     error = state.result(raise_on_failure=False)

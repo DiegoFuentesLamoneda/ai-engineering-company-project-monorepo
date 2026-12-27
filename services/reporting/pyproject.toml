@@ -10,11 +10,13 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi",
     "nexova-pipelines",
+    "nexova-task-queue",
     "sqlalchemy>=2.1,<3",
 ]
 
 [tool.uv.sources]
 nexova-pipelines = { path = "../../data/pipelines", editable = true }
+nexova-task-queue = { path = "../task_queue", editable = true }
 
 # Como en services/telemetry/: esta carpeta se importa con otro nombre.
 #   from nexova_reporting.router import build_router

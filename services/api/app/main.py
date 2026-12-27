@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from nexova_reporting.router import build_router as build_reporting_router
+from nexova_task_queue.router import router as tasks_router
 from sqlmodel import SQLModel
 
 from .cache import TTLCache
@@ -174,6 +175,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Vive fuera de la API (services/reporting/), así que la sesión y el candado se los da ella.
     app.include_router(
         build_reporting_router(get_db),
+        dependencies=[Depends(require_admin)],
+        responses={**UNAUTHORIZED, **FORBIDDEN},
+    )
+    # También de fuera (services/task_queue/). Con el mismo candado: hoy todas las tareas son
+    # del reporte, que solo ven los administradores.
+    app.include_router(
+        tasks_router,
         dependencies=[Depends(require_admin)],
         responses={**UNAUTHORIZED, **FORBIDDEN},
     )

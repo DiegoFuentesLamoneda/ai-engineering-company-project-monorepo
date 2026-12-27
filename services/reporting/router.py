@@ -14,10 +14,9 @@
 
 | Código | Cuándo |
 | --- | --- |
-| 202 | Aceptada. Cómo acaba se consulta en `/latest` |
-| 409 | Ya hay otra en marcha |
+| 202 | En la cola. Cómo va se consulta en `GET /tasks/{task_id}` |
 | 422 | `week_start` no es lunes, la semana no ha terminado o tiene más de 24 meses |
-| 503 | Prefect no responde |
+| 503 | La cola no responde |
 
 Aquí no hay SQL ni cálculos: son de `data/pipelines/business_performance/`. Tampoco se
 comprueba quién llama: lo hace `services/api/` al montar el router.
@@ -26,19 +25,20 @@ comprueba quién llama: lo hace `services/api/` al montar el router.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from business_performance.queries import get_weekly_performance
-from business_performance.runs import PipelineBusyError, get_latest_run
-from business_performance.trigger import OrchestratorUnavailableError, request_manual_run
-from business_performance.weeks import InvalidWeekError
+from business_performance.runs import get_latest_run
+from business_performance.weeks import InvalidWeekError, check_requested_week
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from nexova_task_queue.client import QueueUnavailableError, enqueue
+from nexova_task_queue.router import TaskAccepted
+from nexova_task_queue.tasks import generate_weekly_report
 from sqlalchemy.orm import Session
 
 from .schemas import (
     ManualRunRequest,
-    ManualRunResponse,
     PipelineRunResponse,
     ReportingError,
     WeeklyPerformanceResponse,
@@ -101,27 +101,31 @@ def build_router(get_session: Callable[..., Iterator[Session]]) -> APIRouter:
 
     @router.post(
         "/pipeline-runs",
-        response_model=ManualRunResponse,
+        response_model=TaskAccepted,
         status_code=status.HTTP_202_ACCEPTED,
         summary="Lanzar una corrida a mano (solo administradores)",
         responses={
-            409: _error("Ya hay otra corrida en marcha"),
             422: _error("La semana no se puede calcular"),
-            503: _error("Prefect no responde"),
+            503: _error("La cola no responde"),
         },
     )
-    def create_run(session: Session = Depends(get_session), body: ManualRunRequest | None = None):
+    def create_run(body: ManualRunRequest | None = None):
+        # Sin tocar la base de datos: la petición solo valida y deja el mensaje en la cola.
+        week_start = body.week_start if body else None
         try:
-            run_id = request_manual_run(session, body.week_start if body else None)
+            if week_start is not None:
+                check_requested_week(week_start, datetime.now(UTC))
+            task_id = enqueue(
+                generate_weekly_report,
+                week_start=week_start.isoformat() if week_start else None,
+            )
         except InvalidWeekError as error:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
-        except PipelineBusyError as error:
-            raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
-        except OrchestratorUnavailableError as error:
+        except QueueUnavailableError as error:
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 "No se ha podido lanzar la corrida. Inténtalo de nuevo en unos minutos.",
             ) from error
-        return ManualRunResponse(run_id=run_id)
+        return TaskAccepted(task_id=task_id)
 
     return router

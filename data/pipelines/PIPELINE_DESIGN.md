@@ -495,6 +495,7 @@ uv run --project data/pipelines python data/pipelines/pipeline.py
 | --- | --- |
 | `--week 2026-07-13` | Solo esa semana. Se indica por su lunes |
 | `--from-week 2026-06-01 --to-week 2026-07-13` | Recalcula el histórico, semana a semana |
+| `--run-id <uuid>` | Usa ese identificador para la corrida. Lo pone el worker de la cola |
 | `--serve` | Se queda en marcha y lanza la corrida cada lunes. Necesita un servidor de Prefect en `PREFECT_API_URL` |
 
 - **Código de salida:** 0 si va bien, 1 si la corrida falla y 2 si las opciones no son válidas.
@@ -546,7 +547,7 @@ El punto de entrada es `data/pipelines/pipeline.py`: los flows, los subflows y l
 | `snapshot.py` | El resumen de validación, un archivo por semana en `data/eval/` |
 | `runs.py` | Crear, cerrar y consultar corridas en `pipeline_runs` |
 | `queries.py` | Leer el resultado ya calculado |
-| `trigger.py` | Pedir a Prefect una corrida a mano |
+| `trigger.py` | Pedir a Prefect una corrida a mano. Sin uso desde DEV-55, salvo el nombre del *deployment* |
 
 `transform.py` no va en `data/process/`, reservada a transformaciones reutilizables: sus reglas solo sirven para este reporte. Si otro pipeline las necesita, se mueven.
 
@@ -556,7 +557,7 @@ El punto de entrada es `data/pipelines/pipeline.py`: los flows, los subflows y l
 | --- | --- | --- |
 | `GET /reporting/weekly-office-program-performance` | `queries.get_weekly_performance(connection, week_start)` | Lee las filas de una semana. Nunca calcula |
 | `GET /reporting/pipeline-runs/latest` | `runs.get_latest_run(connection)` | Lee la última fila de `pipeline_runs` |
-| `POST /reporting/pipeline-runs` | `trigger.request_manual_run(session, week_start)` | Crea la corrida y lanza el flow `weekly_office_program_performance` sin esperar a que acabe |
+| `POST /reporting/pipeline-runs` | `weeks.check_requested_week(week_start, now)` | Comprueba la semana. El trabajo lo hace la cola, en `services/task_queue/` |
 
 **`GET /reporting/weekly-office-program-performance`**
 
@@ -579,17 +580,15 @@ Una semana cuenta como calculada si aparece en `weeks` de alguna corrida: ese ca
 **`POST /reporting/pipeline-runs`**
 
 - El cuerpo es opcional: `{"week_start": "2026-07-13"}`. Sin él, hace lo mismo que la corrida del lunes.
-- La fila `running` se crea **antes** de llamar a Prefect, cerrando primero la corrida abandonada, si la hay. Así el cerrojo actúa al momento y la respuesta ya lleva el `run_id`, que viaja al flow como parámetro.
-- La llamada a Prefect es `run_deployment(..., timeout=0, idempotency_key=run_id)`: vuelve enseguida y, si se repite, no lanza dos corridas.
+- **Desde DEV-55 no llama a Prefect:** deja una tarea en la [cola](../../services/task_queue/) y un worker ejecuta `pipeline.py --run-id <task_id>`. La fila `running` la crea esa corrida al empezar, no la petición.
 
 | Código | Cuándo |
 | --- | --- |
-| 202 | Corrida aceptada. Devuelve el `run_id`; el resultado se consulta en `/latest` |
-| 409 | Ya hay otra corrida en marcha. Devuelve su `run_id` |
+| 202 | En la cola. Devuelve el `task_id`; cómo va se consulta en `GET /tasks/{task_id}` |
 | 422 | `week_start` no es lunes, la semana no ha terminado o tiene más de 24 meses |
-| 503 | Prefect no responde. La fila se cierra como `failed` para no dejar el cerrojo puesto. Puede tardar unos 17 s: Prefect reintenta la conexión antes de rendirse |
+| 503 | Redis no responde |
 
-**Límite conocido:** si el servidor de Prefect responde pero el proceso con `--serve` está parado, la respuesta es 202 y la fila se queda en `running` hasta que el proceso vuelva. Pasados 30 minutos, la siguiente corrida la cierra como abandonada.
+El `409` desaparece: las peticiones se ejecutan por orden. Si coincide con la corrida del lunes, la tarea falla con `PipelineBusyError`.
 
 ### 5.3 Acceso y montaje
 

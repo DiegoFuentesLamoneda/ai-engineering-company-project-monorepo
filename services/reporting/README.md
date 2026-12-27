@@ -10,7 +10,7 @@ No es un servicio que se arranque. Es un paquete que instala [`services/api/`](.
 | --- | --- | --- |
 | `GET /reporting/weekly-office-program-performance` | Los KPIs de una semana, con la forma del [BRIEFING](../../docs/contexts/06b-data-pipelines.es.md). `week_start` es su lunes; sin él, la calculada más reciente | `200` · `404` si no se ha calculado · `422` si no es una fecha o no es lunes |
 | `GET /reporting/pipeline-runs/latest` | La última corrida: estado, fase, semanas y recuentos | `200` · `404` si no ha habido ninguna |
-| `POST /reporting/pipeline-runs` | Lanza una corrida y vuelve sin esperar a que acabe. Cuerpo opcional: `{"week_start": "2026-07-13"}` | `202` con el `run_id` · `409` si ya hay otra en marcha · `422` si la semana no se puede calcular · `503` si Prefect no responde |
+| `POST /reporting/pipeline-runs` | Deja una corrida en la [cola](../task_queue/) y vuelve sin esperar. Cuerpo opcional: `{"week_start": "2026-07-13"}` | `202` con el `task_id` · `422` si la semana no se puede calcular · `503` si Redis no responde |
 
 Las tres responden también `401` sin sesión y `403` sin ser administrador.
 
@@ -18,10 +18,9 @@ Las tres responden también `401` sin sesión y `403` sin ser administrador.
 
 - **`entries` vacía no es un error:** la semana se calculó y no hubo actividad. Si no se ha calculado, la respuesta es `404`.
 - **La semana en curso no se puede pedir.** Cierra el lunes a las 00:00 UTC.
-- **`202` significa aceptada, no terminada.** Cómo acaba se ve en `/pipeline-runs/latest`.
-- **Lanzar una corrida necesita Prefect en `PREFECT_API_URL`.** En Docker, `docker compose --profile pipeline up`. Sin él, el `POST` da `503` y las dos lecturas funcionan igual.
-- **El `503` puede tardar unos 17 s**, porque Prefect reintenta la conexión antes de rendirse.
-- **Si Prefect funciona pero el proceso del pipeline está parado, la respuesta es `202`.** La corrida espera en `running` a que el proceso vuelva. Si pasan 30 minutos, la siguiente corrida la cierra como abandonada.
+- **`202` significa aceptada, no terminada.** Cómo va se ve en `GET /tasks/{task_id}`.
+- **Lanzar una corrida necesita Redis y el worker.** Sin Redis, el `POST` da `503` y las dos lecturas funcionan igual. Sin worker da `202`, y la tarea espera en `pending`.
+- **Ya no hay `409`.** Dos peticiones seguidas se encolan y se ejecutan por orden. Si coincide con la corrida del lunes, la tarea acaba en `failure`.
 
 ## Decisiones
 

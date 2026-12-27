@@ -13,8 +13,8 @@ from unittest.mock import patch
 from uuid import UUID
 
 from business_performance.queries import WeeklyPerformance
-from business_performance.runs import PipelineBusyError
-from business_performance.trigger import OrchestratorUnavailableError
+from nexova_task_queue.client import QueueUnavailableError
+from nexova_task_queue.tasks import generate_weekly_report
 
 from app.domains.users import service as users_service
 from app.domains.users.schemas import Role
@@ -25,6 +25,7 @@ PERFORMANCE = "/reporting/weekly-office-program-performance"
 RUNS = "/reporting/pipeline-runs"
 LATEST = f"{RUNS}/latest"
 RUN_ID = UUID("5b0f0c55-4c57-4a53-8f0e-2d6e6f0c9a11")
+TASK_ID = "0d9c2f6e-7a63-4a7e-9d5b-3c1f7f0b8e42"
 
 RUN = {
     "run_id": RUN_ID,
@@ -60,7 +61,7 @@ class ReportingTestCase(ProtectedRoutesTestCase):
 
 class AccessTests(ReportingTestCase):
     def test_only_an_admin_gets_in(self):
-        launch = self.stub("request_manual_run")
+        launch = self.stub("enqueue")
         users_service.set_role(self.users, self.ana.id, Role.USER)
         for method, path in [("GET", PERFORMANCE), ("GET", LATEST), ("POST", RUNS)]:
             with self.subTest(route=f"{method} {path}"):
@@ -132,26 +133,27 @@ class ManualRunTests(ReportingTestCase):
     def post(self, body=None):
         return self.call("POST", RUNS, token=self.token, json_body=body)
 
-    def test_it_answers_202_with_the_run_id(self):
-        launch = self.stub("request_manual_run", return_value=RUN_ID)
-        for body, week_start in [(None, None), ({"week_start": "2026-07-13"}, date(2026, 7, 13))]:
+    def test_it_answers_202_with_the_task_id(self):
+        enqueue = self.stub("enqueue", return_value=TASK_ID)
+        for body, week_start in [(None, None), ({"week_start": "2026-07-13"}, "2026-07-13")]:
             with self.subTest(body=body):
                 response = self.post(body)
                 self.assertEqual(response.status_code, 202)
-                self.assertEqual(response.json(), {"run_id": str(RUN_ID)})
-                self.assertEqual(launch.call_args.args[1], week_start)
+                self.assertEqual(response.json(), {"task_id": TASK_ID})
+                # El mensaje lleva solo la semana, nunca datos.
+                enqueue.assert_called_with(generate_weekly_report, week_start=week_start)
 
-    def test_another_run_in_progress_is_409(self):
-        self.stub("request_manual_run", side_effect=PipelineBusyError(RUN_ID))
-        response = self.post()
-        self.assertEqual(response.status_code, 409)
-        self.assertIn(str(RUN_ID), response.json()["detail"])
+    def test_it_does_not_touch_the_database(self):
+        self.stub("enqueue", return_value=TASK_ID)
+        self.app.state.db_engine = None
+        self.assertEqual(self.post().status_code, 202)
 
-    def test_prefect_down_is_503(self):
-        self.stub("request_manual_run", side_effect=OrchestratorUnavailableError())
+    def test_queue_down_is_503(self):
+        self.stub("enqueue", side_effect=QueueUnavailableError())
         self.assertEqual(self.post().status_code, 503)
 
     def test_a_week_that_cannot_be_computed_is_422(self):
+        enqueue = self.stub("enqueue")
         for body in [
             {"week_start": "2026-07-14"},  # martes
             {"week_start": "2099-01-05"},  # sin terminar
@@ -160,6 +162,7 @@ class ManualRunTests(ReportingTestCase):
         ]:
             with self.subTest(body=body):
                 self.assertEqual(self.post(body).status_code, 422)
+        enqueue.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -23,7 +23,12 @@ TIME_LIMIT_SECONDS = 26 * 60
 # que superar el límite duro: si no, una tarea larga se ejecutaría dos veces a la vez.
 VISIBILITY_TIMEOUT_SECONDS = 60 * 60
 
-app = Celery("nexova", broker=REDIS_URL, backend=REDIS_URL)
+# Con Redis caído, la API responde enseguida en vez de quedarse esperando.
+CONNECT_TIMEOUT_SECONDS = 2
+
+app = Celery(
+    "nexova", broker=REDIS_URL, backend=REDIS_URL, include=["nexova_task_queue.tasks"]
+)
 
 app.conf.update(
     # El mensaje se confirma al terminar la tarea, no al recibirla. Si el worker muere a
@@ -34,7 +39,11 @@ app.conf.update(
     worker_prefetch_multiplier=1,
     task_soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
     task_time_limit=TIME_LIMIT_SECONDS,
-    broker_transport_options={"visibility_timeout": VISIBILITY_TIMEOUT_SECONDS},
+    broker_transport_options={
+        "visibility_timeout": VISIBILITY_TIMEOUT_SECONDS,
+        "socket_connect_timeout": CONNECT_TIMEOUT_SECONDS,
+    },
+    redis_socket_connect_timeout=CONNECT_TIMEOUT_SECONDS,
     # Sin esto, una tarea en marcha seguiría apareciendo como `pending`.
     task_track_started=True,
     result_expires=24 * 60 * 60,

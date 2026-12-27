@@ -358,7 +358,7 @@ El reporte semanal pasa a calcularse en un worker de Celery. Rama `feature/async
 | --- | --- |
 | 0. Medir y elegir la operación | ✅ Reporte semanal: 15-17 s con un Postgres casi vacío |
 | 1. Redis, Celery, worker y Flower en Docker | ✅ El worker conecta, sigue vivo con la API parada y un mensaje sobrevive a un reinicio de Redis |
-| 2. Tarea, `202` con `task_id` y `GET /tasks/{task_id}` | ⬜ |
+| 2. Tarea, `202` con `task_id` y `GET /tasks/{task_id}` | ✅ El `POST` tarda 3 ms de mediana y la tarea termina aunque se pare la API. Probado con Postgres y Redis desechables, no con Supabase |
 | 3. Reintentos, cola de fallidas, límites y logs | ⬜ |
 | 4. Demostración, documentación y PR | ⬜ |
 

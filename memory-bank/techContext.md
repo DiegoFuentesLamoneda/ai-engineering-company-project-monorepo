@@ -367,6 +367,8 @@ Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el deta
 
 - **La operación que pasa a la cola es el reporte semanal** (`POST /reporting/pipeline-runs`). Decisión de Diego, 28/12/2026.
 - **El worker y Flower usan la imagen de la API** (`nexova-api`), con otro comando: el código es el mismo y no hay una segunda imagen que mantener.
+- **El `POST` no toca la base de datos:** valida la semana, encola y responde. Por eso ya no hay `409`; la cola ejecuta las peticiones por orden.
+- **El worker lanza `pipeline.py` como proceso hijo**, con un Prefect temporal, y usa el `task_id` como `run_id`. `task_queue` no importa nada del pipeline.
 - **La API no espera a Redis para arrancar:** si la cola se cae, el resto de rutas sigue funcionando.
 - **Apagada en el VPS** (perfil `async`), por memoria.
 

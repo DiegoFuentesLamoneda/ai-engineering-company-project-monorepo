@@ -22,8 +22,12 @@ from app.main import create_app
 from http_client import request
 
 API = Path(__file__).parents[1]
-# El router del reporte de negocio vive fuera de la API, pero se publica con ella.
-ROUTERS = [*(API / "app" / "domains").glob("*/router.py"), API.parent / "reporting" / "router.py"]
+# Estos dos routers viven fuera de la API, pero se publican con ella.
+ROUTERS = [
+    *(API / "app" / "domains").glob("*/router.py"),
+    API.parent / "reporting" / "router.py",
+    API.parent / "task_queue" / "router.py",
+]
 METHODS = {"get", "post", "put", "patch", "delete"}
 
 # Lo que se guarda: en TinyDB o en las tablas de Supabase. Nunca se publica.

@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Cola de tareas asíncronas de Nexova: Celery sobre Redis"
 requires-python = ">=3.11"
 dependencies = [
+    # La ruta de consulta, `GET /tasks/{task_id}`, que monta la API.
+    "fastapi",
     # El extra trae el cliente `redis` en una versión que Celery admite.
     "celery[redis]>=5.5,<6",
     # El panel de monitoreo. Corre con la misma imagen que el worker.

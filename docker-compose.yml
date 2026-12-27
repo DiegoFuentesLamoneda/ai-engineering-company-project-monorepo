@@ -173,11 +173,21 @@ services:
     pull_policy: never
     # Una tarea a la vez: el pipeline no admite dos corridas simultáneas. No recarga el
     # código: tras un cambio, `docker compose restart worker`.
-    command: ["celery", "-A", "nexova_task_queue.celery_app", "worker", "--loglevel", "INFO", "--concurrency", "1"]
+    # Antes, guarda la conexión del pipeline en el Prefect de este contenedor, que solo se
+    # enciende mientras calcula: no hace falta el perfil `pipeline`.
+    command:
+      - sh
+      - -c
+      - >-
+        python -m business_performance.database &&
+        exec celery -A nexova_task_queue.celery_app worker --loglevel INFO --concurrency 1
     environment:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+      NEXOVA_PIPELINE_DATABASE_URL: ${NEXOVA_API_DATABASE_URL:?Falta NEXOVA_API_DATABASE_URL en .env}
     volumes:
       - ./services/task_queue:/repo/services/task_queue
+      - ./data/pipelines/business_performance:/repo/data/pipelines/business_performance
     healthcheck:
       test: ["CMD-SHELL", "celery -A nexova_task_queue.celery_app inspect ping -d celery@$$HOSTNAME"]
       interval: 60s

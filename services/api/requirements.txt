@@ -7,7 +7,9 @@
 -e ../reporting
     # via nexova-api
 -e ../task_queue
-    # via nexova-api
+    # via
+    #   nexova-api
+    #   nexova-reporting
 -e ../telemetry
     # via nexova-api
 aiosqlite==0.22.1
@@ -118,6 +120,7 @@ fastapi==0.165.2
     # via
     #   nexova-api
     #   nexova-reporting
+    #   nexova-task-queue
     #   prefect
 flower==2.2.0
     # via nexova-task-queue

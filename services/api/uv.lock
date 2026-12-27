@@ -1433,6 +1433,7 @@ source = { editable = "../reporting" }
 dependencies = [
     { name = "fastapi" },
     { name = "nexova-pipelines" },
+    { name = "nexova-task-queue" },
     { name = "sqlalchemy" },
 ]
 
@@ -1440,6 +1441,7 @@ dependencies = [
 requires-dist = [
     { name = "fastapi" },
     { name = "nexova-pipelines", editable = "../../data/pipelines" },
+    { name = "nexova-task-queue", editable = "../task_queue" },
     { name = "sqlalchemy", specifier = ">=2.1,<3" },
 ]
 
@@ -1449,12 +1451,14 @@ version = "0.1.0"
 source = { editable = "../task_queue" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
+    { name = "fastapi" },
     { name = "flower" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.5,<6" },
+    { name = "fastapi" },
     { name = "flower", specifier = ">=2,<3" },
 ]
 

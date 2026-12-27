@@ -49,10 +49,6 @@ class ManualRunRequest(BaseModel):
     week_start: date | None = None
 
 
-class ManualRunResponse(BaseModel):
-    run_id: UUID
-
-
 class ReportingError(BaseModel):
     """La misma forma que los demás errores de la API."""
 
