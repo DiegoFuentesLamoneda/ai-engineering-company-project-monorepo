@@ -351,6 +351,16 @@ Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el deta
 - **Dependencias en un solo sentido:** `services/api/` → `services/reporting/` → `data/pipelines/`. En `services/` no hay lógica de cálculo.
 - **La API usa `fastapi` 0.165.2 por Prefect** (decisión de Diego, 27/12/2026): Prefect 3.9.9 exige la 0.165, y ninguna versión arranca su servidor con la 0.162.0 que había. No subir una sin mirar qué pide la otra.
 
+### Proceso nocturno
+
+[`scripts/nightly_export.py`](../scripts/nightly_export.py), a las 02:00 UTC (DEV-53).
+
+- **Lo dispara un contenedor aparte, `scheduler`** (perfil `nightly`), nunca FastAPI: si la API se reinicia, el proceso sigue. Decisión de Diego, 27/12/2026.
+- **El cron es [supercronic](https://github.com/aptible/supercronic)**, fijado por versión y sha256 en el Dockerfile. El de Debian no pasa las variables de entorno al proceso ni escribe en los logs del contenedor.
+- **`scheduler.sh` reparte la señal de parada**, porque supercronic no avisa al trabajo en curso. Sin él, o sin el `exec` del `crontab`, la fila se quedaría en `processing`.
+- **El cerrojo es un índice único parcial de `job_runs`**, no un fichero: vale aunque las dos copias estén en máquinas distintas.
+- **Apagado en el VPS:** llega a unos 690 MiB y allí quedan 241 disponibles.
+
 ### CI acotada por rutas
 
 Cada workflow se dispara solo cuando cambia su carpeta. Ver [`.github/workflows/`](../.github/workflows/):
@@ -367,7 +377,7 @@ No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde s
 
 | Carpeta | Comandos |
 | --- | --- |
-| raíz | `docker compose up` · `docker compose --profile pipeline up` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
+| raíz | `docker compose up` · `docker compose --profile pipeline up` · `docker compose --profile nightly up -d --build scheduler` · `docker compose ps` · `docker compose down` · en el VPS: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
 | `uis/website/` | `npm run dev` (http-server en :3000) · `npm run build:css` · `npm run watch:css` |
 | `uis/talent-lab/` | `npm run dev` · `npm run build` (compila la librería + el CSS) |
 | `uis/backoffice/` | `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` |

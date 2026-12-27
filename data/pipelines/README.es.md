@@ -43,7 +43,7 @@ Sin opciones calcula la última semana cerrada. Con `--help` salen las demás: u
 | [`pipeline.py`](./pipeline.py) | Flow principal, un subflow por etapa, tasks y línea de comandos |
 | [`business_performance/`](./business_performance/) | Cálculos y SQL, sin Prefect salvo la conexión |
 | [`sql/`](./sql/) | Las tablas de destino |
-| [`Dockerfile`](./Dockerfile) | Imagen del servidor de Prefect y del proceso del pipeline |
+| [`Dockerfile`](./Dockerfile) | Imagen del servidor de Prefect y del proceso del pipeline (`pipeline`), y la del proceso nocturno (`scheduler`) |
 
 **Pruebas de los KPIs**, también desde la raíz. No necesitan base de datos ni Prefect en marcha:
 
@@ -52,5 +52,7 @@ uv run --project data/pipelines python -m pytest tests/pipelines/test_pipeline.p
 ```
 
 **Con el horario en marcha**, desde la raíz: `docker compose --profile pipeline up --build`. Arranca además Prefect y el proceso que lanza la corrida de los lunes, y registra solo la conexión, con la URL del `.env` de la raíz. Hace falta también para lanzar corridas desde la API.
+
+**Cada noche** lo lanza también el proceso nocturno, con su propio contenedor: ver [`scripts/nightly_export.py`](../../scripts/README.es.md).
 
 El resultado se lee en `GET /reporting/weekly-office-program-performance`: ver [`services/reporting/`](../../services/reporting/README.md).

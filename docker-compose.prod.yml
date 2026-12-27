@@ -43,6 +43,10 @@ services:
   pipelines:
     restart: unless-stopped
 
+  # Solo con --profile nightly. En el VPS no se activa: no tiene memoria para el pipeline.
+  scheduler:
+    restart: unless-stopped
+
   caddy:
     image: caddy:2-alpine
     ports:

@@ -4,6 +4,7 @@
 #   docker compose ps        → estado de los servicios
 #   docker compose down      → la para y borra los contenedores
 #   docker compose --profile pipeline up → además, Prefect y el pipeline semanal
+#   docker compose --profile nightly up → además, el proceso nocturno
 #
 # Antes de la primera vez: copiar .env.example a .env y rellenar los
 # secretos. Todas las variables salen de ese .env; aquí no hay ningún valor
@@ -20,6 +21,12 @@
 # | --------- | ---------------------------------------------------------- |
 # | prefect   | Servidor de Prefect: horario, estados y logs               |
 # | pipelines | Lanza el reporte de negocio cada lunes, o cuando lo pide la API |
+#
+# Con el perfil `nightly`, uno más, también sin puerto:
+#
+# | Servicio  | Qué corre                                                  |
+# | --------- | ---------------------------------------------------------- |
+# | scheduler | Cron: lanza scripts/nightly_export.py a las 02:00 UTC      |
 #
 # Los servicios se hablan por la red nexova-net y por nombre de servicio: el
 # backoffice llega a la API en http://api:8000, nunca en localhost (dentro de
@@ -135,7 +142,9 @@ services:
   # contraseña, y desde ella se pueden lanzar corridas.
   prefect:
     profiles: ["pipeline"]
-    build: ./data/pipelines
+    build:
+      context: ./data/pipelines
+      target: pipeline
     image: nexova-pipelines
     command: ["prefect", "server", "start", "--host", "0.0.0.0"]
     environment:
@@ -169,6 +178,30 @@ services:
     depends_on:
       prefect:
         condition: service_healthy
+    networks:
+      - nexova
+
+  # El proceso nocturno (DEV-53). Aparte de la API: si una se cae o se reinicia, el otro
+  # sigue. No necesita el perfil `pipeline`: lleva su propio Prefect, que solo se enciende
+  # mientras trabaja.
+  scheduler:
+    profiles: ["nightly"]
+    build:
+      context: ./data/pipelines
+      target: scheduler
+      additional_contexts:
+        scripts: ./scripts
+        job_runner: ./services/job_runner
+    # Si lo paran a mitad, margen para anotar `failed` en la base de datos.
+    stop_grace_period: 30s
+    environment:
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+      NEXOVA_PIPELINE_DATABASE_URL: ${NEXOVA_API_DATABASE_URL:?Falta NEXOVA_API_DATABASE_URL en .env}
+      # TARGET_DATE no va aquí: repetiría el mismo día todas las noches. Para otra fecha,
+      # `docker compose exec -e TARGET_DATE=...` (scripts/README.es.md).
+    volumes:
+      # Los CSV, en la carpeta del host: sobreviven al contenedor.
+      - ./data/raw:/repo/data/raw
     networks:
       - nexova
 

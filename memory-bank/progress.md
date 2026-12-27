@@ -344,8 +344,8 @@ Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pi
 | --- | --- |
 | 1. Tabla `job_runs` y módulo [`services/job_runner/`](../services/job_runner/) | ✅ SQL ejecutado en Supabase (27/12) |
 | 2. [`scripts/nightly_export.py`](../scripts/nightly_export.py) | ✅ Probado con un Postgres desechable |
-| 3. Demostrar bloqueo, repetición y fallos | ✅ [`test_nightly_export_runs.py`](../tests/scripts/test_nightly_export_runs.py), con un pipeline falso. Falta una ejecución contra Supabase |
-| 4. Disparador | ⬜ |
+| 3. Demostrar bloqueo, repetición y fallos | ✅ [`test_nightly_export_runs.py`](../tests/scripts/test_nightly_export_runs.py), con un pipeline falso |
+| 4. Disparador: servicio `scheduler` de Docker Compose, a las 02:00 UTC | ✅ Primera ejecución contra Supabase el 27/12, lanzada a mano dentro del contenedor: día 2026-12-26, 70 eventos, `completed` en 16 s. La segunda copia se canceló y la repetición se omitió. Apagado en el VPS |
 | 5. Documentación y PR | ⬜ |
 
 ## Próximo

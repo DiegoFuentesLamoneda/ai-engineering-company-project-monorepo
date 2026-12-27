@@ -13,6 +13,7 @@ Esta carpeta contiene **scripts auxiliares** del monorepo: automatizaciones de d
 | [`lighthouse-audit.mjs`](./lighthouse-audit.mjs) | Mide con Lighthouse la web y el backoffice, y guarda puntuaciones y capturas. Requisitos y uso en [`audit/README.md`](../audit/README.md) |
 | [`interaction-audit.mjs`](./interaction-audit.mjs) | Mide cuánto tardan la web y el backoffice en responder a clics y pulsaciones reales (INP). Mismos requisitos |
 | [`nightly_export.py`](./nightly_export.py) | Cada noche: exporta a CSV la telemetría del día anterior, lanza el pipeline de negocio y lo anota en `job_runs` |
+| [`crontab`](./crontab) · [`scheduler.sh`](./scheduler.sh) | El horario del proceso nocturno y el arranque del contenedor que lo lanza |
 | [`seed_incidents.py`](./seed_incidents.py) | Carga en el gestor de incidencias el histórico de ese mismo CSV (`origin: customer`, `branch: central`). Lista en consola las filas rechazadas y se puede repetir sin duplicar |
 | [`seed_performance.py`](./seed_performance.py) | Rellena una copia local de la API con muchos datos inventados, para medir. Nunca toca los datos reales |
 | [`measure_api.py`](./measure_api.py) | Mide cada endpoint con pocos y con muchos datos e imprime la tabla de [`CACHING_REPORT.md`](../CACHING_REPORT.md) |
@@ -53,6 +54,22 @@ TARGET_DATE=2026-12-20 uv run --project data/pipelines python scripts/nightly_ex
   tardíos, aunque se pida otro `TARGET_DATE`. Repetirlo no duplica nada.
 - **Si el día ya está completado o hay otra copia en marcha**, lo dice en el log y termina con código 0, sin crear fila.
 - **Si falla**, la fila queda en `failed` con el motivo y se puede repetir. Código 1, o 2 si la fecha no vale.
+
+**Cada noche, solo:** el servicio `scheduler` de [`docker-compose.yml`](../docker-compose.yml) lo lanza a las **02:00 UTC**
+(`0 2 * * *`, en [`crontab`](./crontab)). Desde la raíz:
+
+```bash
+docker compose --profile nightly up -d --build scheduler    # encenderlo
+docker compose logs -f scheduler                            # ver los logs
+docker compose exec -e TARGET_DATE=2026-12-20 scheduler python /repo/scripts/nightly_export.py    # otra fecha
+docker compose stop scheduler                               # apagarlo
+```
+
+- **Solo trabaja si el contenedor está encendido a esa hora.** Una noche perdida o fallida no se repite sola: se lanza a
+  mano con su `TARGET_DATE`.
+- **Si se para a mitad**, la fila queda en `failed` con el motivo `interrupted`. Si el proceso muere sin poder
+  escribirlo, la fila deja de bloquear al cabo de una hora.
+- **Memoria:** unos 55 MiB en espera y hasta 690 MiB mientras trabaja, unos 20 segundos.
 
 ### `seed_incidents.py`
 
