@@ -4,7 +4,7 @@ La **aplicación interna** de Nexova: el sitio donde el equipo trabaja, frente a
 [`uis/website`](../website/), que es la cara pública de la empresa.
 
 Hoy cubre las **operaciones de selección**, el **análisis de incidencias de soporte**, el
-**directorio de proveedores**, el **inventario de equipos y materiales** y el **informe técnico de telemetría**, detrás de un **login**. A medida que avancen los hitos irá albergando el
+**directorio de proveedores**, el **inventario de equipos y materiales**, el **reporte semanal de desempeño** y el **informe técnico de telemetría**, detrás de un **login**. A medida que avancen los hitos irá albergando el
 resto de capacidades internas —formación, soporte, RR. HH.— como secciones nuevas, en lugar de
 crear una aplicación por cada una.
 
@@ -40,7 +40,7 @@ Todo el backoffice pide sesión. Las cuentas son las de la API propia,
   30 minutos, la API responde `401` o se cierra en otra pestaña), `/login` lo explica.
 
 Vistas protegidas: `/`, `/candidates`, `/candidates/new`, `/candidates/[id]`,
-`/candidates/[id]/edit`, `/incidents`, `/incidents/analyze`, `/incidents/new`, `/suppliers`, `/suppliers/new`, `/inventory/…`, `/telemetry`, `/account/profile` y
+`/candidates/[id]/edit`, `/incidents`, `/incidents/analyze`, `/incidents/new`, `/suppliers`, `/suppliers/new`, `/inventory/…`, `/telemetry`, `/reporting`, `/account/profile` y
 `/account/change-password`.
 
 ### Mi perfil (`/account/profile`)
@@ -192,6 +192,30 @@ cada una, en [`services/telemetry/README.md`](../../services/telemetry/README.md
 
 ![Informe técnico de telemetría](../../docs/screenshots/backoffice-telemetry-report.png)
 
+### Reporte semanal (`/reporting`)
+
+El «Reporte Semanal de Desempeño por Oficina y Programa», para Laura (CEO) y Elena (Gerente de
+L&D). Lee `GET /reporting/weekly-office-program-performance`, que calcula el
+[pipeline de negocio](../../data/pipelines/README.es.md), y enseña una tabla con barras por cada KPI del
+BRIEFING: costo de material, kits entregados, frecuencia de escasez y frecuencia de variación de costo.
+
+- **La semana va en la URL** (`?week_start=2026-12-14`), así un enlace abre siempre la misma. Una
+  fecha que no sea lunes se lleva a su lunes. Sin fecha, la última semana calculada.
+- **Euros y dólares no se suman.** Cada oficina va en su moneda, y las barras del costo se comparan
+  solo dentro de ella. Las de los otros KPIs comparten escala entre oficinas.
+- **«—» no es cero:** ese programa no tuvo actividad en esa oficina. Una semana sin calcular y una
+  semana sin actividad tienen cada una su aviso.
+- **Si el último cálculo falló, la página lo dice.** Un aviso ámbar encima del reporte, con la fecha
+  del intento, a partir de `GET /reporting/pipeline-runs/latest`. No enseña el error técnico, y si
+  esa ruta no responde el reporte se ve igual, sin aviso.
+- **Programas nuevos sin tocar código:** los conocidos tienen nombre en `lib/labels.ts`; el resto se
+  lee del identificador, sin guiones.
+- **Solo para administradores, y lo decide la API**, como en Telemetría.
+
+![Reporte semanal por oficina y programa, con datos de prueba](../../docs/screenshots/backoffice-reporting.png)
+
+![Aviso de que la última actualización falló, con datos de prueba](../../docs/screenshots/backoffice-reporting-aviso.png)
+
 ---
 
 ## Stack
@@ -276,6 +300,7 @@ app/                         Rutas (App Router)
     inventory/orders/inbound/   Registrar una entrada de activos
     inventory/orders/outbound/  Registrar una salida de activos
     telemetry/               Informe técnico de telemetría
+    reporting/               Reporte semanal por oficina y programa
     account/profile/         Mi perfil
     account/change-password/ Cambiar la contraseña con la actual
 instrumentation-client.ts    Escucha los errores no gestionados antes de que arranque React
@@ -316,6 +341,10 @@ components/
   InventoryOrderList.tsx     Historial de entradas y salidas
   TelemetryReportView.tsx    Informe técnico: el período y las columnas de cada métrica
   MetricTable.tsx            Una métrica del informe: título, pregunta y tabla
+  FailedRunNotice.tsx        Aviso de que el último cálculo del reporte falló
+  WeeklyPerformanceView.tsx  Reporte semanal: el período y los cuatro KPIs
+  WeekSelector.tsx           Desplegable de la semana, guardada en la URL
+  KpiByOfficeTable.tsx       Un KPI: total por oficina y una barra por programa
 hooks/                       Lógica de datos reutilizable
   useApiData.ts              Base de los hooks de carga: pide, reintenta y descarta las respuestas tardías
   useIncidentAnalysis.ts     Estado del análisis: fichero, carga, error y resultado
@@ -331,6 +360,8 @@ hooks/                       Lógica de datos reutilizable
   useFilterTelemetry.ts      Apunta los filtros y las búsquedas de un listado
   useInventoryOrders.ts      Entradas y salidas juntas, de la más reciente a la más antigua
   useTelemetryReport.ts      Informe técnico de telemetría
+  useLatestPipelineRun.ts    Última corrida del pipeline; null si no se sabe
+  useWeeklyPerformance.ts    Reporte de una semana; distingue «sin calcular» de un fallo
 lib/
   api.ts                     Cliente único de las dos APIs; pone el token y cierra la sesión ante un 401
   session.ts                 Token en localStorage, caducidad y cuenta leídas del JWT, sessionId de la pestaña y aviso entre pestañas
@@ -347,6 +378,7 @@ lib/
   company.ts                 Datos de empresa tomados de CONTEXT.md
   labels.ts                  Etiquetas de dominio en español
   format.ts                  Formato de fechas, importes, números y porcentajes
+  weeks.ts                   Semanas de lunes a domingo, en UTC
   filters.ts                 Validación de los filtros que llegan en la URL
   suppliers.ts               Reglas del BRIEFING: moneda por país y aviso de renovación
   inventory.ts               Todas las llamadas a /inventory y los umbrales de stock
@@ -358,6 +390,7 @@ types/supplier.ts            Contrato de la API de proveedores en TypeScript
 types/inventory.ts           Contrato de la API de inventario (Asset, AssetEntry, AssetExit)
 types/telemetry.ts           Sobre de los eventos de telemetría
 types/telemetry-report.ts    Contrato del informe técnico (GET /telemetry/report)
+types/reporting.ts           Contrato del reporte semanal (GET /reporting/…)
 ```
 
 Las páginas son Server Components; `"use client"` se aplica solo en los componentes que

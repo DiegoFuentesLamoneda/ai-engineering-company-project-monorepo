@@ -1,4 +1,4 @@
-"""Punto de entrada del pipeline de desempeño de negocio: el flow y sus tasks.
+"""Punto de entrada del pipeline de desempeño de negocio: flows, subflows y tasks.
 
 Aquí solo está lo que pone Prefect: el orden de las etapas y su estado. Los cálculos
 y el SQL son funciones normales de `business_performance/`, que no lo conocen.
@@ -18,6 +18,7 @@ import hashlib
 import json
 import sys
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -29,11 +30,16 @@ from prefect.settings import PREFECT_API_URL
 
 from business_performance import runs, transform
 from business_performance.database import get_engine, is_connection_error
-from business_performance.extract import ExtractedWeek, extract_week
+from business_performance.extract import Event, ExtractedWeek, extract_week
 from business_performance.load import load_week
 from business_performance.resolve import weeks_to_compute
 from business_performance.snapshot import write_snapshot
-from business_performance.transform import TransformedWeek, transform_week
+from business_performance.transform import (
+    OfficeProgramme,
+    PerformanceRow,
+    TransformedWeek,
+    ValidatedOrders,
+)
 from business_performance.trigger import DEPLOYMENT_NAME
 from business_performance.weeks import ONE_WEEK, InvalidWeekError, check_requested_week
 
@@ -77,14 +83,14 @@ def transform_cache_key(_context: Any, arguments: dict[str, Any]) -> str:
     La semana no sirve de clave: con un evento tardío es la misma y el resultado, no.
     Al incluir el código, corregir una regla invalida lo guardado sin tener que acordarse.
     """
-    extracted: ExtractedWeek = arguments["extracted"]
-    events = sorted(
+    events: list[Event] = arguments["events"]
+    content = sorted(
         [str(e.event_id), e.event_type, str(e.timestamp), str(e.received_at), e.tags]
-        for e in extracted.events
+        for e in events
     )
     digest = hashlib.sha256(Path(transform.__file__).read_bytes())
-    digest.update(json.dumps(events, sort_keys=True).encode())
-    return f"transform_weekly_performance-{digest.hexdigest()}"
+    digest.update(json.dumps(content, sort_keys=True).encode())
+    return f"validate_inventory_orders-{digest.hexdigest()}"
 
 
 @task(
@@ -112,31 +118,74 @@ def resolve_weeks(week_start: date | None, received_until: datetime) -> list[dat
 
 
 @task(
+    name="set_run_phase",
+    retries=RETRIES,
+    retry_delay_seconds=RETRY_DELAY_SECONDS,
+    retry_condition_fn=failed_by_connection,
+)
+def set_run_phase(run_id: UUID, phase: runs.Phase) -> None:
+    """Va aparte de cada etapa: si esta falla, su fase tiene que quedar escrita."""
+    with get_engine().begin() as connection:
+        runs.set_phase(connection, run_id, phase)
+
+
+@task(
     name="extract_inventory_events",
     retries=RETRIES,
     retry_delay_seconds=RETRY_DELAY_SECONDS,
     retry_condition_fn=failed_by_connection,
 )
-def extract_inventory_events(run: runs.Run, week_start: date) -> ExtractedWeek:
-    with get_engine().begin() as connection:
-        runs.set_phase(connection, run.run_id, "extract")
-    with get_engine().begin() as connection:
-        extracted = extract_week(connection, week_start, run.started_at)
-        # La transformación no toca la base de datos, y con caché ni se ejecuta.
-        runs.set_phase(connection, run.run_id, "transform")
-    return extracted
+def extract_inventory_events(week_start: date, received_until: datetime) -> ExtractedWeek:
+    with get_engine().connect() as connection:
+        return extract_week(connection, week_start, received_until)
 
 
 # Una hora: el plazo del ticket para no repetir una task que ya fue bien. Cubre relanzar
 # la corrida tras un fallo en la carga. No puede dar una cifra vieja, porque con otros
-# eventos la clave es otra. Sin reintentos: con los mismos datos fallaría igual.
+# eventos la clave es otra. Las tasks de los KPIs no la llevan: son sumas en memoria, y
+# leer el resultado guardado costaría más. Ninguna tiene reintentos: con los mismos datos
+# fallaría igual.
 @task(
-    name="transform_weekly_performance",
+    name="validate_inventory_orders",
     cache_key_fn=transform_cache_key,
     cache_expiration=timedelta(hours=1),
 )
-def transform_weekly_performance(extracted: ExtractedWeek) -> TransformedWeek:
-    return transform_week(extracted.events)
+def validate_inventory_orders(events: list[Event]) -> ValidatedOrders:
+    return transform.validate_orders(events)
+
+
+@task(name="calculate_total_material_cost")
+def calculate_total_material_cost(orders: list[Event]) -> dict[OfficeProgramme, Decimal]:
+    """KPI «Costo de material por oficina/programa»."""
+    return transform.total_material_cost(orders)
+
+
+@task(name="count_kits_delivered")
+def count_kits_delivered(orders: list[Event]) -> dict[OfficeProgramme, int]:
+    """KPI «Kits entregados»."""
+    return transform.kits_delivered_count(orders)
+
+
+@task(name="count_shortage_events")
+def count_shortage_events(orders: list[Event]) -> dict[OfficeProgramme, int]:
+    """KPI «Frecuencia de escasez»."""
+    return transform.shortage_events_count(orders)
+
+
+@task(name="count_cost_variance_events")
+def count_cost_variance_events(orders: list[Event]) -> dict[OfficeProgramme, int]:
+    """KPI «Frecuencia de variación de costo»."""
+    return transform.cost_variance_events_count(orders)
+
+
+@task(name="build_office_programme_rows")
+def build_office_programme_rows(
+    material_cost: dict[OfficeProgramme, Decimal],
+    kits_delivered: dict[OfficeProgramme, int],
+    shortages: dict[OfficeProgramme, int],
+    cost_variances: dict[OfficeProgramme, int],
+) -> list[PerformanceRow]:
+    return transform.build_rows(material_cost, kits_delivered, shortages, cost_variances)
 
 
 # Repetirla es seguro: la semana entera va en una transacción con upsert.
@@ -147,14 +196,11 @@ def transform_weekly_performance(extracted: ExtractedWeek) -> TransformedWeek:
     retry_condition_fn=failed_by_connection,
 )
 def load_weekly_performance(
-    run: runs.Run, week_start: date, week: TransformedWeek, source_events_total: int
+    run_id: UUID, week_start: date, week: TransformedWeek, source_events_total: int
 ) -> int:
-    # Aparte: si la carga falla, su transacción se deshace y la fase tiene que quedar escrita.
-    with get_engine().begin() as connection:
-        runs.set_phase(connection, run.run_id, "load")
     with get_engine().begin() as connection:
         loaded = load_week(connection, week_start, week)
-        runs.record_week(connection, run.run_id, week_start, week, source_events_total, loaded)
+        runs.record_week(connection, run_id, week_start, week, source_events_total, loaded)
     return loaded
 
 
@@ -162,7 +208,6 @@ def load_weekly_performance(
 def export_validation_snapshot(
     week_start: date, week: TransformedWeek, source_events_total: int, records_loaded: int
 ) -> Path:
-    """Opcional: el reporte ya está guardado cuando se ejecuta."""
     return write_snapshot(week_start, week, source_events_total, records_loaded)
 
 
@@ -189,6 +234,57 @@ def record_failure(_flow: Any, flow_run: FlowRun, state: State) -> None:
         runs.fail(connection, run_id, message)
 
 
+# Subflows: uno por etapa. Reciben todo por parámetro, así que cada uno se puede lanzar solo.
+#
+# Los que reciben datos llevan `validate_parameters=False`. Al validar, Prefect busca
+# `{"$ref": ...}` dentro de los parámetros y carga el block al que apunta, y las propiedades
+# de un evento las escribe cualquiera: `POST /telemetry/events` es pública.
+
+
+@flow(name="extract_weekly_inventory_events")
+def extract_weekly_inventory_events(week_start: date, received_until: datetime) -> ExtractedWeek:
+    """Extracción: los eventos de inventario de una semana, tal como están guardados."""
+    return extract_inventory_events(week_start, received_until)
+
+
+@flow(name="calculate_office_programme_kpis", validate_parameters=False)
+def calculate_office_programme_kpis(extracted: ExtractedWeek) -> TransformedWeek:
+    """Transformación: los cuatro KPIs del BRIEFING. No usa la base de datos."""
+    validated = validate_inventory_orders(extracted.events)
+    rows = build_office_programme_rows(
+        material_cost=calculate_total_material_cost(validated.orders),
+        kits_delivered=count_kits_delivered(validated.orders),
+        shortages=count_shortage_events(validated.orders),
+        cost_variances=count_cost_variance_events(validated.orders),
+    )
+    return TransformedWeek(
+        rows=rows,
+        records_extracted=validated.records_extracted,
+        records_duplicated=validated.records_duplicated,
+        rejected_reasons=validated.rejected_reasons,
+    )
+
+
+@flow(name="load_weekly_office_program_performance", validate_parameters=False)
+def load_weekly_office_program_performance(
+    run_id: UUID, week_start: date, transformed: TransformedWeek, source_events_total: int
+) -> int:
+    """Carga: guarda la semana en la tabla de destino y devuelve las filas escritas.
+
+    `run_id` es una corrida en marcha (`start_run`): sin ella no escribe, para que dos
+    corridas no carguen a la vez.
+    """
+    return load_weekly_performance(run_id, week_start, transformed, source_events_total)
+
+
+@flow(name="export_weekly_validation_snapshot", validate_parameters=False)
+def export_weekly_validation_snapshot(
+    week_start: date, transformed: TransformedWeek, source_events_total: int, records_loaded: int
+) -> Path:
+    """Opcional: el reporte ya está guardado cuando se ejecuta."""
+    return export_validation_snapshot(week_start, transformed, source_events_total, records_loaded)
+
+
 @flow(
     name="weekly_office_program_performance",
     timeout_seconds=RUN_TIMEOUT_SECONDS,  # Prefect no lo aplica en Windows.
@@ -208,9 +304,21 @@ def weekly_office_program_performance(
     weeks = resolve_weeks(week_start, run.started_at)
 
     for week in weeks:
-        extracted = extract_inventory_events(run, week)
-        transformed = transform_weekly_performance(extracted)
-        loaded = load_weekly_performance(run, week, transformed, extracted.source_events_total)
+        # Entre subflows viaja el estado y no los datos. Prefect lo resuelve al llamar, pero
+        # en su base de datos anota solo «<State>»: con los datos, guardaría los costos y
+        # fallaría al pasar de 512 KB. `result()` relanza el error original si la etapa falló.
+        set_run_phase(run.run_id, "extract")
+        extraction = extract_weekly_inventory_events(week, run.started_at, return_state=True)
+        source_events_total = extraction.result().source_events_total
+
+        set_run_phase(run.run_id, "transform")
+        calculation = calculate_office_programme_kpis(extraction, return_state=True)
+        transformed = calculation.result()
+
+        set_run_phase(run.run_id, "load")
+        loaded = load_weekly_office_program_performance(
+            run.run_id, week, calculation, source_events_total
+        )
         logger.info(
             "Semana %s: %d eventos leídos, %d descartados, %d repetidos, %d filas guardadas",
             week,
@@ -222,8 +330,8 @@ def weekly_office_program_performance(
 
         # Paso no crítico. Con `return_state=True`, un fallo llega aquí como un estado
         # y no como una excepción, así que el flow sigue.
-        snapshot = export_validation_snapshot(
-            week, transformed, extracted.source_events_total, loaded, return_state=True
+        snapshot = export_weekly_validation_snapshot(
+            week, calculation, source_events_total, loaded, return_state=True
         )
         if snapshot.is_failed():
             logger.warning(

@@ -1,6 +1,6 @@
 # Diseño del pipeline de desempeño de negocio
 
-Diseño del pipeline que produce el **Reporte Semanal de Desempeño por Oficina y Programa** de Nexova, para Laura (CEO) y Elena (Gerente de L&D). Aquí se decide qué se construye y por qué. Es la parte 1 de 3. La parte 2, el código, está implementada y este documento recoge lo que cambió al hacerla. Los subflows y las pruebas del pipeline son la parte 3.
+Diseño del pipeline que produce el **Reporte Semanal de Desempeño por Oficina y Programa** de Nexova, para Laura (CEO) y Elena (Gerente de L&D). Aquí se decide qué se construye y por qué. Las tres partes están implementadas: el diseño, el código y, en la tercera, los subflows, las pruebas y la página del reporte. Este documento recoge lo que cambió al hacerlas.
 
 Los nombres de eventos, campos y tablas son los del BRIEFING: [`06b-data-pipelines.es.md`](../../docs/contexts/06b-data-pipelines.es.md).
 
@@ -167,9 +167,9 @@ flowchart TD
 
     subgraph pipeline["data/pipelines/"]
         weeks["0 · Elegir semanas<br/>resolve_weeks"]
-        extract["1 · Extracción<br/>extract_inventory_events"]
-        transform["2 · Transformación<br/>transform_weekly_performance"]
-        load["3 · Carga<br/>load_weekly_performance"]
+        extract["1 · Extracción<br/>extract_weekly_inventory_events"]
+        transform["2 · Transformación<br/>calculate_office_programme_kpis"]
+        load["3 · Carga<br/>load_weekly_office_program_performance"]
     end
 
     runs -->|"hasta dónde llegó la última corrida"| weeks
@@ -405,6 +405,8 @@ alter table reporting.pipeline_runs enable row level security;
 | `source_events_total` es 0 | La telemetría no captura. Un reporte vacío no querría decir que no hubo actividad |
 | `records_rejected` supera el 5 % de `records_extracted` | Llegan datos que no cumplen el contrato |
 
+La primera señal ya se ve en la página del reporte ([sección 6](#observabilidad)). Las otras tres hay que consultarlas a mano.
+
 Si Supabase no responde, tampoco se puede escribir en `pipeline_runs`. En ese caso el fallo queda en Prefect y la regla de los 8 días lo acaba mostrando.
 
 ---
@@ -420,24 +422,43 @@ Prefect pone el horario, los reintentos y el estado de cada etapa. Las cifras no
 | `weekly_office_program_performance` (principal) | `week_start` y `run_id`, los dos opcionales | Lunes a las 05:00 UTC (cron `0 5 * * 1`), o a mano | Sin `week_start`, calcula la última semana cerrada y las que tengan eventos tardíos. Con él, solo esa semana |
 | `backfill_weekly_performance` | `from_week`, `to_week` | Solo a mano | Llama al flow principal una vez por semana del rango, en orden. Sirve para recalcular el histórico tras cambiar una regla. Si una falla, sigue con las demás y al final dice cuáles faltan. Rechaza semanas de hace más de 24 meses, porque sus eventos ya se habrán borrado |
 
-El flow principal procesa las semanas de una en una. En la parte 3, extraer, transformar y cargar una semana pasará a ser un subflow, `process_week`, y cada semana tendrá su propio estado en Prefect.
+El flow principal procesa las semanas de una en una y, por cada una, llama a un **subflow por etapa**. No contiene la lógica de ninguna: solo el orden.
+
+| Subflow | Etapa | Entra | Sale |
+| --- | --- | --- | --- |
+| `extract_weekly_inventory_events` | **Extracción** | `week_start`, `received_until` | Los eventos crudos y el total de eventos de la semana |
+| `calculate_office_programme_kpis` | **Transformación** | Los eventos crudos | Una fila por `office` × `programme_id` y los recuentos |
+| `load_weekly_office_program_performance` | **Carga** | `run_id`, `week_start`, las filas, el total de eventos | Cuántas filas ha guardado |
+| `export_weekly_validation_snapshot` | Validación (**opcional**) | `week_start`, las filas, los recuentos | El archivo de `data/eval/`. Se llama con `return_state=True`: si falla, el flow sigue |
+
+- **Cada subflow se puede lanzar solo**, porque todo le llega por parámetro. La carga pide además el `run_id` de una corrida en marcha: sin ella no escribe, y así dos corridas no cargan a la vez.
+- **Un subflow por etapa y no uno por semana.** El diseño inicial proponía un único `process_week`. Por etapas, Prefect enseña en cuál falló, y cada una se puede probar o reutilizar por separado.
+- **Entre subflows viaja el estado de Prefect, no los datos.** Prefect guarda en su base de datos los parámetros de cada subflow, con un máximo de 512 KB. Con los datos dentro guardaría los costos y fallaría en una semana con muchos eventos. Con el estado solo anota `<State>`. Al lanzar un subflow suelto con los datos en la mano sí se aplican el guardado y el límite.
+- **Los subflows que reciben datos llevan `validate_parameters=False`.** Al validar, Prefect busca `{"$ref": …}` dentro de los parámetros e intenta cargar el block al que apunta. Como `POST /telemetry/events` es pública, un solo evento con ese valor detendría la corrida. Los valores los comprueba la transformación.
 
 ### 4.2 Tasks
 
-| Orden | Task | Etapa | Qué hace | Reintentos |
+| Orden | Task | Dónde corre | Qué hace | Reintentos |
 | --- | --- | --- | --- | --- |
-| 1 | `start_run` | Registro | Cierra la corrida abandonada, si la hay, y crea la fila `running`, que hace de cerrojo | Sí |
-| 2 | `resolve_weeks` | Preparación | Decide qué semanas toca calcular | Sí |
+| 1 | `start_run` | Flow principal | Cierra la corrida abandonada, si la hay, y crea la fila `running`, que hace de cerrojo | Sí |
+| 2 | `resolve_weeks` | Flow principal | Decide qué semanas toca calcular | Sí |
+| — | `set_run_phase` | Flow principal, antes de cada etapa | Anota en qué etapa va la corrida | Sí |
 | 3 | `extract_inventory_events` | **Extracción** | Lee los cuatro eventos de una semana y cuenta el total de eventos | Sí |
-| 4 | `transform_weekly_performance` | **Transformación** | Valida, quita duplicados, calcula y agrupa | No: con los mismos datos fallaría igual |
-| 5 | `load_weekly_performance` | **Carga** | Upsert, borrado de sobrantes y anotación de la semana, en una transacción | Sí |
-| 6 | `export_validation_snapshot` | Validación (**opcional**) | Guarda en `data/eval/` un resumen de la semana, sin costos, para revisarla sin entrar en la base de datos. Si falla, el flow sigue: el reporte ya está guardado | No |
-| 7 | `finish_run` | Registro | Anota `completed` y la marca de avance. Los recuentos ya los sumó cada carga | Sí |
+| 4 | `validate_inventory_orders` | **Transformación** | Descarta los eventos que incumplen una regla y las órdenes repetidas | No |
+| 5 | `calculate_total_material_cost` | **Transformación** | KPI «Costo de material por oficina/programa» | No |
+| 6 | `count_kits_delivered` | **Transformación** | KPI «Kits entregados» | No |
+| 7 | `count_shortage_events` | **Transformación** | KPI «Frecuencia de escasez» | No |
+| 8 | `count_cost_variance_events` | **Transformación** | KPI «Frecuencia de variación de costo» | No |
+| 9 | `build_office_programme_rows` | **Transformación** | Junta los cuatro KPIs en una fila por `office` × `programme_id` | No |
+| 10 | `load_weekly_performance` | **Carga** | Upsert, borrado de sobrantes y anotación de la semana, en una transacción | Sí |
+| 11 | `export_validation_snapshot` | Validación (**opcional**) | Guarda en `data/eval/` un resumen de la semana, sin costos, para revisarla sin entrar en la base de datos | No |
+| 12 | `finish_run` | Flow principal | Anota `completed` y la marca de avance. Los recuentos ya los sumó cada carga | Sí |
 
+- **La transformación no se reintenta:** con los mismos datos fallaría igual.
 - **Los reintentos son 3, a los 30 s, 2 min y 5 min**, y solo ante errores de conexión, con la excepción del cerrojo que se explica abajo. Se configuran con `retries`, `retry_delay_seconds` y `retry_condition_fn`.
 - **Repetir `start_run` no crea dos filas:** usa siempre el mismo `run_id`. Si esa fila ya está cerrada, por ejemplo porque se dio por abandonada mientras esperaba, la corrida se detiene.
 - **Si la corrida del lunes encuentra el cerrojo ocupado, espera** con esos mismos reintentos, unos 7 minutos en total. Si sigue ocupado, queda en `Failed` en Prefect y no crea fila. Una corrida a mano se rechaza al momento.
-- **Solo la transformación tiene caché, de 1 hora.** Así, relanzar la corrida tras un fallo en la carga no repite un cálculo que ya fue bien. La clave es el contenido de los eventos más el código de `transform.py`: un evento tardío o una regla corregida dan otra clave, y se recalcula.
+- **Solo `validate_inventory_orders` tiene caché, de 1 hora.** Así, relanzar la corrida tras un fallo en la carga no repite la parte costosa, que es revisar todos los eventos. Los KPIs son sumas en memoria: leer su resultado guardado costaría más que repetirlas. La clave es el contenido de los eventos más el código de `transform.py`: un evento tardío o una regla corregida dan otra clave, y se recalcula.
 - **La extracción y la carga no llevan caché.** Una extracción en caché ignoraría los eventos tardíos, y una carga en caché daría por escrito algo que quizá ya no está.
 - **El resultado en caché incluye costos.** Queda en `$PREFECT_HOME/storage`, en la máquina del pipeline y fuera del repositorio. Al caducar deja de usarse, pero **Prefect no borra el archivo**: esa carpeta se protege como la base de datos y se vacía de vez en cuando.
 
@@ -513,7 +534,7 @@ services/api/  →  services/reporting/  →  data/pipelines/business_performanc
 
 Las flechas van en una sola dirección: `data/pipelines/` no importa nada de `services/`, así que el pipeline funciona aunque la API esté parada. `services/reporting/` no contiene SQL ni cálculos.
 
-El punto de entrada es `data/pipelines/pipeline.py`: los flows y las tasks de la [sección 4](#4-orquestación-con-prefect), que llaman a los archivos de esta tabla.
+El punto de entrada es `data/pipelines/pipeline.py`: los flows, los subflows y las tasks de la [sección 4](#4-orquestación-con-prefect), que llaman a los archivos de esta tabla.
 
 | Archivo de `data/pipelines/business_performance/` | Qué contiene |
 | --- | --- |
@@ -606,6 +627,16 @@ Un doble clic que cree dos órdenes distintas no es un duplicado para el pipelin
 
 `source_events_total` hace de latido, pero solo por semana: no detecta una hora perdida, como la del ejemplo. Para eso haría falta un evento periódico que emita el sistema aunque nadie lo use. Queda fuera de la v1 porque amplía la captura.
 
+**Mejora implementada en la parte 3: el reporte avisa si su último cálculo falló.** Si la última corrida está en `failed`, la página `/reporting` del backoffice lo dice encima de las cifras, con la fecha del intento.
+
+| | |
+| --- | --- |
+| **Pregunta que responde** | «Silencio o ausencia real», llevada a quien lee el reporte: ¿no hay cifras nuevas porque no hubo actividad o porque el cálculo falló? |
+| **Por qué esta primero** | Sin ella, tras un fallo la página enseña la semana anterior como la más reciente y nadie nota que falta una. Laura decidiría con cifras viejas sin saberlo. Y costaba poco: el dato ya lo daba `GET /reporting/pipeline-runs/latest` |
+| **Qué no cubre** | Solo se ve al abrir la página: no manda ningún mensaje. Tampoco detecta que el pipeline lleve más de 8 días parado, ni las otras dos señales de la [sección 3.4](#34-cuándo-hay-que-avisar) |
+
+El aviso no enseña `error_message`, que es para el equipo técnico. Si la consulta de la última corrida falla, el reporte se ve igual, sin aviso.
+
 **Trazabilidad.** El camino se reconstruye hacia atrás: fila del reporte → `week_start` → corrida que la calculó (`run_id`) → eventos de esa semana recibidos hasta el inicio de esa corrida → `event_id` y `order_id` de cada uno.
 
 Para saber si un pico es real se comparan las dos fechas. Si los eventos ocurrieron repartidos (`timestamp`) y llegaron juntos (`received_at`), fue un envío acumulado. La API pone el mismo `received_at` a todo un lote, así que cada lote se reconoce.
@@ -622,7 +653,7 @@ El `requestId` que manda el backoffice **no se guarda** hoy en `telemetry_events
 | `records_duplicated` y `records_rejected` | Si suben, el crecimiento puede ser falso |
 | Órdenes del inventario frente a sus eventos | La prueba definitiva: una orden sin evento es un evento perdido |
 
-Son consultas de diagnóstico, no parte del reporte. La última lee las tablas del inventario, que el pipeline no usa para calcular; se propone como comprobación para la parte 3.
+Son consultas de diagnóstico, no parte del reporte. La última lee las tablas del inventario, que el pipeline no usa para calcular; queda como comprobación pendiente.
 
 ### Recuperabilidad
 

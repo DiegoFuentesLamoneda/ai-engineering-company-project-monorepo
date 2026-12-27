@@ -291,6 +291,7 @@ ai-engineering-company-project-monorepo/
 ├── docs/                      # Architecture and cross-cutting docs
 ├── infra/                     # Docker, Terraform, deployment
 ├── scripts/                   # Helper scripts
+├── tests/                     # Data pipeline tests
 └── internal/                  # Internal CLIs and dev tools
 ```
 

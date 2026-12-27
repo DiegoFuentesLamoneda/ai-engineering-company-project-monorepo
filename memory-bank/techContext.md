@@ -333,9 +333,12 @@ Decidido el 27/12/2026. Qué mide cada función, en [`services/telemetry/README.
 
 ### Pipeline de desempeño de negocio
 
-Implementado el 27/12/2026 (parte 2 de 3), sin desplegar en el VPS. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md).
+Implementado el 27/12/2026 (partes 1 a 3), sin desplegar en el VPS. Todo el detalle, en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md).
 
 - **Lee `telemetry_events` y escribe solo en el esquema `reporting`.** `services/telemetry/analysis.py` y `GET /telemetry/report` no se tocan.
+- **Un subflow por etapa** (extracción, transformación, carga y validación opcional). Entre ellos viaja el estado de Prefect, no los datos, y los que reciben datos llevan `validate_parameters=False`: el porqué, en la sección 4.1 del diseño.
+- **Las pruebas están en `tests/pipelines/`**, donde las pide el enunciado, y usan `pytest`. Las de la API siguen con `unittest`.
+- **El reporte se ve en `/reporting` del backoffice, solo administradores** (decisión de Diego, 27/12/2026). Lo bloquea la API. Los nombres visibles de los programas están en `lib/labels.ts` y son provisionales: `CONTEXT.md` solo da los identificadores.
 - **La unidad es la semana ISO en UTC**, que se recalcula entera en una transacción. Nunca se suma sobre lo guardado.
 - **Prefect no calcula nada.** Los flows y las tasks están en `pipeline.py`; los cálculos y el SQL, en `business_performance/`, que se prueba sin él. La API lo importa solo al lanzar una corrida, porque tarda segundos en cargar.
 - **Una sola corrida a la vez.** La impone un índice único parcial en `reporting.pipeline_runs`, no el código. Una corrida `running` de más de 30 minutos se da por abandonada.
@@ -369,7 +372,7 @@ No hay runner de npm ni de Python en la raíz: cada comando se ejecuta **desde s
 | `packages/talent-core/` | `npm run typecheck` · `npm test` · `npm run demo` · `npm run build` |
 | `packages/shared/incident-analysis/` | `python -m unittest discover -s tests -t tests` |
 | `scripts/` | `python analyze.py incidents-nexova.csv` |
-| `data/pipelines/` | Desde la raíz: `uv run --project data/pipelines python data/pipelines/pipeline.py` (`--help` para las opciones) |
+| `data/pipelines/` | Desde la raíz: `uv run --project data/pipelines python data/pipelines/pipeline.py` (`--help` para las opciones) · `uv run --project data/pipelines python -m pytest tests/pipelines/test_pipeline.py` |
 | `services/api/` | `uv sync` · `uv run seed` · `uv run python ../../scripts/seed_incidents.py` · `uv run create-admin` · `uv run --env-file .env seed-inventory <email>` · `uv run --env-file .env uvicorn app.main:app --reload --port 8000` · `uv run python -m unittest discover -s tests` |
 
 ## Restricciones técnicas

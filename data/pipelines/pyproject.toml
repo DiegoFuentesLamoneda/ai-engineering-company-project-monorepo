@@ -19,3 +19,8 @@ dependencies = [
 [tool.setuptools]
 packages = ["business_performance"]
 py-modules = ["pipeline"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

@@ -32,6 +32,7 @@ import type {
   SupplierInput,
   SupplierStatus,
 } from "@/types/supplier";
+import type { PipelineRun, WeeklyPerformance } from "@/types/reporting";
 import type { TelemetryReport } from "@/types/telemetry-report";
 import { clearToken, getToken, hasValidSession, saveToken, startSession } from "@/lib/session";
 import { endSession } from "@/lib/session-end";
@@ -489,6 +490,23 @@ export function getIncidentSummary(): Promise<IncidentSummary> {
 /** Los últimos 7 días. Solo para administradores: al resto, la API le da un 403. */
 export function getTelemetryReport(): Promise<TelemetryReport> {
   return request<TelemetryReport>("/telemetry/report", {}, NEXOVA_API);
+}
+
+// --- Reporte semanal de negocio (services/reporting) ---
+
+/** Los KPIs de una semana, por su lunes. Sin él, la semana calculada más reciente. */
+export function getWeeklyPerformance(weekStart?: string): Promise<WeeklyPerformance> {
+  const query = weekStart ? `?week_start=${weekStart}` : "";
+  return request<WeeklyPerformance>(
+    `/reporting/weekly-office-program-performance${query}`,
+    {},
+    NEXOVA_API,
+  );
+}
+
+/** La última corrida del pipeline que calcula el reporte. Da un 404 si no ha habido ninguna. */
+export function getLatestPipelineRun(): Promise<PipelineRun> {
+  return request<PipelineRun>("/reporting/pipeline-runs/latest", {}, NEXOVA_API);
 }
 
 // --- Directorio de proveedores (services/api) ---

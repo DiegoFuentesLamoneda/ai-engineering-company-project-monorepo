@@ -1909,6 +1909,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2139,6 +2140,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2250,6 +2252,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2333,6 +2336,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2497,6 +2501,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2560,6 +2565,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         },
@@ -2602,6 +2608,7 @@
             "/suppliers",
             "/suppliers/new",
             "/telemetry",
+            "/reporting",
             "not_found"
           ]
         }

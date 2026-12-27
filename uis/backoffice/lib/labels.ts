@@ -13,6 +13,7 @@ import type {
 } from "@/types/incident-manager";
 import type { Category, Country, SupplierStatus } from "@/types/supplier";
 import type { AssetCategory, ExitType, Office } from "@/types/inventory";
+import type { ReportOffice } from "@/types/reporting";
 import type { TelemetryEventType } from "@/types/telemetry-report";
 import type { StockLevel } from "@/lib/inventory";
 import type { Screen } from "@/lib/telemetry-routes";
@@ -349,6 +350,28 @@ export const TELEMETRY_EVENT_LABELS: Record<TelemetryEventType, string> = {
   list_filtered: "Listado filtrado",
 };
 
+// --- Reporte semanal de negocio (docs/contexts/06b-data-pipelines.es.md) ---
+
+export const REPORT_OFFICE_LABELS: Record<ReportOffice, string> = {
+  valencia: "Valencia",
+  miami: "Miami",
+};
+
+/** El orden de las columnas del reporte: el del BRIEFING. */
+export const REPORT_OFFICE_VALUES: ReportOffice[] = ["valencia", "miami"];
+
+const PROGRAMME_LABELS: Partial<Record<string, string>> = {
+  onboarding: "Incorporación",
+  "liderazgo-basico": "Liderazgo básico",
+  "ventas-b2b": "Ventas B2B",
+};
+
+/** Los programas no son una lista cerrada: uno nuevo se lee sin guiones, "gestion-equipos" -> "Gestion equipos". */
+export function programmeLabel(id: string): string {
+  const texto = id.replaceAll("-", " ");
+  return PROGRAMME_LABELS[id] ?? texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 const SCREENS: Record<Screen, string> = {
   "/": "Panel",
   "/login": "Entrar",
@@ -371,6 +394,7 @@ const SCREENS: Record<Screen, string> = {
   "/suppliers": "Proveedores",
   "/suppliers/new": "Nuevo proveedor",
   "/telemetry": "Telemetría",
+  "/reporting": "Reporte semanal",
   not_found: "Página no encontrada",
 };
 

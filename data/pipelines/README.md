@@ -17,7 +17,13 @@ Computes the weekly inventory KPIs per office and programme. It reads `telemetry
 uv run --project data/pipelines python data/pipelines/pipeline.py
 ```
 
-To keep the weekly schedule running, use `docker compose --profile pipeline up --build`. The API serves the results from [`services/reporting/`](../../services/reporting/README.md).
+Its unit tests run in memory, with no database or network:
+
+```bash
+uv run --project data/pipelines python -m pytest tests/pipelines/test_pipeline.py
+```
+
+To keep the weekly schedule running, use `docker compose --profile pipeline up --build`. The API serves the results from [`services/reporting/`](../../services/reporting/README.md), and the backoffice shows them at `/reporting`.
 
 One-time setup is explained in the [Spanish README](./README.es.md), and the design in [`PIPELINE_DESIGN.md`](./PIPELINE_DESIGN.md) (in Spanish).
 
