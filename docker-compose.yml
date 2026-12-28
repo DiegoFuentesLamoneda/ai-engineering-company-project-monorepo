@@ -178,6 +178,9 @@ services:
       - >-
         python -m business_performance.database &&
         exec celery -A nexova_task_queue.celery_app worker --loglevel INFO --concurrency 1
+    # Al parar, termina la tarea en curso antes de salir. Con los 10 s de Docker moriría a
+    # medias y su mensaje tardaría una hora en volver a la cola.
+    stop_grace_period: 90s
     environment:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       PREFECT_SERVER_ANALYTICS_ENABLED: "false"

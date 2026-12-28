@@ -20,7 +20,7 @@ Las tres responden también `401` sin sesión y `403` sin ser administrador.
 - **La semana en curso no se puede pedir.** Cierra el lunes a las 00:00 UTC.
 - **`202` significa aceptada, no terminada.** Cómo va se ve en `GET /tasks/{task_id}`.
 - **Lanzar una corrida necesita Redis y el worker.** Sin Redis, el `POST` da `503` y las dos lecturas funcionan igual. Sin worker da `202`, y la tarea espera en `pending`.
-- **Ya no hay `409`.** Dos peticiones seguidas se encolan y se ejecutan por orden. Si coincide con la corrida del lunes, la tarea acaba en `failure`.
+- **Ya no hay `409`.** Dos peticiones seguidas se encolan y se ejecutan por orden. Si coincide con la corrida del lunes, la tarea [se reintenta](../task_queue/README.md#cuando-una-tarea-falla).
 
 ## Decisiones
 

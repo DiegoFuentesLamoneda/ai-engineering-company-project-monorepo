@@ -1453,6 +1453,8 @@ dependencies = [
     { name = "celery", extra = ["redis"] },
     { name = "fastapi" },
     { name = "flower" },
+    { name = "psycopg2-binary" },
+    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
@@ -1460,6 +1462,8 @@ requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.5,<6" },
     { name = "fastapi" },
     { name = "flower", specifier = ">=2,<3" },
+    { name = "psycopg2-binary" },
+    { name = "sqlalchemy", specifier = ">=2.1,<3" },
 ]
 
 [[package]]

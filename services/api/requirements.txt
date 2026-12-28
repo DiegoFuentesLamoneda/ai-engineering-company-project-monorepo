@@ -234,6 +234,7 @@ psycopg2-binary==2.9.13
     # via
     #   nexova-api
     #   nexova-pipelines
+    #   nexova-task-queue
 py-key-value-aio==0.5.0
     # via pydocket
 pyasn1==0.6.5
@@ -354,6 +355,7 @@ sqlalchemy==2.1.10
     #   alembic
     #   nexova-pipelines
     #   nexova-reporting
+    #   nexova-task-queue
     #   nexova-telemetry
     #   prefect
     #   prefect-sqlalchemy

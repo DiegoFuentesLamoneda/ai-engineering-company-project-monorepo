@@ -15,6 +15,8 @@ from itertools import count
 from uuid import UUID
 
 import pytest
+from prefect.states import Failed
+from sqlalchemy.exc import OperationalError
 
 import pipeline
 from business_performance.extract import COST_VARIANCE, INBOUND, OUTBOUND, SHORTAGE, Event
@@ -227,3 +229,17 @@ def test_a_week_without_events_has_no_rows():
 
     assert (validated.orders, validated.records_extracted) == ([], 0)
     assert pipeline.build_office_programme_rows.fn({}, {}, {}, {}) == []
+
+
+@pytest.mark.parametrize(("arguments", "retried"), [([], True), (["--no-retries"], False)])
+def test_no_retries_leaves_a_lost_connection_to_the_caller(monkeypatch, arguments, retried):
+    lost = OperationalError("select 1", {}, OSError("cortada"), connection_invalidated=True)
+    monkeypatch.setattr(
+        pipeline, "retries_enabled", not pipeline.parse_arguments(arguments).no_retries
+    )
+    assert pipeline.failed_by_connection(None, None, Failed(data=lost)) is retried
+
+
+def test_no_retries_does_not_go_with_serve():
+    with pytest.raises(SystemExit):
+        pipeline.parse_arguments(["--serve", "--no-retries"])

@@ -56,10 +56,13 @@ RUN_TIMEOUT_SECONDS = 20 * 60
 SCHEDULE_CRON = "0 5 * * 1"
 DEPLOYMENT_NAME = "weekly"
 
+# Lo apaga `--no-retries`, cuando los reintentos los hace quien lanza el pipeline.
+retries_enabled = True
+
 
 def failed_by_connection(_task: Any, _task_run: Any, state: State) -> bool:
     """Solo se reintenta un corte de conexión: un dato o un código mal volvería a fallar igual."""
-    return is_connection_error(state.result(raise_on_failure=False))
+    return retries_enabled and is_connection_error(state.result(raise_on_failure=False))
 
 
 def current_trigger() -> runs.Trigger:
@@ -381,6 +384,11 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--run-id", type=UUID, help="id de la corrida; si ya está en marcha, la continúa"
     )
+    parser.add_argument(
+        "--no-retries",
+        action="store_true",
+        help="un corte de conexión falla al momento: los reintentos los hace quien lo lanza",
+    )
     parser.add_argument("--from-week", **monday, help="recalcula el histórico desde ese lunes")
     parser.add_argument("--to-week", **monday, help="hasta ese lunes, incluido")
     parser.add_argument(
@@ -396,6 +404,8 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
         parser.error("elige solo una: --week, --from-week con --to-week, o --serve")
     if options.run_id and (options.from_week or options.serve):
         parser.error("--run-id es de una sola corrida: no va con --from-week ni con --serve")
+    if options.no_retries and options.serve:
+        parser.error("--no-retries no va con --serve: nadie más reintentaría la del lunes")
     if options.serve and not PREFECT_API_URL.value():
         # Sin él, Prefect arranca uno temporal que no programa las corridas, y no avisa.
         parser.error("--serve necesita un servidor de Prefect: indica PREFECT_API_URL")
@@ -404,7 +414,9 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
 
 def main(arguments: list[str] | None = None) -> int:
     """Devuelve el código de salida: 0 si ha ido bien y 1 si ha fallado."""
+    global retries_enabled
     options = parse_arguments(arguments)
+    retries_enabled = not options.no_retries
     if options.serve:
         # Sin pausar al apagarse: si el proceso está caído un lunes, la corrida queda
         # pendiente en Prefect y sale al volver.

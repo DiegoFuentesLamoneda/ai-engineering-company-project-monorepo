@@ -496,6 +496,7 @@ uv run --project data/pipelines python data/pipelines/pipeline.py
 | `--week 2026-07-13` | Solo esa semana. Se indica por su lunes |
 | `--from-week 2026-06-01 --to-week 2026-07-13` | Recalcula el histórico, semana a semana |
 | `--run-id <uuid>` | Usa ese identificador para la corrida. Lo pone el worker de la cola |
+| `--no-retries` | Un corte de conexión falla al momento. Lo pone el worker, que ya reintenta por su cuenta |
 | `--serve` | Se queda en marcha y lanza la corrida cada lunes. Necesita un servidor de Prefect en `PREFECT_API_URL` |
 
 - **Código de salida:** 0 si va bien, 1 si la corrida falla y 2 si las opciones no son válidas.

@@ -12,7 +12,8 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
-from nexova_task_queue import client, tasks
+from celery.exceptions import SoftTimeLimitExceeded
+from nexova_task_queue import client, dead_letter, tasks
 from nexova_task_queue.celery_app import app as celery_app
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -131,7 +132,7 @@ class RunPipelineTests(unittest.TestCase):
 
     def test_it_passes_the_run_and_the_week(self):
         self.run_script("import sys; print(sys.argv[1:])", "2026-07-13")
-        self.assertIn("['--run-id', 'run-1', '--week', '2026-07-13']", self.output)
+        self.assertIn("['--run-id', 'run-1', '--no-retries', '--week', '2026-07-13']", self.output)
 
     def test_a_failure_carries_the_reason_of_the_pipeline(self):
         source = "import sys; print('La corrida ha fallado. Sin conexión', file=sys.stderr); sys.exit(1)"
@@ -141,6 +142,83 @@ class RunPipelineTests(unittest.TestCase):
     def test_a_failure_without_reason_gives_the_exit_code(self):
         with self.assertRaisesRegex(tasks.PipelineFailedError, "código 2"):
             self.run_script("import sys; print('adiós'); sys.exit(2)")
+
+
+class RetryTests(unittest.TestCase):
+    """La tarea de verdad, ejecutada aquí mismo: Celery hace los reintentos sin esperar."""
+
+    TASK_ID = "2f18f60f-1db5-41bf-adcc-5e3398f143a9"
+
+    def execute(self, outcomes, save_error=None):
+        """Ejecuta la tarea con un resultado por intento: `None` si va bien, o el error."""
+        with (
+            patch.object(tasks, "run_pipeline", side_effect=outcomes) as self.pipeline,
+            patch.object(tasks.dead_letter, "save", side_effect=save_error) as self.save,
+            patch.object(tasks.record_failed_task, "apply_async") as self.save_later,
+            self.assertLogs(tasks.logger, "INFO") as logs,
+        ):
+            result = tasks.generate_weekly_report.apply(
+                kwargs={"week_start": "2026-07-13"}, task_id=self.TASK_ID
+            )
+        self.lines = [record.getMessage() for record in logs.records]
+        return result
+
+    def test_the_wait_grows(self):
+        self.assertEqual([tasks.retry_delay(n) for n in range(3)], [30, 120, 480])
+
+    def test_the_longest_wait_fits_in_the_visibility_timeout(self):
+        conf = celery_app.conf
+        self.assertLess(
+            tasks.retry_delay(tasks.MAX_RETRIES - 1) + conf.task_time_limit,
+            conf.broker_transport_options["visibility_timeout"],
+        )
+
+    def test_it_recovers_after_a_failure(self):
+        result = self.execute([tasks.PipelineFailedError("Sin conexión"), None])
+        self.assertEqual(result.state, "SUCCESS")
+        self.save.assert_not_called()
+        self.assertRegex(
+            self.lines[0],
+            rf"{self.TASK_ID} \| intento 1 de 4 \| retry \| .* s \| Sin conexión \| .* 30 s$",
+        )
+        self.assertTrue(any("intento 2 de 4 | success" in line for line in self.lines))
+
+    def test_each_attempt_has_its_own_run(self):
+        self.execute([tasks.PipelineFailedError("Sin conexión")] * 4)
+        used = [call.args[0] for call in self.pipeline.call_args_list]
+        self.assertEqual(used[0], self.TASK_ID)
+        self.assertEqual(len(set(used)), 4)
+        # Si el mismo mensaje llega otra vez, tiene que continuar su corrida.
+        self.assertEqual(used, [tasks.run_id_for(self.TASK_ID, n) for n in range(4)])
+
+    def test_after_the_last_retry_it_goes_to_the_dead_letter_queue(self):
+        result = self.execute([tasks.PipelineFailedError("Sin conexión")] * 4)
+        self.assertEqual(result.state, "FAILURE")
+        self.save.assert_called_once()
+        saved = self.save.call_args.kwargs
+        self.assertEqual(saved["task_id"], self.TASK_ID)
+        self.assertEqual(saved["task_name"], "reporting.generate_weekly_report")
+        self.assertEqual(saved["arguments"], {"week_start": "2026-07-13"})
+        self.assertEqual(saved["attempt"], 4)
+        self.assertEqual(saved["error_message"], "Sin conexión")
+        self.assertTrue(saved["failed_at"])
+        self.assertTrue(any("intento 4 de 4 | failure" in line for line in self.lines))
+
+    def test_the_time_limit_is_a_failure_like_any_other(self):
+        self.execute([SoftTimeLimitExceeded()] * 4)
+        self.assertIn("SoftTimeLimitExceeded", self.save.call_args.kwargs["error_message"])
+
+    def test_the_dead_letter_queue_uses_the_installed_driver(self):
+        for url in ("postgresql://u:p@h:6543/db", "postgres://u:p@h:6543/db"):
+            with self.subTest(url):
+                self.assertEqual(dead_letter.build_engine(url).dialect.driver, "psycopg2")
+
+    def test_without_database_the_failure_waits_in_the_queue(self):
+        self.execute([tasks.PipelineFailedError("x")] * 4, save_error=OSError("caída"))
+        self.save_later.assert_called_once()
+        self.assertEqual(
+            self.save_later.call_args.kwargs["kwargs"], self.save.call_args.kwargs
+        )
 
 
 class ConfigurationTests(unittest.TestCase):

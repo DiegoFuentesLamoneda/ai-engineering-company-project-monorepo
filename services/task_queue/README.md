@@ -23,6 +23,8 @@ Los tres usan la URL de `REDIS_URL`, la misma que la API. Los puertos solo se ab
 | --- | --- |
 | [`celery_app.py`](./celery_app.py) | La conexión con Redis y los ajustes comunes |
 | [`tasks.py`](./tasks.py) | Las tareas. Hoy, `reporting.generate_weekly_report` |
+| [`dead_letter.py`](./dead_letter.py) | La cola de fallidas: guarda en `failed_tasks` lo que ha agotado sus reintentos |
+| [`sql/001_failed_tasks.sql`](./sql/001_failed_tasks.sql) | Crea esa tabla. Se ejecuta una vez en el SQL Editor de Supabase |
 | [`client.py`](./client.py) | Lo que usa la API: `enqueue` y `get_status` |
 | [`router.py`](./router.py) | `GET /tasks/{task_id}` |
 
@@ -32,12 +34,46 @@ Solo para administradores: hoy todas las tareas son del reporte, que solo ven el
 
 | `status` | Qué significa | `result` |
 | --- | --- | --- |
-| `pending` | Espera en la cola | `null` |
+| `pending` | Espera en la cola, o al siguiente reintento | `null` |
 | `started` | Un worker la está ejecutando | `null` |
 | `success` | Ha terminado bien | `{"run_id": "..."}`, la corrida del pipeline |
-| `failure` | Ha fallado | `{"error": "..."}` |
+| `failure` | Ha fallado y ya no se reintenta | `{"error": "..."}` |
 
 Otras respuestas: `404` si no existe o acabó hace más de 24 horas, `422` si no es un UUID y `503` si Redis no responde.
+
+## Cuando una tarea falla
+
+| Intento | Cuándo |
+| --- | --- |
+| 1 | Al llegar su turno |
+| 2 | 30 s después del fallo |
+| 3 | 2 min después |
+| 4, el último | 8 min después |
+
+Son tres reintentos (`max_retries=3`), con una espera que se multiplica por 4. Superar el tiempo límite cuenta como un fallo más.
+
+Si también falla el cuarto intento, la tarea queda en `failure` y se guarda en `public.failed_tasks`: `task_id`, tarea, con qué se llamó, número de intento, error y fecha. Para verlas:
+
+```sql
+select * from public.failed_tasks order by failed_at desc;
+```
+
+Nadie las relanza solas: se corrige la causa y se pide el reporte otra vez con el `week_start` de `arguments`.
+
+**Si la base de datos está caída**, el fallo no se puede guardar en ese momento. Espera en Redis y se intenta cada 5 minutos durante un día (`task_queue.record_failed_task`).
+
+**Lo que no llega a la tabla:** una tarea que ignore el aviso de los 25 minutos. Celery mata su proceso a los 26 y no le da tiempo a anotar nada; queda en `failure` y en el log. No debería pasar, porque el pipeline se corta solo a los 20.
+
+### El log
+
+Una línea por intento, en `docker compose logs worker`:
+
+```
+Tarea 21df8b41-… | intento 1 de 4 | retry | 11.1 s | ProgrammingError: UndefinedTable (42P01) | siguiente intento en 30 s
+Tarea 21df8b41-… | intento 2 de 4 | success | 17.5 s
+```
+
+El último campo de un fallo es el error. El estado es `success`, `retry` o `failure`.
 
 ## Levantar y detener el worker
 
@@ -64,9 +100,12 @@ Están en [`celery_app.py`](./celery_app.py) y en [`docker-compose.yml`](../../d
 - **La cola se guarda en disco** (`appendonly`), y sobrevive a un reinicio de Redis.
 - **Toda tarea tiene límite:** aviso a los 25 minutos y corte a los 26, por encima de los 20 del pipeline.
 - **Redis espera 60 minutos antes de volver a entregar un mensaje sin confirmar.** Si esperase menos que el límite de la tarea, la repartiría dos veces estando en marcha.
-- **Una tarea a la vez**, porque el pipeline no admite dos corridas simultáneas. Si ya hay otra en marcha, como la del lunes, la tarea falla con `PipelineBusyError`.
+- **Una tarea a la vez**, porque el pipeline no admite dos corridas simultáneas. Si ya hay otra en marcha, como la del lunes, la tarea falla con `PipelineBusyError` y se reintenta.
 - **El mensaje solo lleva la semana pedida**, nunca los datos: ocupa alrededor de 1 KB. El worker los lee de la base de datos.
-- **El `run_id` de la corrida es el `task_id`.** Si Redis entrega el mensaje otra vez, el pipeline sigue con su corrida en vez de abrir otra.
+- **El `run_id` de la corrida es el `task_id`.** Si Redis entrega el mensaje otra vez, el pipeline sigue con su corrida en vez de abrir otra. Cada reintento usa uno propio, calculado a partir del `task_id`, porque una corrida fallida ya está cerrada.
+- **Solo reintenta la cola.** El pipeline también sabe reintentar cortes de conexión; el worker lo lanza con `--no-retries` para que las dos esperas no se multipliquen.
+- **Se reintenta cualquier error**, también los que volverán a fallar igual. Distinguirlos obligaría a mantener una lista; a cambio, un error de código tarda unos 11 minutos en llegar a la tabla.
+- **Al parar, el worker termina la tarea en curso** (`stop_grace_period` de 90 s). Los 10 s que da Docker la cortarían a medias.
 - **El pipeline corre en un proceso hijo**, con un Prefect temporal. Al acabar devuelve toda su memoria, y no hace falta el perfil `pipeline`.
 - **Una tarea recién encolada se marca como `QUEUED`.** Celery llama `PENDING` a cualquier id que no conoce; sin la marca, un id inventado parecería una tarea en espera.
 - **Antes de encolar se comprueba que Redis responde.** Si no, el `503` llega en unos 4 s; Celery por su cuenta insistiría unos 20.

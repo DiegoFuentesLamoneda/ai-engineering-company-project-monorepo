@@ -12,6 +12,9 @@ dependencies = [
     "fastapi",
     # El extra trae el cliente `redis` en una versión que Celery admite.
     "celery[redis]>=5.5,<6",
+    # La tabla de tareas fallidas.
+    "sqlalchemy>=2.1,<3",
+    "psycopg2-binary",
     # El panel de monitoreo. Corre con la misma imagen que el worker.
     "flower>=2,<3",
 ]
