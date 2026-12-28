@@ -69,11 +69,25 @@ Nadie las relanza solas: se corrige la causa y se pide el reporte otra vez con e
 Una línea por intento, en `docker compose logs worker`:
 
 ```
-Tarea 21df8b41-… | intento 1 de 4 | retry | 11.1 s | ProgrammingError: UndefinedTable (42P01) | siguiente intento en 30 s
-Tarea 21df8b41-… | intento 2 de 4 | success | 17.5 s
+Tarea d14feab3-… | intento 1 de 4 | retry | 11.6 s | ProgrammingError: UndefinedTable (42P01) | siguiente intento en 30 s
+Tarea d14feab3-… | intento 2 de 4 | success | 16.2 s
 ```
 
 El último campo de un fallo es el error. El estado es `success`, `retry` o `failure`.
+
+### Cómo se ve en Flower
+
+![Flower con dos tareas completadas y una fallida](./capturas/flower-tareas.png)
+
+Prueba del 28/12/2026 con una base de datos desechable, a la que se le quitó una tabla para provocar los fallos:
+
+| Tarea | Qué pasó |
+| --- | --- |
+| `d14feab3` | Falló una vez y se recuperó a los 30 s. Es la del log de arriba |
+| `bad26b85` | Falló los cuatro intentos y quedó en `failed_tasks` ([detalle](./capturas/flower-fallida.png)). Con las esperas acortadas a 1, 4 y 16 s |
+| `35375654` | Terminó a la primera |
+
+Flower guarda este historial en memoria: se vacía al reiniciarlo. Lo que ha fallado se consulta en la tabla.
 
 ## Levantar y detener el worker
 
