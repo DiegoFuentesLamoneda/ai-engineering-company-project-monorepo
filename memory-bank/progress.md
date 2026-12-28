@@ -321,7 +321,7 @@ Rama `feature/business-pipeline`, que sale de `feature/business-pipeline-design`
 - [x] **Rutas:** las tres de [`services/reporting/`](../services/reporting/README.md), solo para administradores. 514 pruebas en la API. Recorrido completo probado en contenedores con un Postgres de prueba: 200, 202, 404, 409 y 503.
 - [x] **Primera corrida en Supabase:** `completed`, semana del 14/12/2026, 0 filas porque los eventos de telemetría empiezan en la semana del 21/12.
 - [x] **Cierre:** PR hacia `main`: [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25), abierta el 27/12/2026. Incluye las #16 a #24 mientras sigan abiertas.
-- [ ] **Corrida con filas reales:** la semana del 21/12 cierra el 28/12/2026 a las 00:00 UTC. Basta con repetir el comando.
+- [x] **Corrida con filas reales (28/12/2026):** `completed`, semana del 21/12/2026, 4 eventos leídos, 0 descartados y 1 fila guardada: Miami, `onboarding`, 72,50 USD y 2 kits. Contrastada con los eventos de Supabase.
 - [x] **Decidido (27/12/2026):** no se activa en el VPS actual, con 241 MiB disponibles de los 400 que necesita: se lanza a mano. Los avisos, solo en la página del reporte. El correo y el usuario de base de datos propio se harán al activar el horario en un servidor mayor. Detalle en [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md), secciones 4.5 y 4.6.
 
 ## Pipeline de desempeño de negocio, parte 3 de 3 — implementado, en revisión
