@@ -3,7 +3,7 @@
 > Qué está entregado, qué está en curso y qué viene después.
 > **Se actualiza en el mismo commit que cierra un trabajo.** Es el paso 3 del flujo de [`AGENTS.md`](../AGENTS.md).
 
-_Última actualización: 28 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; las tres partes del pipeline de negocio, terminadas)._
+_Última actualización: 28 de diciembre de 2026 (hito 5 aprobado y fusionado; infra-40, auditoría de rendimiento, auditoría de serialización, caché, plan, captura, almacenamiento y reporte técnico de telemetría terminados, pendientes de aprobación en las PRs #16 a #23; las tres partes del pipeline de negocio, el proceso nocturno y la cola de tareas, terminados)._
 
 ## Entregado
 
@@ -29,6 +29,8 @@ _Última actualización: 28 de diciembre de 2026 (hito 5 aprobado y fusionado; i
 | 6 — Diseño del pipeline de negocio | Documento de diseño del Reporte Semanal de Desempeño por Oficina y Programa. Parte 1 de 3, sin código | [`PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md) | `feature/business-pipeline-design` | [#24](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/24) · en revisión |
 | 6 — Pipeline de negocio | Flujo semanal con Prefect: reintentos, caché, carga idempotente y registro de corridas. Tres rutas `/reporting` para leerlo y lanzarlo. Parte 2 de 3 | [`data/pipelines/`](../data/pipelines/) · [`services/reporting/`](../services/reporting/) | `feature/business-pipeline` | [#25](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/25) · en revisión |
 | 6 — Subflows, pruebas y reporte | El flujo semanal dividido en un subflow por etapa, 25 pruebas en memoria y la página `/reporting` del backoffice, con aviso si el último cálculo falló. Parte 3 de 3 | [`pipeline.py`](../data/pipelines/pipeline.py) · [`tests/pipelines/`](../tests/pipelines/) · [`/reporting`](../uis/backoffice/README.md#reporte-semanal-reporting) | `feature/business-pipeline-subflows` | [#26](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/26) · en revisión |
+| Procesos en segundo plano (DEV-53) | Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pipeline y lo anota en `job_runs` | [`nightly_export.py`](../scripts/nightly_export.py) · [`services/job_runner/`](../services/job_runner/) | `feature/nightly-export-job` | [#27](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/27) · en revisión |
+| Colas de mensajes y tareas asíncronas (DEV-55) | El reporte semanal se calcula en un worker de Celery con Redis: `202` con `task_id`, estado en `GET /tasks/{task_id}`, tres reintentos y tabla de fallidas | [`services/task_queue/`](../services/task_queue/) | `feature/async-tasks` | [#28](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/28) · en revisión |
 
 ### Cambio en el modelo de ramas — 16/09/2026
 
@@ -350,7 +352,7 @@ Proceso nocturno que exporta a CSV la telemetría del día anterior, lanza el pi
 
 El servicio `scheduler` queda apagado también en local (decisión de Diego, 27/12/2026). Pendiente: ninguna noche real ha pasado todavía, y nada borra los CSV a los 90 días.
 
-## Colas de mensajes y tareas asíncronas (DEV-55) — en curso
+## Colas de mensajes y tareas asíncronas (DEV-55) — implementado, en revisión
 
 El reporte semanal pasa a calcularse en un worker de Celery. Rama `feature/async-tasks`, que sale de `feature/nightly-export-job`.
 
@@ -359,8 +361,10 @@ El reporte semanal pasa a calcularse en un worker de Celery. Rama `feature/async
 | 0. Medir y elegir la operación | ✅ Reporte semanal: 15-17 s con un Postgres casi vacío |
 | 1. Redis, Celery, worker y Flower en Docker | ✅ El worker conecta, sigue vivo con la API parada y un mensaje sobrevive a un reinicio de Redis |
 | 2. Tarea, `202` con `task_id` y `GET /tasks/{task_id}` | ✅ El `POST` tarda 3 ms de mediana y la tarea termina aunque se pare la API. Probado con Postgres y Redis desechables, no con Supabase |
-| 3. Reintentos, cola de fallidas, límites y logs | ✅ Probado con Postgres y Redis desechables: recuperación al segundo intento, cuatro fallos hasta la tabla, base de datos caída y parada del worker a mitad. **Pendiente: ejecutar [`001_failed_tasks.sql`](../services/task_queue/sql/001_failed_tasks.sql) en Supabase** |
-| 4. Demostración, documentación y PR | ⬜ |
+| 3. Reintentos, cola de fallidas, límites y logs | ✅ Probado con Postgres y Redis desechables: recuperación al segundo intento, cuatro fallos hasta la tabla, base de datos caída y parada del worker a mitad. [`001_failed_tasks.sql`](../services/task_queue/sql/001_failed_tasks.sql) ejecutado en Supabase y comprobado (28/12) |
+| 4. Demostración, documentación y PR | ✅ Una tarea recuperada, una completada y una en la tabla de fallidas, con [captura de Flower](../services/task_queue/capturas/flower-tareas.png). [#28](https://github.com/DiegoFuentesLamoneda/ai-engineering-company-project-monorepo/pull/28), abierta el 28/12/2026 con la etiqueta `async-tasks`. Incluye las #16 a #27 mientras sigan abiertas |
+
+La cola todavía no ha ejecutado ningún reporte contra la Supabase real, y está apagada en el VPS por memoria.
 
 ## Próximo
 
