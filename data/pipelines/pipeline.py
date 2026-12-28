@@ -40,7 +40,6 @@ from business_performance.transform import (
     TransformedWeek,
     ValidatedOrders,
 )
-from business_performance.trigger import DEPLOYMENT_NAME
 from business_performance.weeks import ONE_WEEK, InvalidWeekError, check_requested_week
 
 # Tres reintentos, a los 30 s, 2 min y 5 min. Un corte de Supabase o un reinicio de su
@@ -55,6 +54,7 @@ RUN_TIMEOUT_SECONDS = 20 * 60
 # Lunes a las 05:00 UTC: la semana cierra a las 00:00 y el reporte está listo antes de que
 # abra Valencia. Las cinco horas dan margen a los eventos que llegan con retraso.
 SCHEDULE_CRON = "0 5 * * 1"
+DEPLOYMENT_NAME = "weekly"
 
 
 def failed_by_connection(_task: Any, _task_run: Any, state: State) -> bool:

@@ -547,7 +547,6 @@ El punto de entrada es `data/pipelines/pipeline.py`: los flows, los subflows y l
 | `snapshot.py` | El resumen de validación, un archivo por semana en `data/eval/` |
 | `runs.py` | Crear, cerrar y consultar corridas en `pipeline_runs` |
 | `queries.py` | Leer el resultado ya calculado |
-| `trigger.py` | Pedir a Prefect una corrida a mano. Sin uso desde DEV-55, salvo el nombre del *deployment* |
 
 `transform.py` no va en `data/process/`, reservada a transformaciones reutilizables: sus reglas solo sirven para este reporte. Si otro pipeline las necesita, se mueven.
 
