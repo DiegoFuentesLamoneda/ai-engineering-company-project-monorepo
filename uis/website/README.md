@@ -25,6 +25,7 @@ Equivalente desde esta carpeta: `npm run dev`.
 | [`validation.js`](./validation.js)     | Validación de los once campos                                 |
 | [`styles.css`](./styles.css)           | **Generado por Tailwind — no editar a mano**                  |
 | [`src/input.css`](./src/input.css)     | Entrada del compilador: tokens de marca                       |
+| [`src/inline-css.mjs`](./src/inline-css.mjs) | Incrusta `styles.css` en las páginas al publicarlas |
 | `assets/`                              | Logotipo, favicon e ilustración, todo SVG propio              |
 | `robots.txt` · `sitemap.xml`           | Indexación                                                    |
 
@@ -43,6 +44,8 @@ Sigue siendo *"solo Tailwind"*: `styles.css` lo produce la herramienta y no cont
 
 `styles.css` se versiona a propósito: el sitio es estático y debe funcionar al clonarlo, sin pasos de build.
 
+**En lo que se publica, el CSS va dentro del HTML.** Lo incrusta [`src/inline-css.mjs`](./src/inline-css.mjs) desde [`uis/Dockerfile`](../Dockerfile) (VPS) y [`deploy-website.yml`](../../.github/workflows/deploy-website.yml) (GitHub Pages), para no esperar a una segunda petición antes de pintar. Las páginas del repositorio conservan su `<link>`: se editan igual que siempre.
+
 ## Resultados medidos
 
 Lighthouse 12, ambas páginas:
@@ -54,7 +57,7 @@ Lighthouse 12, ambas páginas:
 | Buenas prácticas | 100          | 100                |
 | SEO              | 100          | 100                |
 
-FCP 0,9 s · LCP 1,2 s · TBT 0 ms · CLS 0. Página completa: 44 KB.
+FCP 0,9 s · LCP 1,2 s · TBT 0 ms · CLS 0. Página completa: 44 KB. La medición más reciente, con la comparativa de la auditoría de rendimiento, está en [`REPORT.md`](../../REPORT.md).
 
 > El diagnóstico *"Page prevented back/forward cache restoration"* aparece solo en local: lo causa la cabecera `no-store` que envía `http-server` con `-c-1` para desactivar la caché durante el desarrollo. No puntúa y no se da en producción.
 

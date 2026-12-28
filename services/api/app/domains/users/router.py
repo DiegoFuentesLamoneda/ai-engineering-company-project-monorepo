@@ -30,7 +30,7 @@ from . import service
 from .database import UserRepository
 from .dependencies import get_user_repository
 from .exceptions import EmailAlreadyRegisteredError, NotAllowedError, UserNotFoundError
-from .schemas import User, UserCreate, UserCreated, UserPublic, UserUpdate
+from .schemas import User, UserCreate, UserCreated, UserListItem, UserPublic, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -69,16 +69,16 @@ CONFLICT = {409: _doc("Ya existe una cuenta con ese email")}
 def create_user(data: UserCreate, users: Users, profiles: Profiles, response: Response) -> UserCreated:
     """Siempre crea una cuenta `user`: el rol no se puede elegir al registrarse."""
     try:
-        user, profile = service.create_user(users, profiles, data)
+        user, _ = service.create_user(users, profiles, data)
     except EmailAlreadyRegisteredError as error:
         raise _http_error(error) from error
     response.headers["Location"] = f"{router.prefix}/{user.id}"
-    return UserCreated(**user.model_dump(exclude={"hashed_password"}), profile=profile)
+    return UserCreated(id=user.id)
 
 
 @router.get(
     "",
-    response_model=list[UserPublic],
+    response_model=list[UserListItem],
     summary="Listar usuarios (solo admin)",
     responses={**UNAUTHORIZED, 403: _doc("Solo un admin puede listar usuarios")},
 )
@@ -123,6 +123,8 @@ def update_user(user_id: UUID, data: UserUpdate, caller: CurrentUser, users: Use
 
 @router.delete(
     "/{user_id}",
+    # Explícito: un 204 no lleva cuerpo.
+    response_model=None,
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Borrar una cuenta y su perfil",
     responses={**UNAUTHORIZED, **FORBIDDEN, **NOT_FOUND},

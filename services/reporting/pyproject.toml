@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexova-reporting"
+version = "0.1.0"
+description = "Endpoints del Reporte Semanal de Desempeño por Oficina y Programa"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "nexova-pipelines",
+    "sqlalchemy>=2.1,<3",
+]
+
+[tool.uv.sources]
+nexova-pipelines = { path = "../../data/pipelines", editable = true }
+
+# Como en services/telemetry/: esta carpeta se importa con otro nombre.
+#   from nexova_reporting.router import build_router
+[tool.setuptools]
+packages = ["nexova_reporting"]
+package-dir = { nexova_reporting = "." }

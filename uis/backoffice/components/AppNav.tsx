@@ -24,6 +24,9 @@ const NAV_ITEMS: NavItem[] = [
     // También en los formularios y el historial de órdenes.
     section: "/inventory",
   },
+  // Estos dos se enseñan a todos: quien decide es la API, que da un 403 al resto.
+  { href: "/reporting", label: "Reporte semanal", hint: "KPIs por oficina, solo administradores" },
+  { href: "/telemetry", label: "Telemetría", hint: "Informe técnico, solo administradores" },
   {
     href: "/account/profile",
     label: "Mi perfil",

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/LoadError";
 import { useInventoryOrders } from "@/hooks/useInventoryOrders";
 import { formatearFechaHora } from "@/lib/format";
 import {
@@ -15,7 +16,7 @@ function Detalle({ row }: { row: InventoryOrderRow }) {
   if (row.kind === "entry") {
     return (
       <>
-        <span className="text-slate-500">Proveedor:</span> {row.order.supplier ?? "—"}
+        <span className="text-slate-400">Proveedor:</span> {row.order.supplier ?? "—"}
       </>
     );
   }
@@ -23,7 +24,7 @@ function Detalle({ row }: { row: InventoryOrderRow }) {
   if (salida.exit_type === "allocation") {
     return (
       <>
-        <span className="text-slate-500">Asignación a</span> {salida.assigned_to ?? "—"}
+        <span className="text-slate-400">Asignación a</span> {salida.assigned_to ?? "—"}
       </>
     );
   }
@@ -43,19 +44,7 @@ export default function InventoryOrderList() {
   }
 
   if (error) {
-    return (
-      <div role="alert" className="rounded-lg border border-red-800 bg-red-950 p-4 text-sm text-red-100">
-        <p className="font-medium">No se ha podido cargar el historial</p>
-        <p className="mt-1">{error}</p>
-        <button
-          type="button"
-          onClick={recargar}
-          className="mt-3 rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-50 transition-colors hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento-400"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
+    return <LoadError titulo="No se ha podido cargar el historial" detalle={error} onRetry={recargar} />;
   }
 
   if (orders.length === 0) {
@@ -110,8 +99,8 @@ export default function InventoryOrderList() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-medium text-white">{order.asset?.name ?? "—"}</span>
-                    <span className="block font-mono text-xs text-slate-500">{order.asset?.sku ?? "—"}</span>
+                    <span className="font-medium text-white">{order.asset_name ?? "—"}</span>
+                    <span className="block font-mono text-xs text-slate-400">{order.asset_sku ?? "—"}</span>
                   </td>
                   <td
                     className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${

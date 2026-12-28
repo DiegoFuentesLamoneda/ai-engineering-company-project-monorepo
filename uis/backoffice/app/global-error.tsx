@@ -1,6 +1,8 @@
 "use client"; // Next exige que las páginas de error sean componentes de cliente.
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { captureError } from "@/lib/telemetry-errors";
 import "./globals.css";
 
 /**
@@ -19,6 +21,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useEffect(() => {
+    void captureError("render", error);
+  }, [error]);
+
   return (
     <html lang="es" className="h-full antialiased">
       <body className="min-h-full bg-marca-950 text-slate-100">

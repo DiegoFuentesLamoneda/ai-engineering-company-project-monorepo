@@ -44,6 +44,18 @@ Una skill es un **procedimiento**, no una convención: tiene un objetivo único,
 | [`actualizar-banco-de-memoria`](./skills/actualizar-banco-de-memoria/SKILL.md) | Dejar `memory-bank/` al día antes del commit que cierra un trabajo |
 | [`verificar-etiquetas-de-dominio`](./skills/verificar-etiquetas-de-dominio/SKILL.md) | Garantizar que ningún valor crudo de la API llega a la interfaz |
 
+### Skills de terceros
+
+Copiadas sin modificar, cada una con su `LICENSE`. Están en inglés, la excepción a la regla de idioma: traducirlas impediría compararlas con el original al actualizarlas.
+
+| Skill | Objetivo | Origen | Licencia |
+| --- | --- | --- | --- |
+| [`core-web-vitals`](./skills/core-web-vitals/SKILL.md) | Diagnosticar LCP, INP y CLS | [`addyosmani/web-quality-skills`](https://github.com/addyosmani/web-quality-skills), commit `afa8da9` | MIT |
+| [`performance`](./skills/performance/SKILL.md) | Presupuestos de peso, caché, fuentes y carga | El mismo repositorio y commit | MIT |
+| [`web-perf`](./skills/web-perf/SKILL.md) | Auditar una página a partir de su traza y priorizar por impacto | [`cloudflare/skills`](https://github.com/cloudflare/skills), commit `632f781` | Apache 2.0 |
+
+Lo que encontraron está en [`AUDIT.md`](../AUDIT.md#4-revisión-con-las-skills-de-rendimiento).
+
 ## Formato
 
 Las claves del frontmatter (`description`, `globs`, `alwaysApply`) van en inglés porque las leen las herramientas; el contenido, en español, como el resto de la documentación del repositorio.

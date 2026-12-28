@@ -11,7 +11,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import SecretStr
 
@@ -73,12 +73,12 @@ class RegisterTests(RoutesTestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(response.headers["location"], f"/users/{body['id']}")
-        self.assertEqual(body["email"], "luis@nexova.es")
-        self.assertEqual(body["role"], "user")
-        self.assertEqual(body["profile"]["name"], "Luis")
-        self.assertEqual(body["profile"]["user_id"], body["id"])
-        self.assertNotIn("hashed_password", body)
-        self.assertNotIn("password", body)
+        # Ruta pública: devuelve el ID y nada de lo que se acaba de escribir.
+        self.assertEqual(set(body), {"id"})
+        user = self.users.get(UUID(body["id"]))
+        self.assertEqual(user.email, "luis@nexova.es")
+        self.assertIs(user.role, Role.USER)
+        self.assertEqual(self.profiles.get_by_user(user.id).name, "Luis")
 
     def test_full_flow_register_login_me(self):
         self.call("POST", "/users", json_body={"email": "luis@nexova.es", "password": PASSWORD, "name": "Luis"})
@@ -86,7 +86,9 @@ class RegisterTests(RoutesTestCase):
         self.assertEqual(login.status_code, 200)
         me = self.call("GET", "/auth/me", token=login.json()["access_token"])
         self.assertEqual(me.status_code, 200)
-        self.assertEqual(me.json()["profile"]["name"], "Luis")
+        self.assertEqual(set(me.json()), {"id", "email", "role", "profile"})
+        self.assertEqual(me.json()["email"], "luis@nexova.es")
+        self.assertEqual(me.json()["profile"], {"name": "Luis", "phone": None, "address": None})
 
     def test_nobody_registers_as_admin(self):
         response = self.call("POST", "/users", json_body={"email": "x@nexova.es", "password": PASSWORD, "role": "admin"})
@@ -139,7 +141,8 @@ class ListAndGetTests(RoutesTestCase):
         response = self.call("GET", "/users", token=self.marta_token)
         self.assertEqual(response.status_code, 200)
         self.assertEqual({u["email"] for u in response.json()}, {"ana@nexova.es", "marta@nexova.es"})
-        self.assertNotIn(b"hashed_password", response.body)
+        for row in response.json():
+            self.assertEqual(set(row), {"id", "email", "role", "is_active"})
 
     def test_user_cannot_list(self):
         self.assertEqual(self.call("GET", "/users", token=self.ana_token).status_code, 403)
@@ -147,7 +150,7 @@ class ListAndGetTests(RoutesTestCase):
     def test_get_own_account(self):
         response = self.call("GET", f"/users/{self.ana.id}", token=self.ana_token)
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("hashed_password", response.json())
+        self.assertEqual(set(response.json()), {"id", "email", "role", "is_active", "created_at"})
 
     def test_get_someone_else_403(self):
         response = self.call("GET", f"/users/{self.marta.id}", token=self.ana_token)
@@ -218,8 +221,7 @@ class ProfileTests(RoutesTestCase):
     def test_get_my_profile(self):
         response = self.call("GET", "/profiles/me", token=self.ana_token)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["name"], "Ana Pérez")
-        self.assertEqual(response.json()["user_id"], str(self.ana.id))
+        self.assertEqual(response.json(), {"name": "Ana Pérez", "phone": None, "address": None})
 
     def test_update_only_what_is_sent(self):
         response = self.call("PUT", "/profiles/me", json_body={"phone": "+1 305 555 0100"}, token=self.ana_token)
@@ -236,8 +238,10 @@ class ProfileTests(RoutesTestCase):
         self.assertEqual(response.status_code, 422)
 
     def test_each_one_sees_their_own(self):
-        response = self.call("GET", "/profiles/me", token=self.marta_token)
-        self.assertEqual(response.json()["user_id"], str(self.marta.id))
+        self.call("PUT", "/profiles/me", json_body={"name": "Marta Gil"}, token=self.marta_token)
+        marta = self.call("GET", "/profiles/me", token=self.marta_token)
+        ana = self.call("GET", "/profiles/me", token=self.ana_token)
+        self.assertEqual((marta.json()["name"], ana.json()["name"]), ("Marta Gil", "Ana Pérez"))
 
 
 class OpenApiTests(unittest.TestCase):

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useFormTelemetry } from "@/hooks/useFormTelemetry";
 import { ApiError, createCandidate, updateCandidate } from "@/lib/api";
 import type { Candidate, CandidateInput } from "@/types/candidate";
 
@@ -44,7 +45,7 @@ export function valoresDesdeCandidato(candidato: Candidate): ValoresFormulario {
 
 const CLASE_INPUT =
   "w-full rounded-md border border-marca-700 bg-marca-950 px-3 py-2 text-sm text-slate-100 " +
-  "placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 " +
   "focus-visible:outline-acento-400";
 
 /**
@@ -163,6 +164,7 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const telemetria = useFormTelemetry(modo === "crear" ? "candidate_create" : "candidate_edit");
 
   function cambiar(campo: keyof ValoresFormulario, valor: string) {
     setValores((anteriores) => ({ ...anteriores, [campo]: valor }));
@@ -182,6 +184,7 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
     if (Object.keys(erroresLocales).length > 0) {
       setErrores(erroresLocales);
       setErrorGeneral("Revisa los campos marcados.");
+      telemetria.failed();
       return;
     }
 
@@ -206,10 +209,12 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
           ? await createCandidate(input)
           : await updateCandidate(candidateId as string, input);
 
+      telemetria.completed();
       // refresh() invalida la cache del listado para que muestre el cambio.
       router.push(`/candidates/${candidato.id}`);
       router.refresh();
     } catch (e) {
+      telemetria.failed();
       if (!(e instanceof ApiError)) {
         setErrorGeneral("No se ha podido guardar la candidatura. Inténtalo de nuevo.");
       } else if (Object.keys(e.fieldErrors).length > 0) {
@@ -236,7 +241,7 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
     modo === "editar" && candidateId ? `/candidates/${candidateId}` : "/candidates";
 
   return (
-    <form onSubmit={enviar} noValidate>
+    <form onSubmit={enviar} onChange={telemetria.onChange} noValidate>
       <div className="grid gap-5 rounded-lg border border-marca-800 bg-marca-900 p-5 sm:grid-cols-2">
         <Campo
           id="full_name"
@@ -341,7 +346,7 @@ export default function CandidateForm({ modo, candidateId, valoresIniciales }: P
       </div>
 
       {modo === "crear" && (
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-slate-400">
           La candidatura se registrará como <strong>Recibida</strong> y en la etapa{" "}
           <strong>Pendiente de revisión</strong>.
         </p>

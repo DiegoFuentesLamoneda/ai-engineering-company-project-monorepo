@@ -39,3 +39,10 @@ packages/talent-core/dist/
 
 # Herramientas locales de QA de las interfaces (no forman parte del entregable)
 uis/*/_*.html
+
+# Resumenes de validacion que genera data/pipelines/pipeline.py en cada corrida
+data/eval/weekly_office_program_performance/
+
+# Copias diarias de la telemetria (scripts/nightly_export.py): llevan el usuario
+# y la sesion de personas de la plantilla
+data/raw/telemetry_*.csv*
