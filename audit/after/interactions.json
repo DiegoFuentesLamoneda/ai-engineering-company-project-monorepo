@@ -1,0 +1,130 @@
+[
+  {
+    "page": "website-home",
+    "action": "Abrir el menú móvil",
+    "interactionMs": 48,
+    "interactionRuns": [
+      40,
+      48,
+      48
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "website-application",
+    "action": "Escribir el nombre",
+    "interactionMs": 24,
+    "interactionRuns": [
+      32,
+      24,
+      24
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "website-application",
+    "action": "Enviar el formulario incompleto",
+    "interactionMs": 32,
+    "interactionRuns": [
+      24,
+      64,
+      32
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "backoffice-incidents",
+    "action": "Filtrar por sede",
+    "interactionMs": 72,
+    "interactionRuns": [
+      72,
+      56,
+      72
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "backoffice-incidents",
+    "action": "Limpiar filtros (vuelven las 100 filas)",
+    "interactionMs": 64,
+    "interactionRuns": [
+      64,
+      40,
+      64
+    ],
+    "longestTaskMs": 50,
+    "longestTaskRuns": [
+      50,
+      52,
+      0
+    ]
+  },
+  {
+    "page": "backoffice-incidents",
+    "action": "Solo incumplimientos de SLA",
+    "interactionMs": 64,
+    "interactionRuns": [
+      64,
+      64,
+      64
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "backoffice-candidates",
+    "action": "Escribir en el buscador",
+    "interactionMs": 40,
+    "interactionRuns": [
+      40,
+      24,
+      40
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "page": "backoffice-candidates",
+    "action": "Filtrar por estado",
+    "interactionMs": 16,
+    "interactionRuns": [
+      16,
+      40,
+      16
+    ],
+    "longestTaskMs": 0,
+    "longestTaskRuns": [
+      0,
+      0,
+      0
+    ]
+  }
+]

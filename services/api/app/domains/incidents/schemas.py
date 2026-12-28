@@ -1,6 +1,7 @@
 """Modelos Pydantic del dominio de incidencias. Dos partes:
 
-1. **El gestor de incidencias** (`Incident` y sus modelos de entrada). Es la
+1. **El gestor de incidencias** (`IncidentCreate` y `StatusUpdate` entran,
+   `Incident` se guarda, `IncidentRead` e `IncidentListItem` salen). Es la
    puerta de entrada: todo lo que llega por la API pasa por aquí antes de
    tocar la base de datos. Los valores válidos no se escriben aquí: son los
    `StrEnum` del paquete compartido `incident_analysis`, los mismos que usa
@@ -80,7 +81,7 @@ class StatusUpdate(BaseModel):
 
 
 class Incident(BaseModel):
-    """Una incidencia tal y como se guarda y como la devuelve la API.
+    """Una incidencia tal y como se guarda. Uso interno: nunca es un `response_model`.
 
     No lleva el `ticket_id` del CSV: el briefing dice que no se almacena en
     la incidencia. El seed lo apunta en una tabla aparte (ver `database.py`).
@@ -103,6 +104,25 @@ class Incident(BaseModel):
         if self.updated_at < self.created_at:
             raise ValueError("updated_at no puede ser anterior a created_at.")
         return self
+
+
+class IncidentListItem(BaseModel):
+    """Una fila de `GET /api/incidents`. Sin `updated_at`: el listado no la enseña."""
+
+    id: UUID
+    title: str
+    description: str
+    category: IncidentCategory
+    status: IncidentStatus
+    origin: IncidentOrigin
+    branch: Branch
+    created_at: datetime
+
+
+class IncidentRead(IncidentListItem):
+    """Una incidencia completa. `updated_at` es lo que cambia cada `PATCH`."""
+
+    updated_at: datetime
 
 
 class IncidentSummary(BaseModel):

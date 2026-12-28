@@ -1,7 +1,8 @@
 name: Desplegar el sitio web público
 
 # Publica uis/website/ en GitHub Pages. El sitio es estático, así que el
-# despliegue se limita a compilar el CSS de Tailwind y subir la carpeta.
+# despliegue se limita a compilar el CSS de Tailwind, incrustarlo en las
+# páginas y subir la carpeta.
 #
 # Se compila en CI aunque styles.css esté versionado: así el CSS publicado
 # nunca puede quedar desfasado respecto al HTML por un olvido al commitear.
@@ -47,6 +48,12 @@ jobs:
 
       - name: Compilar Tailwind
         run: npm run build:css
+        working-directory: uis/website
+
+      # Una petición menos antes del primer pintado, igual que en la imagen de
+      # producción (uis/Dockerfile). Si falla, no se publica nada.
+      - name: Incrustar el CSS en las páginas
+        run: node src/inline-css.mjs .
         working-directory: uis/website
 
       - name: Configurar Pages

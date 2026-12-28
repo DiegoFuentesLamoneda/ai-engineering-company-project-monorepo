@@ -92,8 +92,12 @@ def seed_inventory(
     entries_inserted = exits_inserted = 0
     for sku, data in entry_rows:
         if sku in new_assets:
-            fields = data.model_dump(mode="json", exclude={"asset_id"})
-            db.add(AssetEntry(**fields, asset_id=new_assets[sku].id, user_uuid=user_uuid))
+            fields = data.model_dump(mode="json", exclude={"asset_id", "unit_cost"})
+            db.add(
+                AssetEntry(
+                    **fields, unit_cost=data.unit_cost, asset_id=new_assets[sku].id, user_uuid=user_uuid
+                )
+            )
             entries_inserted += 1
     for sku, data in exit_rows:
         if sku in new_assets:

@@ -1,7 +1,8 @@
 """Rutas HTTP del directorio de proveedores.
 
 El router no decide reglas: valida la entrada con los modelos, llama al
-`service` y traduce cada error del dominio a su código HTTP.
+`service` y traduce cada error del dominio a su código HTTP. El `service`
+devuelve el `Supplier` guardado; lo que sale lo decide `response_model`.
 
 | Código | Cuándo |
 | --- | --- |
@@ -28,7 +29,16 @@ from . import service
 from .database import SupplierRepository
 from .dependencies import get_supplier_repository
 from .exceptions import SupplierNotFoundError, SuspendedSupplierDeletionError
-from .schemas import Category, Country, RateUpdate, StatusUpdate, Supplier, SupplierCreate
+from .schemas import (
+    Category,
+    Country,
+    RateUpdate,
+    StatusUpdate,
+    Supplier,
+    SupplierCreate,
+    SupplierListItem,
+    SupplierRead,
+)
 
 # El candado, una vez para todo el router: cada ruta de aquí pide token.
 router = APIRouter(
@@ -49,7 +59,7 @@ def _not_found(error: SupplierNotFoundError) -> HTTPException:
 
 @router.post(
     "",
-    response_model=Supplier,
+    response_model=SupplierRead,
     status_code=status.HTTP_201_CREATED,
     summary="Dar de alta un proveedor",
 )
@@ -60,7 +70,7 @@ def create_supplier(data: SupplierCreate, repo: Repo, response: Response) -> Sup
     return supplier
 
 
-@router.get("", response_model=list[Supplier], summary="Listar proveedores, con filtros opcionales")
+@router.get("", response_model=list[SupplierListItem], summary="Listar proveedores, con filtros opcionales")
 def list_suppliers(
     repo: Repo,
     country: Annotated[Country | None, Query(description="Spain o USA")] = None,
@@ -71,7 +81,7 @@ def list_suppliers(
     return service.list_suppliers(repo, country=country, category=category)
 
 
-@router.get("/{supplier_id}", response_model=Supplier, summary="Consultar un proveedor", responses=NOT_FOUND)
+@router.get("/{supplier_id}", response_model=SupplierRead, summary="Consultar un proveedor", responses=NOT_FOUND)
 def get_supplier(supplier_id: int, repo: Repo) -> Supplier:
     try:
         return service.get_supplier(repo, supplier_id)
@@ -81,7 +91,7 @@ def get_supplier(supplier_id: int, repo: Repo) -> Supplier:
 
 @router.patch(
     "/{supplier_id}/rate",
-    response_model=Supplier,
+    response_model=SupplierRead,
     summary="Actualizar la tarifa mensual (renueva updated_at)",
     responses=NOT_FOUND,
 )
@@ -94,7 +104,7 @@ def update_rate(supplier_id: int, data: RateUpdate, repo: Repo) -> Supplier:
 
 @router.patch(
     "/{supplier_id}/status",
-    response_model=Supplier,
+    response_model=SupplierRead,
     summary="Activar o suspender un proveedor",
     responses=NOT_FOUND,
 )
@@ -107,7 +117,7 @@ def update_status(supplier_id: int, data: StatusUpdate, repo: Repo) -> Supplier:
 
 @router.delete(
     "/{supplier_id}",
-    response_model=Supplier,
+    response_model=SupplierRead,
     summary="Eliminar un proveedor activo (devuelve el proveedor borrado)",
     responses={
         **NOT_FOUND,

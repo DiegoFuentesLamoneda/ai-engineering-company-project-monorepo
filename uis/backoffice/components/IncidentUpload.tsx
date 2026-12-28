@@ -84,7 +84,7 @@ export default function IncidentUpload({ onFile, disabled = false }: Props) {
       <span className="text-sm text-slate-400">
         o <span className="text-acento-400 underline">haz clic para elegirlo</span>
       </span>
-      <span className="mt-2 text-xs text-slate-500">
+      <span className="mt-2 text-xs text-slate-400">
         Exportación de tickets de soporte en CSV, codificada en UTF-8
       </span>
     </label>

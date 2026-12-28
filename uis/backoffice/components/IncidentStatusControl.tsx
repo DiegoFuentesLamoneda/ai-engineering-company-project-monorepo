@@ -7,11 +7,11 @@ import {
   MANAGER_STATUS_LABELS,
   MANAGER_STATUS_TRANSITIONS,
 } from "@/lib/labels";
-import type { Incident, IncidentManagerStatus } from "@/types/incident-manager";
+import type { IncidentListItem, IncidentManagerStatus } from "@/types/incident-manager";
 
 interface Props {
-  incident: Incident;
-  onCambiar: (incident: Incident, destino: IncidentManagerStatus) => Promise<void>;
+  incident: IncidentListItem;
+  onCambiar: (incident: IncidentListItem, destino: IncidentManagerStatus) => Promise<void>;
 }
 
 /**
@@ -83,7 +83,7 @@ export default function IncidentStatusControl({ incident, onCambiar }: Props) {
           </select>
         </div>
       ) : (
-        <span className="mt-1 block text-xs text-slate-500">Estado final</span>
+        <span className="mt-1 block text-xs text-slate-400">Estado final</span>
       )}
 
       {error && (

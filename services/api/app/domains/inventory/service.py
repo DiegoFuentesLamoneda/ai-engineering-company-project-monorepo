@@ -15,6 +15,8 @@ activos no se nota; con 6.000, la lista tarda segundos. Ver `_STOCK_QUERY`.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
 
@@ -23,14 +25,21 @@ from .models import Asset, AssetEntry, AssetExit
 from .schemas import (
     AssetCreate,
     AssetEntryCreate,
+    AssetEntryCreated,
     AssetEntryRead,
     AssetExitCreate,
+    AssetExitCreated,
     AssetExitRead,
     AssetRead,
-    AssetSummary,
+    CostVariance,
     InventoryOrders,
     Office,
+    StockAlert,
 )
+
+# Desviación del costo a partir de la cual se avisa, en %
+# (docs/telemetry/telemetry-plan.md, `kit_cost_variance_detected`).
+COST_VARIANCE_THRESHOLD_PCT = 10
 
 # --- El cálculo del stock ------------------------------------------------------
 #
@@ -73,10 +82,6 @@ _STOCK_QUERY = (
 
 def _asset_read(asset: Asset, current_stock: int) -> AssetRead:
     return AssetRead(**asset.model_dump(), current_stock=current_stock)
-
-
-def _summary(asset: Asset) -> AssetSummary:
-    return AssetSummary(**asset.model_dump())
 
 
 # --- Activos -------------------------------------------------------------------
@@ -145,18 +150,56 @@ def _stock_of(db: Session, asset_id: int) -> int:
     return entries - exits
 
 
-def register_entry(db: Session, data: AssetEntryCreate, user_uuid: str) -> AssetEntryRead:
+def _same_supplier(a: str, b: str) -> bool:
+    """«TechDistrib» y « techdistrib » son el mismo: el proveedor se escribe a mano."""
+    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+
+
+def _cost_variance(db: Session, asset_id: int, supplier: str, unit_cost: Decimal) -> CostVariance | None:
+    """Compara el costo con la media de las entradas anteriores del mismo activo y proveedor.
+
+    Hay que llamarla **antes** de guardar la entrada nueva: si contara en su
+    propia media, la desviación saldría siempre más pequeña de lo que es.
+    """
+    previous = db.exec(
+        select(AssetEntry.supplier, AssetEntry.unit_cost)
+        .where(AssetEntry.asset_id == asset_id)
+        .where(col(AssetEntry.unit_cost).is_not(None))
+    )
+    costs = [cost for name, cost in previous if _same_supplier(name, supplier)]
+    if not costs:
+        return None
+    baseline = sum(costs) / len(costs)
+    variance = (unit_cost - baseline) / baseline * 100
+    if abs(variance) <= COST_VARIANCE_THRESHOLD_PCT:
+        return None
+    return CostVariance(
+        baseline_unit_cost=round(baseline, 2),
+        variance_pct=round(variance, 1),
+        threshold_pct=COST_VARIANCE_THRESHOLD_PCT,
+        baseline_orders=len(costs),
+    )
+
+
+def register_entry(db: Session, data: AssetEntryCreate, user_uuid: str) -> AssetEntryCreated:
     """Registra una entrada. `user_uuid` es el de la cuenta del token (TinyDB)."""
     asset = _asset_for_order(db, data.asset_id, data.office)
-    entry = AssetEntry(**data.model_dump(mode="json"), user_uuid=user_uuid)
+    variance = None
+    if data.unit_cost is not None:
+        variance = _cost_variance(db, asset.id, data.supplier, data.unit_cost)
+    # `unit_cost` va aparte: mode="json" lo convertiría de Decimal a texto.
+    fields = data.model_dump(mode="json", exclude={"unit_cost"})
+    entry = AssetEntry(**fields, unit_cost=data.unit_cost, user_uuid=user_uuid)
     db.add(entry)
     db.commit()
     db.refresh(entry)
     db.refresh(asset)
-    return AssetEntryRead(**entry.model_dump(), asset=_summary(asset))
+    return AssetEntryCreated(
+        **entry.model_dump(), asset_name=asset.name, asset_sku=asset.sku, cost_variance=variance
+    )
 
 
-def register_exit(db: Session, data: AssetExitCreate, user_uuid: str) -> AssetExitRead:
+def register_exit(db: Session, data: AssetExitCreate, user_uuid: str) -> AssetExitCreated:
     """Registra una salida si hay stock. Si no, la rechaza **antes de escribir**."""
     asset = _asset_for_order(db, data.asset_id, data.office, lock=True)
     available = _stock_of(db, asset.id)
@@ -164,29 +207,42 @@ def register_exit(db: Session, data: AssetExitCreate, user_uuid: str) -> AssetEx
         # Nada se ha escrito todavía. Al salir, la sesión se cierra sin
         # commit y se libera el bloqueo.
         raise InsufficientStockError(asset.name, available, data.quantity)
+    # Solo la salida que **cruza** el mínimo avisa. Si ya estaba por debajo,
+    # repetir el aviso en cada salida lo convertiría en ruido.
+    after = available - data.quantity
+    crosses = after < asset.min_stock <= available
+    alert = StockAlert(stock_after=after, min_stock=asset.min_stock) if crosses else None
     exit_ = AssetExit(**data.model_dump(mode="json"), user_uuid=user_uuid)
     db.add(exit_)
     db.commit()
     db.refresh(exit_)
     db.refresh(asset)
-    return AssetExitRead(**exit_.model_dump(), asset=_summary(asset))
+    return AssetExitCreated(
+        **exit_.model_dump(), asset_name=asset.name, asset_sku=asset.sku, stock_alert=alert
+    )
 
 
 def list_orders(db: Session, office: Office | None = None) -> InventoryOrders:
-    """Todas las entradas y salidas con los datos de su activo.
+    """Todas las entradas y salidas con el nombre y el SKU de su activo.
 
     Dos consultas en total, una por tabla, cada una con JOIN al activo: el
     activo llega en la misma fila que la orden. Si se leyera `entry.asset` en
     un bucle, SQLModel haría una consulta por orden (otra vez N+1).
     """
-    entries = select(AssetEntry, Asset).join(Asset, col(AssetEntry.asset_id) == col(Asset.id))
-    exits = select(AssetExit, Asset).join(Asset, col(AssetExit.asset_id) == col(Asset.id))
+    entries = select(AssetEntry, Asset.name, Asset.sku).join(Asset, col(AssetEntry.asset_id) == col(Asset.id))
+    exits = select(AssetExit, Asset.name, Asset.sku).join(Asset, col(AssetExit.asset_id) == col(Asset.id))
     if office is not None:
         entries = entries.where(AssetEntry.office == office)
         exits = exits.where(AssetExit.office == office)
     entries = entries.order_by(col(AssetEntry.created_at).desc(), col(AssetEntry.id).desc())
     exits = exits.order_by(col(AssetExit.created_at).desc(), col(AssetExit.id).desc())
     return InventoryOrders(
-        entries=[AssetEntryRead(**e.model_dump(), asset=_summary(a)) for e, a in db.exec(entries)],
-        exits=[AssetExitRead(**x.model_dump(), asset=_summary(a)) for x, a in db.exec(exits)],
+        entries=[
+            AssetEntryRead(**entry.model_dump(), asset_name=name, asset_sku=sku)
+            for entry, name, sku in db.exec(entries)
+        ],
+        exits=[
+            AssetExitRead(**exit_.model_dump(), asset_name=name, asset_sku=sku)
+            for exit_, name, sku in db.exec(exits)
+        ],
     )

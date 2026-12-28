@@ -1,0 +1,10 @@
+# Horario de los procesos nocturnos. Lo lee supercronic en el servicio `scheduler`
+# de docker-compose.yml, no el cron del sistema.
+#
+# A las 02:00 UTC el día anterior ya está cerrado, y quedan dos horas de margen para los
+# eventos que llegan tarde. No coincide con el pipeline semanal, los lunes a las 05:00.
+#
+# `exec` quita el shell intermedio: si lo hubiera, al parar el contenedor acabaría antes que
+# el script, y este no llegaría a anotar el corte.
+CRON_TZ=UTC
+0 2 * * * exec python /repo/scripts/nightly_export.py

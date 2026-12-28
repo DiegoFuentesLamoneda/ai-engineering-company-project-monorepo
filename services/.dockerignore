@@ -1,0 +1,28 @@
+# Lo que no entra en el contexto de build de services/Dockerfile. Menos
+# contexto es un build más rápido, y nada de esto debe acabar en una imagen.
+
+# Bytecode de Python: se regenera solo y depende de la versión.
+**/__pycache__
+**/*.pyc
+
+# Secretos y configuración local. La configuración llega en tiempo de
+# ejecución desde el .env de la raíz, nunca dentro de la imagen.
+**/.env*
+!**/.env.example
+
+# Las pruebas no se ejecutan en el contenedor de la API.
+**/tests/
+
+# Logs.
+**/*.log
+
+# Entornos virtuales y cachés locales: la imagen instala lo suyo.
+**/.venv
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+
+# Datos de TinyDB (usuarios, perfiles, incidencias...): son datos de personas
+# y de cada entorno. En desarrollo llegan por el bind mount; en producción
+# viven en un volumen, no en la imagen.
+**/storage/*.json

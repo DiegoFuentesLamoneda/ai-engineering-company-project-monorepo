@@ -28,6 +28,12 @@ This repository is the **starter template** for transversal projects. You will w
 5. **Start implementing** in the right folder — do not dump everything in the root.
 6. **Document** what you add: each new app, service, agent, or pipeline gets a subfolder + README.
 
+### Run Nexova with Docker
+
+With Docker running, from the repository root: copy `.env.example` to `.env` (first time only, fill in the secrets) and run `docker compose up`. Website on http://localhost:3000, back office on http://localhost:3001, API on http://localhost:8000/docs. Details in [`infra/README.md`](./infra/README.md).
+
+The task worker runs apart from the API and starts with the same command. To start only the worker: `docker compose up -d worker`; to stop it: `docker compose stop worker` (pending tasks wait in Redis). Its monitor, Flower, is on http://localhost:5555. See [`services/task_queue/`](./services/task_queue/README.md).
+
 ---
 
 ## How to think about this monorepo
@@ -287,6 +293,7 @@ ai-engineering-company-project-monorepo/
 ├── docs/                      # Architecture and cross-cutting docs
 ├── infra/                     # Docker, Terraform, deployment
 ├── scripts/                   # Helper scripts
+├── tests/                     # Data pipeline tests
 └── internal/                  # Internal CLIs and dev tools
 ```
 
